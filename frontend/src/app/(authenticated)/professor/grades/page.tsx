@@ -49,6 +49,7 @@ type GradeEntry = {
   va2: string;
   va3: string;
   va4: string;
+  special: string;
   observations: string;
 };
 
@@ -57,6 +58,7 @@ const createEmptyGradeEntry = (): GradeEntry => ({
   va2: '',
   va3: '',
   va4: '',
+  special: '',
   observations: '',
 });
 
@@ -122,6 +124,8 @@ export default function GradesPage() {
   const [proposalType, setProposalType] = useState('Prova');
   const [proposalDescription, setProposalDescription] = useState('');
   const [proposalExamDate, setProposalExamDate] = useState('');
+  const [launchKind, setLaunchKind] = useState<'REGULAR' | 'SECOND_CALL' | 'RECOVERY' | 'FINAL'>('REGULAR');
+  const [replacementSlot, setReplacementSlot] = useState<AssessmentSlot>('VA1');
 
   // States for listing tab
   const [listFilterClassId, setListFilterClassId] = useState('');
@@ -299,8 +303,10 @@ export default function GradesPage() {
         const entry = nextGrades[grade.studentId] ?? createEmptyGradeEntry();
         const slot = normalizeAssessmentSlot(grade.examType);
 
-        if (slot) {
+        if (slot && (grade.assessmentKind ?? 'REGULAR') === 'REGULAR') {
           entry[slotToField[slot]] = String(grade.value);
+        } else if ((grade.assessmentKind ?? 'REGULAR') !== 'REGULAR') {
+          entry.special = String(grade.value);
         }
 
         if (!entry.observations && grade.observations) {
@@ -513,6 +519,39 @@ export default function GradesPage() {
     mutationFn: async () => {
       if (!selectedSubject || !user || !selectedPeriodId) return;
 
+      const teacherId = user.teacherId || user.teacherProfile?.id;
+      if (!teacherId) {
+        throw new Error('Perfil de professor não encontrado');
+      }
+
+      if (launchKind !== 'REGULAR') {
+        const grades = Object.entries(gradesData)
+          .filter(([, data]) => data.special !== '')
+          .map(([studentId, data]) => ({
+            studentId,
+            value: parseFloat(data.special),
+            observations: data.observations,
+          }));
+
+        if (grades.length === 0) throw new Error('Nenhuma nota foi preenchida');
+
+        const labels = {
+          SECOND_CALL: '2ª chamada',
+          RECOVERY: 'Recuperação',
+          FINAL: 'Final',
+        } as const;
+        await gradesService.createBulk({
+          examType: labels[launchKind],
+          assessmentKind: launchKind,
+          replacesSlot: launchKind === 'SECOND_CALL' ? replacementSlot : undefined,
+          classSubjectId: selectedClassSubjectId,
+          academicPeriodId: selectedPeriodId,
+          teacherId,
+          grades,
+        });
+        return;
+      }
+
       if (composition?.status !== 'APPROVED') {
         throw new Error('A composição da nota precisa ser aprovada antes do lançamento');
       }
@@ -528,11 +567,6 @@ export default function GradesPage() {
         throw new Error(
           `A avaliação ${missingEvaluations.join(', ')} ainda precisa ser aprovada pela direção ou coordenação`,
         );
-      }
-
-      const teacherId = user.teacherId || user.teacherProfile?.id;
-      if (!teacherId) {
-        throw new Error('Perfil de professor não encontrado');
       }
 
        const gradesBySlot = activeAssessmentSlots.map((slot) => ({
@@ -628,7 +662,7 @@ export default function GradesPage() {
 
   const handleGradeChange = (
     studentId: string,
-    field: keyof Pick<GradeEntry, 'va1' | 'va2' | 'va3' | 'va4'>,
+    field: keyof Pick<GradeEntry, 'va1' | 'va2' | 'va3' | 'va4' | 'special'>,
     value: string,
   ) => {
     const normalizedValue = clampGradeValue(value);
@@ -675,6 +709,19 @@ export default function GradesPage() {
   };
 
   const handleSaveClick = () => {
+    if (launchKind !== 'REGULAR') {
+      if (stats.filled === 0) {
+        toast.warning('Nenhuma nota foi preenchida');
+        return;
+      }
+      if (launchKind === 'SECOND_CALL' && !replacementSlot) {
+        toast.warning('Informe qual VA será substituída');
+        return;
+      }
+      setShowConfirmDialog(true);
+      return;
+    }
+
     if (composition?.status !== 'APPROVED') {
       toast.warning('A composição da nota precisa ser aprovada antes do lançamento.');
       return;
@@ -791,22 +838,18 @@ export default function GradesPage() {
       entry.va2 !== '' ||
       entry.va3 !== '' ||
       entry.va4 !== '' ||
+      entry.special !== '' ||
       entry.observations !== '',
   );
 
   const currentAverages = Object.values(gradesData)
-    .map((entry) =>
-      calculateAssessmentScore(
-        {
-          VA1: entry.va1,
-          VA2: entry.va2,
-          VA3: entry.va3,
-          VA4: entry.va4,
-        },
-        activeAssessmentSlots,
-        assessmentWeights,
-      ),
-    )
+    .map((entry) => launchKind === 'REGULAR'
+      ? calculateAssessmentScore(
+          { VA1: entry.va1, VA2: entry.va2, VA3: entry.va3, VA4: entry.va4 },
+          activeAssessmentSlots,
+          assessmentWeights,
+        )
+      : entry.special === '' ? null : Number(entry.special))
     .filter((value): value is number => value !== null && Number.isFinite(value));
 
   const stats = {
@@ -1305,6 +1348,36 @@ export default function GradesPage() {
             A composição foi aprovada. Agora a coordenação ou direção precisa liberar as avaliações que serão usadas em cada VA.
           </p>
         )}
+        {selectedPeriodId && composition?.status === 'APPROVED' ? (
+          <div className="mt-4 grid grid-cols-1 gap-4 border-t border-[#e0e0e0] pt-4 dark:border-gray-700 md:grid-cols-2">
+            <Select
+              label="Tipo de lançamento"
+              value={launchKind}
+              onChange={(event) => {
+                setLaunchKind(event.target.value as typeof launchKind);
+                setGradesData({});
+              }}
+              options={[
+                { value: 'REGULAR', label: 'VA regular' },
+                { value: 'SECOND_CALL', label: '2ª chamada / substitutiva' },
+                { value: 'RECOVERY', label: 'Recuperação' },
+                { value: 'FINAL', label: 'Nota final' },
+              ]}
+            />
+            {launchKind === 'SECOND_CALL' ? (
+              <Select
+                label="VA substituída"
+                value={replacementSlot}
+                onChange={(event) => setReplacementSlot(event.target.value as AssessmentSlot)}
+                options={activeAssessmentSlots.map((slot) => ({ value: slot, label: `Substitui ${slot}` }))}
+              />
+            ) : (
+              <div className="flex items-end pb-2 text-sm text-gray-500 dark:text-gray-400">
+                Este lançamento fica separado da composição regular do bimestre.
+              </div>
+            )}
+          </div>
+        ) : null}
        </div>
 
        {selectedPeriodId && (
@@ -1372,7 +1445,7 @@ export default function GradesPage() {
         <div className="flex justify-center py-12">
           <LoadingSpinner size="lg" text="Verificando composição do bimestre..." />
         </div>
-       ) : composition?.status !== 'APPROVED' ? (
+       ) : launchKind === 'REGULAR' && composition?.status !== 'APPROVED' ? (
         <div className="rounded-lg border border-[#e0e0e0] bg-white p-10 text-center shadow-sm dark:border-gray-700 dark:bg-gray-800">
           <AcademicCapIcon className="mx-auto mb-4 h-12 w-12 text-gray-400" />
           <h3 className="text-base font-semibold text-gray-900 dark:text-white">
@@ -1447,14 +1520,18 @@ export default function GradesPage() {
                     <tr>
                       <th className="px-4 py-3 font-medium">Aluno</th>
                       <th className="px-4 py-3 font-medium">Matrícula</th>
-                       {activeAssessmentSlots.map((slot) => (
+                       {launchKind === 'REGULAR' ? activeAssessmentSlots.map((slot) => (
                          <th key={slot} className="px-4 py-3 text-center font-medium">
                            <span className="block">{slot}</span>
                            <span className="block text-[10px] font-normal normal-case tracking-normal text-gray-500">
                              {assessmentWeights[slot]}%
                            </span>
                          </th>
-                       ))}
+                       )) : (
+                         <th className="px-4 py-3 text-center font-medium">
+                           {launchKind === 'SECOND_CALL' ? `2ª chamada (${replacementSlot})` : launchKind === 'RECOVERY' ? 'Recuperação' : 'Final'}
+                         </th>
+                       )}
                       <th className="px-4 py-3 text-center font-medium">Média atual</th>
                       <th className="px-4 py-3 font-medium">Situação</th>
                       <th className="px-4 py-3 font-medium">Observações</th>
@@ -1463,16 +1540,13 @@ export default function GradesPage() {
                   <tbody>
                     {filteredEnrollments.map((enrollment) => {
                       const entry = gradesData[enrollment.studentId] ?? createEmptyGradeEntry();
-                       const average = calculateAssessmentScore(
-                         {
-                           VA1: entry.va1,
-                           VA2: entry.va2,
-                           VA3: entry.va3,
-                           VA4: entry.va4,
-                         },
-                         activeAssessmentSlots,
-                         assessmentWeights,
-                       );
+                       const average = launchKind === 'REGULAR'
+                         ? calculateAssessmentScore(
+                             { VA1: entry.va1, VA2: entry.va2, VA3: entry.va3, VA4: entry.va4 },
+                             activeAssessmentSlots,
+                             assessmentWeights,
+                           )
+                         : entry.special === '' ? null : Number(entry.special);
                        const hasAllGrades = activeAssessmentSlots.every((slot) => {
                          const value = entry[slotToField[slot]];
                          return value !== '' && Number.isFinite(Number(value));
@@ -1508,7 +1582,7 @@ export default function GradesPage() {
                           <td className="px-4 py-3 text-gray-600 dark:text-gray-300">
                             {enrollment.student?.registrationNumber || 'Não informada'}
                           </td>
-                           {activeAssessmentSlots.map((slot) => {
+                          {launchKind === 'REGULAR' ? activeAssessmentSlots.map((slot) => {
                             const field = slotToField[slot];
                             const evaluation = evaluationsBySlot.get(slot);
                             return (
@@ -1529,7 +1603,21 @@ export default function GradesPage() {
                                 />
                               </td>
                             );
-                          })}
+                          }) : (
+                            <td className="px-4 py-3 text-center align-middle">
+                              <Input
+                                type="number"
+                                aria-label={`${launchKind} de ${studentName}`}
+                                placeholder="Nota"
+                                value={entry.special}
+                                onChange={(e) => handleGradeChange(enrollment.studentId, 'special', e.target.value)}
+                                min="0"
+                                max="10"
+                                step="0.1"
+                                className="mx-auto w-20 text-center"
+                              />
+                            </td>
+                          )}
                           <td className="px-4 py-3 text-center font-semibold text-gray-900 dark:text-white">
                             {average === null ? '—' : average.toFixed(2)}
                           </td>

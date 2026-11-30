@@ -13,6 +13,136 @@ import { calculateGradeAverage } from '../grades/grade-average.util';
 export class ReportsService {
   constructor(private prisma: PrismaService) {}
 
+  private hasGlobalScope(currentUser: any) {
+    return [UserRole.SUPER_ADMIN_GLOBAL, UserRole.SUPER_ADMIN].includes(
+      currentUser?.role,
+    );
+  }
+
+  private institutionWhere(currentUser: any) {
+    if (this.hasGlobalScope(currentUser)) return {};
+    if (!currentUser?.institutionId) {
+      throw new ForbiddenException('Usuário sem instituição vinculada');
+    }
+    return { institutionId: currentUser.institutionId };
+  }
+
+  private teacherOnlyWhere(currentUser: any) {
+    if (currentUser?.role !== UserRole.TEACHER) return {};
+    if (!currentUser.teacherId) {
+      throw new ForbiddenException('Perfil de professor não encontrado');
+    }
+    return { teacherId: currentUser.teacherId };
+  }
+
+  async getOverviewReport(
+    academicPeriodId: string | undefined,
+    currentUser: any,
+  ) {
+    const institutionWhere = this.institutionWhere(currentUser);
+    const teacherWhere = this.teacherOnlyWhere(currentUser);
+    const classWhere: any = {
+      ...institutionWhere,
+      isActive: true,
+      ...(currentUser?.role === UserRole.TEACHER
+        ? { subjects: { some: teacherWhere } }
+        : {}),
+    };
+
+    const classSubjectWhere: any = {
+      class: classWhere,
+      ...teacherWhere,
+    };
+
+    const periodWhere = academicPeriodId ? { academicPeriodId } : {};
+    const [
+      students,
+      teachers,
+      classes,
+      subjects,
+      enrollments,
+      gradeStats,
+      attendanceStats,
+      classRows,
+    ] = await Promise.all([
+      this.prisma.student.count({
+        where:
+          currentUser?.role === UserRole.TEACHER
+            ? {
+                isActive: true,
+                classEnrollments: {
+                  some: { isActive: true, class: classWhere },
+                },
+              }
+            : { isActive: true, user: institutionWhere },
+      }),
+      this.prisma.teacher.count({
+        where:
+          currentUser?.role === UserRole.TEACHER
+            ? { id: currentUser.teacherId, isActive: true }
+            : { isActive: true, user: institutionWhere },
+      }),
+      this.prisma.class.count({ where: classWhere }),
+      this.prisma.classSubject.count({ where: classSubjectWhere }),
+      this.prisma.classEnrollment.count({
+        where: { isActive: true, class: classWhere },
+      }),
+      this.prisma.grade.aggregate({
+        where: { ...periodWhere, classSubject: classSubjectWhere },
+        _avg: { value: true },
+        _count: { _all: true },
+      }),
+      this.prisma.attendance.groupBy({
+        by: ['status'],
+        where: { ...periodWhere, classSubject: classSubjectWhere },
+        _count: { _all: true },
+      }),
+      this.prisma.class.findMany({
+        where: classWhere,
+        select: {
+          id: true,
+          name: true,
+          grade: true,
+          shift: true,
+          _count: { select: { enrollments: true, subjects: true } },
+        },
+        orderBy: { name: 'asc' },
+      }),
+    ]);
+
+    const attendanceTotal = attendanceStats.reduce(
+      (total, item) => total + item._count._all,
+      0,
+    );
+    const presentOrLate = attendanceStats
+      .filter((item) => item.status === 'PRESENT' || item.status === 'LATE')
+      .reduce((total, item) => total + item._count._all, 0);
+
+    return {
+      summary: {
+        students,
+        teachers,
+        classes,
+        subjects,
+        enrollments,
+        gradeCount: gradeStats._count._all,
+        averageGrade: Number((gradeStats._avg.value ?? 0).toFixed(2)),
+        attendanceRate:
+          attendanceTotal > 0
+            ? Number(((presentOrLate / attendanceTotal) * 100).toFixed(2))
+            : 0,
+      },
+      classes: classRows.map((item) => ({
+        id: item.id,
+        name: item.name,
+        grade: item.grade,
+        shift: item.shift,
+        students: item._count.enrollments,
+        subjects: item._count.subjects,
+      })),
+    };
+  }
+
   async getAttendanceReport(query: AttendanceReportQueryDto, currentUser: any) {
     const { classId, subjectId, academicPeriodId, startDate, endDate } = query;
 
@@ -23,10 +153,13 @@ export class ReportsService {
       where.classId = classId;
     }
 
-    if (subjectId) {
-      where.classSubject = {
-        subjectId,
-      };
+    const classSubjectWhere: any = {
+      ...(subjectId ? { subjectId } : {}),
+      ...this.teacherOnlyWhere(currentUser),
+    };
+
+    if (Object.keys(classSubjectWhere).length > 0) {
+      where.classSubject = classSubjectWhere;
     }
 
     if (academicPeriodId) {
@@ -44,7 +177,7 @@ export class ReportsService {
     }
 
     // Filter by institution if not SUPER_ADMIN
-    if (currentUser.role !== UserRole.SUPER_ADMIN) {
+    if (!this.hasGlobalScope(currentUser)) {
       where.class = {
         ...where.class,
         institutionId: currentUser.institutionId,
@@ -62,6 +195,7 @@ export class ReportsService {
                 firstName: true,
                 lastName: true,
                 email: true,
+                avatar: true,
               },
             },
           },
@@ -154,14 +288,13 @@ export class ReportsService {
       };
     }
 
-    if (subjectId) {
-      if (where.classSubject) {
-        where.classSubject.subjectId = subjectId;
-      } else {
-        where.classSubject = {
-          subjectId,
-        };
-      }
+    const classSubjectWhere: any = {
+      ...(subjectId ? { subjectId } : {}),
+      ...this.teacherOnlyWhere(currentUser),
+    };
+
+    if (Object.keys(classSubjectWhere).length > 0) {
+      where.classSubject = classSubjectWhere;
     }
 
     if (academicPeriodId) {
@@ -169,7 +302,7 @@ export class ReportsService {
     }
 
     // Filter by institution if not SUPER_ADMIN
-    if (currentUser.role !== UserRole.SUPER_ADMIN) {
+    if (!this.hasGlobalScope(currentUser)) {
       if (where.classSubject) {
         where.classSubject.class = {
           institutionId: currentUser.institutionId,
@@ -194,6 +327,7 @@ export class ReportsService {
                 firstName: true,
                 lastName: true,
                 email: true,
+                avatar: true,
               },
             },
           },
@@ -223,21 +357,64 @@ export class ReportsService {
           acc[studentId] = {
             studentId,
             studentName,
+            registrationNumber: grade.student.enrollmentNumber,
+            avatar: grade.student.user.avatar,
             grades: [],
+            va1: null,
+            va2: null,
+            va3: null,
+            va4: null,
+            secondCall: null,
+            recovery: null,
+            final: null,
             totalScore: 0,
             gradeCount: 0,
             average: 0,
           };
         }
 
-        acc[studentId].grades.push({
+        const assessmentKind = String(
+          (grade as any).assessmentKind ??
+            (grade.examType?.toUpperCase().includes('RECUP')
+              ? 'RECOVERY'
+              : grade.examType?.toUpperCase().includes('FINAL')
+                ? 'FINAL'
+                : grade.examType?.toUpperCase().includes('SUBSTIT')
+                  ? 'SECOND_CALL'
+                  : 'REGULAR'),
+        );
+        const replacesSlot = (grade as any).replacesSlot ?? null;
+        const gradeEntry = {
           examType: grade.examType,
+          assessmentKind,
+          replacesSlot,
           score: grade.value,
           weight: grade.weight,
           subject: grade.classSubject?.subject?.name,
           date: grade.createdAt,
-        });
-        acc[studentId].totalScore += grade.value;
+        };
+        acc[studentId].grades.push(gradeEntry);
+        if (assessmentKind === 'REGULAR') {
+          const slot = grade.examType?.trim().toUpperCase().replace(/\s+/g, '');
+          if (
+            slot === 'VA1' ||
+            slot === 'VA2' ||
+            slot === 'VA3' ||
+            slot === 'VA4'
+          ) {
+            acc[studentId][slot.toLowerCase()] = grade.value;
+          }
+          acc[studentId].totalScore += grade.value * grade.weight;
+        } else if (assessmentKind === 'SECOND_CALL') {
+          acc[studentId].secondCall = {
+            score: grade.value,
+            replacesSlot,
+          };
+        } else if (assessmentKind === 'RECOVERY') {
+          acc[studentId].recovery = grade.value;
+        } else if (assessmentKind === 'FINAL') {
+          acc[studentId].final = grade.value;
+        }
         acc[studentId].gradeCount++;
 
         return acc;
@@ -247,9 +424,12 @@ export class ReportsService {
 
     // Calculate average for each student
     Object.values(byStudent).forEach((student: any) => {
+      const regularGrades = student.grades.filter(
+        (grade: any) => grade.assessmentKind === 'REGULAR',
+      );
       student.average = (
         calculateGradeAverage(
-          student.grades.map((grade: { score: number; weight: number }) => ({
+          regularGrades.map((grade: { score: number; weight: number }) => ({
             value: grade.score,
             weight: grade.weight,
           })),
@@ -323,7 +503,7 @@ export class ReportsService {
     }
 
     // Check access permissions
-    if (currentUser.role !== UserRole.SUPER_ADMIN) {
+    if (!this.hasGlobalScope(currentUser)) {
       if (student.user.institutionId !== currentUser.institutionId) {
         throw new ForbiddenException('You do not have access to this student');
       }
@@ -333,6 +513,7 @@ export class ReportsService {
     const grades = await this.prisma.grade.findMany({
       where: {
         studentId,
+        classSubject: this.teacherOnlyWhere(currentUser),
       },
       include: {
         classSubject: {
@@ -479,18 +660,28 @@ export class ReportsService {
     }
 
     // Check access permissions
-    if (currentUser.role !== UserRole.SUPER_ADMIN) {
+    if (!this.hasGlobalScope(currentUser)) {
       if (classEntity.institutionId !== currentUser.institutionId) {
         throw new ForbiddenException('You do not have access to this class');
+      }
+    }
+
+    if (currentUser.role === UserRole.TEACHER) {
+      const linkedSubject = await this.prisma.classSubject.findFirst({
+        where: { classId, teacherId: currentUser.teacherId },
+        select: { id: true },
+      });
+      if (!linkedSubject) {
+        throw new ForbiddenException(
+          'Você só pode consultar suas próprias turmas',
+        );
       }
     }
 
     // Get all grades for the class
     const grades = await this.prisma.grade.findMany({
       where: {
-        classSubject: {
-          classId,
-        },
+        classSubject: { classId, ...this.teacherOnlyWhere(currentUser) },
       },
       include: {
         classSubject: {
@@ -510,6 +701,9 @@ export class ReportsService {
     const attendances = await this.prisma.attendance.findMany({
       where: {
         classId,
+        ...(currentUser.role === UserRole.TEACHER
+          ? { classSubject: { teacherId: currentUser.teacherId } }
+          : {}),
       },
     });
 

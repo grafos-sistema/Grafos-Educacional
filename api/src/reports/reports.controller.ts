@@ -22,9 +22,28 @@ import { UserRole } from '@prisma/client';
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 
+  @Get('overview')
+  @Roles(
+    UserRole.SUPER_ADMIN_GLOBAL,
+    UserRole.SUPER_ADMIN,
+    UserRole.DIRECTOR,
+    UserRole.INSTITUTION_ADMIN,
+    UserRole.COORDINATOR,
+    UserRole.TEACHER,
+  )
+  @ApiOperation({ summary: 'Get school overview report' })
+  getOverviewReport(
+    @Query('academicPeriodId') academicPeriodId: string | undefined,
+    @CurrentUser() user: any,
+  ) {
+    return this.reportsService.getOverviewReport(academicPeriodId, user);
+  }
+
   @Get('attendance')
   @Roles(
+    UserRole.SUPER_ADMIN_GLOBAL,
     UserRole.SUPER_ADMIN,
+    UserRole.DIRECTOR,
     UserRole.INSTITUTION_ADMIN,
     UserRole.COORDINATOR,
     UserRole.TEACHER,
@@ -43,7 +62,9 @@ export class ReportsController {
 
   @Get('grades')
   @Roles(
+    UserRole.SUPER_ADMIN_GLOBAL,
     UserRole.SUPER_ADMIN,
+    UserRole.DIRECTOR,
     UserRole.INSTITUTION_ADMIN,
     UserRole.COORDINATOR,
     UserRole.TEACHER,
@@ -63,11 +84,12 @@ export class ReportsController {
 
   @Get('student/:studentId/performance')
   @Roles(
+    UserRole.SUPER_ADMIN_GLOBAL,
     UserRole.SUPER_ADMIN,
+    UserRole.DIRECTOR,
     UserRole.INSTITUTION_ADMIN,
     UserRole.COORDINATOR,
     UserRole.TEACHER,
-    UserRole.PARENT,
   )
   @ApiOperation({
     summary: 'Get comprehensive performance report for a student',
@@ -99,7 +121,9 @@ export class ReportsController {
 
   @Get('class/:classId/performance')
   @Roles(
+    UserRole.SUPER_ADMIN_GLOBAL,
     UserRole.SUPER_ADMIN,
+    UserRole.DIRECTOR,
     UserRole.INSTITUTION_ADMIN,
     UserRole.COORDINATOR,
     UserRole.TEACHER,
@@ -131,7 +155,13 @@ export class ReportsController {
   }
 
   @Get('teacher/:teacherId/summary')
-  @Roles(UserRole.SUPER_ADMIN, UserRole.INSTITUTION_ADMIN, UserRole.COORDINATOR)
+  @Roles(
+    UserRole.SUPER_ADMIN_GLOBAL,
+    UserRole.SUPER_ADMIN,
+    UserRole.DIRECTOR,
+    UserRole.INSTITUTION_ADMIN,
+    UserRole.COORDINATOR,
+  )
   @ApiOperation({ summary: 'Get summary report for a teacher' })
   @ApiParam({
     name: 'teacherId',

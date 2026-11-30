@@ -505,9 +505,13 @@ export class LessonPlansService {
     }
 
     if (
-      !['COORDINATOR', 'INSTITUTION_ADMIN', 'SUPER_ADMIN'].includes(
-        approver.role,
-      )
+      ![
+        'COORDINATOR',
+        'DIRECTOR',
+        'INSTITUTION_ADMIN',
+        'SUPER_ADMIN',
+        'SUPER_ADMIN_GLOBAL',
+      ].includes(approver.role)
     ) {
       throw new BadRequestException(
         'Usuário não tem permissão para aprovar planos',
@@ -586,9 +590,13 @@ export class LessonPlansService {
     }
 
     if (
-      !['COORDINATOR', 'INSTITUTION_ADMIN', 'SUPER_ADMIN'].includes(
-        approver.role,
-      )
+      ![
+        'COORDINATOR',
+        'DIRECTOR',
+        'INSTITUTION_ADMIN',
+        'SUPER_ADMIN',
+        'SUPER_ADMIN_GLOBAL',
+      ].includes(approver.role)
     ) {
       throw new BadRequestException(
         'Usuário não tem permissão para rejeitar planos',

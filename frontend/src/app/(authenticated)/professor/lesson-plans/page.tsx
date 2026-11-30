@@ -490,7 +490,7 @@ export default function LessonPlansPage() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-              Planos de Aula
+              Plano de Ensino 2026
             </h1>
             <p className="text-gray-600 dark:text-gray-400">
               Organize seu planejamento por turma, disciplina, período e status, com uma visão mais clara do que já foi enviado, aprovado ou precisa de revisão.
@@ -498,7 +498,7 @@ export default function LessonPlansPage() {
           </div>
           <div className="flex flex-wrap gap-3">
             <Button onClick={handleNewPlan} leftIcon={<PlusIcon className="h-5 w-5" />}>
-              Novo Plano
+              Novo plano de ensino
             </Button>
           </div>
         </div>
@@ -755,7 +755,7 @@ export default function LessonPlansPage() {
             Ajuste os filtros ou comece criando um plano para a disciplina selecionada.
           </p>
           <Button onClick={handleNewPlan} leftIcon={<PlusIcon className="h-5 w-5" />}>
-            Criar Plano de Aula
+            Criar Plano de Ensino
           </Button>
         </div>
       )}
@@ -771,10 +771,10 @@ export default function LessonPlansPage() {
         }}
         title={
           viewMode
-            ? 'Visualizar Plano de Aula'
+            ? 'Visualizar Plano de Ensino'
             : selectedPlan
-            ? 'Editar Plano de Aula'
-            : 'Novo Plano de Aula'
+            ? 'Editar Plano de Ensino'
+            : 'Novo Plano de Ensino'
         }
         size="xl"
       >

@@ -6,11 +6,16 @@ export enum GradeStatus {
   FINAL = 'FINAL',
 }
 
+export type GradeAssessmentKind = 'REGULAR' | 'SECOND_CALL' | 'RECOVERY' | 'FINAL';
+export type AssessmentSlot = 'VA1' | 'VA2' | 'VA3' | 'VA4';
+
 export interface Grade {
   id: string;
   value: number;
   weight: number;
   examType: string;
+  assessmentKind?: GradeAssessmentKind;
+  replacesSlot?: AssessmentSlot;
   examDate?: string;
   description?: string;
   status: GradeStatus;
@@ -83,12 +88,16 @@ export interface CreateGradeDto {
   academicPeriodId: string;
   teacherId: string;
   evaluationId?: string;
+  assessmentKind?: GradeAssessmentKind;
+  replacesSlot?: AssessmentSlot;
 }
 
 export interface UpdateGradeDto {
   value?: number;
   weight?: number;
   examType?: string;
+  assessmentKind?: GradeAssessmentKind;
+  replacesSlot?: AssessmentSlot;
   examDate?: string;
   description?: string;
   status?: GradeStatus;
@@ -98,6 +107,8 @@ export interface UpdateGradeDto {
 
 export interface BulkGradeDto {
   examType: string;
+  assessmentKind?: GradeAssessmentKind;
+  replacesSlot?: AssessmentSlot;
   examDate?: string;
   description?: string;
   weight?: number;

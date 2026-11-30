@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateGradeDto, BulkGradeDto, UpdateGradeDto } from './dto';
 import {
   AssessmentSlot,
+  GradeAssessmentKind,
   GradeCompositionStatus,
   GradeStatus,
   UserRole,
@@ -44,7 +45,15 @@ export class GradesService {
       examDate,
       description,
       observations,
+      assessmentKind,
+      replacesSlot,
     } = createGradeDto;
+
+    const effectiveAssessmentKind = this.normalizeAssessmentKind(
+      assessmentKind,
+      examType,
+    );
+    this.validateAssessmentKind(effectiveAssessmentKind, replacesSlot);
 
     // Valida entidades
     await this.validateEntities(
@@ -60,10 +69,12 @@ export class GradesService {
       academicPeriodId,
       examType,
     );
-    const composition = await this.getApprovedComposition(
+    const composition = await this.getCompositionForAssessment(
       classSubjectId,
       academicPeriodId,
       examType,
+      effectiveAssessmentKind,
+      replacesSlot,
       currentUser,
     );
 
@@ -84,6 +95,8 @@ export class GradesService {
         value,
         weight: effectiveWeight,
         examType,
+        assessmentKind: effectiveAssessmentKind,
+        replacesSlot: replacesSlot ?? null,
         examDate: examDate ? new Date(examDate) : null,
         description,
         observations,
@@ -197,8 +210,16 @@ export class GradesService {
       weight,
       examDate,
       description,
+      assessmentKind,
+      replacesSlot,
       grades,
     } = bulkGradeDto;
+
+    const effectiveAssessmentKind = this.normalizeAssessmentKind(
+      assessmentKind,
+      examType,
+    );
+    this.validateAssessmentKind(effectiveAssessmentKind, replacesSlot);
 
     // Valida disciplina e professor
     const classSubject = await this.prisma.classSubject.findUnique({
@@ -245,10 +266,12 @@ export class GradesService {
       academicPeriodId,
       examType,
     );
-    const composition = await this.getApprovedComposition(
+    const composition = await this.getCompositionForAssessment(
       classSubjectId,
       academicPeriodId,
       examType,
+      effectiveAssessmentKind,
+      replacesSlot,
       currentUser,
     );
     const effectiveWeight =
@@ -303,9 +326,14 @@ export class GradesService {
               classSubjectId,
               academicPeriodId,
               teacherId,
-              OR: evaluationId
-                ? [{ evaluationId }, { evaluationId: null, examType }]
-                : [{ evaluationId: null, examType }],
+              assessmentKind: effectiveAssessmentKind,
+              replacesSlot:
+                effectiveAssessmentKind === GradeAssessmentKind.SECOND_CALL
+                  ? replacesSlot
+                  : null,
+              ...(evaluationId
+                ? { OR: [{ evaluationId }, { evaluationId: null, examType }] }
+                : { evaluationId: null, examType }),
             },
             orderBy: { updatedAt: 'desc' },
             select: { id: true },
@@ -320,6 +348,8 @@ export class GradesService {
             value: grade.value,
             weight: effectiveWeight,
             examType,
+            assessmentKind: effectiveAssessmentKind,
+            replacesSlot: replacesSlot ?? null,
             examDate: parsedExamDate,
             description: description ?? evaluation?.title,
             observations: grade.observations,
@@ -835,10 +865,19 @@ export class GradesService {
     this.ensureTeacherCanManage(existingGrade.teacherId, currentUser);
 
     const { examDate, ...data } = updateGradeDto;
-    const composition = await this.getApprovedComposition(
+    const effectiveAssessmentKind = this.normalizeAssessmentKind(
+      updateGradeDto.assessmentKind ?? existingGrade.assessmentKind,
+      updateGradeDto.examType ?? existingGrade.examType,
+    );
+    const effectiveReplacesSlot =
+      updateGradeDto.replacesSlot ?? existingGrade.replacesSlot ?? undefined;
+    this.validateAssessmentKind(effectiveAssessmentKind, effectiveReplacesSlot);
+    const composition = await this.getCompositionForAssessment(
       existingGrade.classSubjectId,
       existingGrade.academicPeriodId,
-      existingGrade.examType,
+      updateGradeDto.examType ?? existingGrade.examType,
+      effectiveAssessmentKind,
+      effectiveReplacesSlot,
       currentUser,
     );
 
@@ -846,6 +885,8 @@ export class GradesService {
       where: { id },
       data: {
         ...data,
+        assessmentKind: effectiveAssessmentKind,
+        replacesSlot: effectiveReplacesSlot ?? null,
         ...(composition ? { weight: composition.weight } : {}),
         examDate: examDate ? new Date(examDate) : undefined,
       },
@@ -1082,6 +1123,69 @@ export class GradesService {
     }
 
     return { weight: selectedWeight };
+  }
+
+  private async getCompositionForAssessment(
+    classSubjectId: string,
+    academicPeriodId: string,
+    examType: string,
+    assessmentKind: GradeAssessmentKind,
+    replacesSlot: AssessmentSlot | undefined,
+    currentUser?: CurrentUserPayload,
+  ) {
+    if (
+      assessmentKind === GradeAssessmentKind.RECOVERY ||
+      assessmentKind === GradeAssessmentKind.FINAL
+    ) {
+      return null;
+    }
+
+    return this.getApprovedComposition(
+      classSubjectId,
+      academicPeriodId,
+      assessmentKind === GradeAssessmentKind.SECOND_CALL
+        ? replacesSlot!
+        : examType,
+      currentUser,
+    );
+  }
+
+  private normalizeAssessmentKind(
+    value: GradeAssessmentKind | undefined,
+    examType: string,
+  ): GradeAssessmentKind {
+    if (value) return value;
+
+    const normalized = examType.trim().toUpperCase();
+    if (
+      normalized.includes('SUBSTIT') ||
+      normalized.includes('2ª') ||
+      normalized.includes('2A')
+    ) {
+      return GradeAssessmentKind.SECOND_CALL;
+    }
+    if (normalized.includes('RECUP')) return GradeAssessmentKind.RECOVERY;
+    if (normalized === 'FINAL' || normalized.includes('FINAL')) {
+      return GradeAssessmentKind.FINAL;
+    }
+    return GradeAssessmentKind.REGULAR;
+  }
+
+  private validateAssessmentKind(
+    assessmentKind: GradeAssessmentKind,
+    replacesSlot?: AssessmentSlot,
+  ) {
+    if (assessmentKind === GradeAssessmentKind.SECOND_CALL && !replacesSlot) {
+      throw new BadRequestException(
+        'Informe qual VA será substituída pela segunda chamada',
+      );
+    }
+
+    if (assessmentKind !== GradeAssessmentKind.SECOND_CALL && replacesSlot) {
+      throw new BadRequestException(
+        'A VA substituída só pode ser informada em lançamentos de segunda chamada',
+      );
+    }
   }
 
   private normalizeAssessmentSlot(value: string): AssessmentSlot | null {

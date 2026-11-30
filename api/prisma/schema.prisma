@@ -60,6 +60,15 @@ enum AssessmentSlot {
   VA4
 }
 
+// Tipos de lançamento que não representam uma nova VA regular.
+// A segunda chamada sempre substitui uma VA já definida.
+enum GradeAssessmentKind {
+  REGULAR
+  SECOND_CALL
+  RECOVERY
+  FINAL
+}
+
 enum GradeCompositionStatus {
   PENDING_APPROVAL
   APPROVED
@@ -1003,6 +1012,8 @@ model Grade {
   value               Float // Nota
   weight              Float       @default(1.0) // Peso da avaliação
   examType            String // "Prova", "Trabalho", "Participação", etc.
+  assessmentKind      GradeAssessmentKind @default(REGULAR)
+  replacesSlot        AssessmentSlot?
   examDate            DateTime?
   description         String?
   status              GradeStatus @default(PENDING)
@@ -1032,6 +1043,8 @@ model Grade {
   @@index([classSubjectId, academicPeriodId, studentId])
   @@index([classSubjectId, status]) // Composite index for filtering by subject and status
   @@index([evaluationId])
+  @@index([assessmentKind])
+  @@index([replacesSlot])
   @@map("grades")
 }
 

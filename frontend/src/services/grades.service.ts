@@ -27,6 +27,8 @@ export const gradesService = {
       value: row.value,
       weight: row.weight,
       examType: row.examType,
+      assessmentKind: row.assessmentKind ?? 'REGULAR',
+      replacesSlot: row.replacesSlot ?? undefined,
       examDate: row.examDate ?? undefined,
       description: row.description ?? undefined,
       status: row.status,
@@ -102,7 +104,7 @@ export const gradesService = {
     let query = supabase
       .from('grades')
       .select(
-        'id, value, weight, examType, examDate, description, status, isVisibleToStudents, publishedAt, observations, createdAt, updatedAt, studentId, classSubjectId, academicPeriodId, teacherId, student:students(id, user:users(id, firstName, lastName, name, avatar)), classSubject:class_subjects(id, subject:subjects(id, name, code, color), class:classes(id, name, grade)), academicPeriod:academic_periods(id, name, type, orderNumber), teacher:teachers(id, user:users(id, firstName, lastName, name))',
+        'id, value, weight, examType, assessmentKind, replacesSlot, examDate, description, status, isVisibleToStudents, publishedAt, observations, createdAt, updatedAt, studentId, classSubjectId, academicPeriodId, teacherId, student:students(id, user:users(id, firstName, lastName, name, avatar)), classSubject:class_subjects(id, subject:subjects(id, name, code, color), class:classes(id, name, grade)), academicPeriod:academic_periods(id, name, type, orderNumber), teacher:teachers(id, user:users(id, firstName, lastName, name))',
         { count: 'exact' }
       )
       .order('examDate', { ascending: false })
@@ -147,7 +149,7 @@ export const gradesService = {
     const { data, error } = await supabase
       .from('grades')
       .select(
-        'id, value, weight, examType, examDate, description, status, isVisibleToStudents, publishedAt, observations, createdAt, updatedAt, studentId, classSubjectId, academicPeriodId, teacherId, student:students(id, user:users(id, firstName, lastName, name, avatar)), classSubject:class_subjects(id, subject:subjects(id, name, code, color), class:classes(id, name, grade)), academicPeriod:academic_periods(id, name, type, orderNumber), teacher:teachers(id, user:users(id, firstName, lastName, name))'
+        'id, value, weight, examType, assessmentKind, replacesSlot, examDate, description, status, isVisibleToStudents, publishedAt, observations, createdAt, updatedAt, studentId, classSubjectId, academicPeriodId, teacherId, student:students(id, user:users(id, firstName, lastName, name, avatar)), classSubject:class_subjects(id, subject:subjects(id, name, code, color), class:classes(id, name, grade)), academicPeriod:academic_periods(id, name, type, orderNumber), teacher:teachers(id, user:users(id, firstName, lastName, name))'
       )
       .eq('id', id)
       .single();

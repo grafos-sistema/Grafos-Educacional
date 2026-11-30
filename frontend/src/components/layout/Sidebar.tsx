@@ -76,6 +76,7 @@ const institutionAdminSectionConfig: Array<{
     title: 'Gestão Escolar',
     itemNames: [
       'Acompanhamento',
+      'Relatórios',
       'Grade de Horários',
       'Comunicados',
       'Comunicação',
@@ -108,7 +109,7 @@ const teacherSectionConfig: Array<{
   },
   {
     title: 'Rotina de Aula',
-    itemNames: ['Frequência', 'Conteúdos', 'Atividades'],
+    itemNames: ['Frequência', 'Conteúdos', 'Atividades', 'Relatórios'],
   },
   {
     title: 'Avaliação',
@@ -146,7 +147,7 @@ const coordinatorSectionConfig: Array<{
   },
   {
     title: 'Operação Acadêmica',
-    itemNames: ['Acompanhamento', 'Grade de Horários', 'Planos de Ensino', 'Observações', 'Rankings'],
+    itemNames: ['Acompanhamento', 'Relatórios', 'Grade de Horários', 'Planos de Ensino', 'Observações', 'Rankings'],
   },
   {
     title: 'Comunicação',
@@ -308,6 +309,25 @@ const navigation: NavItem[] = [
     },
   },
   {
+    name: 'Relatórios',
+    baseRoute: '/reports',
+    icon: ChartBarIcon,
+    roles: [
+      UserRole.SUPER_ADMIN,
+      UserRole.DIRECTOR,
+      UserRole.INSTITUTION_ADMIN,
+      UserRole.COORDINATOR,
+      UserRole.TEACHER,
+    ],
+    pathMapping: {
+      [UserRole.SUPER_ADMIN]: '/reports',
+      [UserRole.DIRECTOR]: '/reports',
+      [UserRole.INSTITUTION_ADMIN]: '/reports',
+      [UserRole.COORDINATOR]: '/reports',
+      [UserRole.TEACHER]: '/reports',
+    },
+  },
+  {
     name: 'Avaliações',
     baseRoute: '/evaluations',
     icon: ClipboardDocumentListIcon,
@@ -377,7 +397,7 @@ const navigation: NavItem[] = [
       [UserRole.TEACHER]: '/professor/lesson-plans',
     },
     displayNameMapping: {
-      [UserRole.TEACHER]: 'Planos de Aula',
+      [UserRole.TEACHER]: 'Plano de Ensino 2026',
     },
   },
   {

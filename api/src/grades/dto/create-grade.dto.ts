@@ -9,7 +9,9 @@ import {
   IsDateString,
   IsOptional,
   MaxLength,
+  IsEnum,
 } from 'class-validator';
+import { AssessmentSlot, GradeAssessmentKind } from '@prisma/client';
 
 export class CreateGradeDto {
   @ApiProperty({
@@ -89,6 +91,26 @@ export class CreateGradeDto {
     message: 'Tipo de avaliação não pode ter mais de 100 caracteres',
   })
   examType: string;
+
+  @ApiProperty({
+    description: 'Categoria do lançamento da nota',
+    enum: GradeAssessmentKind,
+    default: GradeAssessmentKind.REGULAR,
+    required: false,
+  })
+  @IsOptional()
+  @IsEnum(GradeAssessmentKind)
+  assessmentKind?: GradeAssessmentKind;
+
+  @ApiProperty({
+    description: 'VA substituída pela segunda chamada',
+    enum: AssessmentSlot,
+    required: false,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsEnum(AssessmentSlot)
+  replacesSlot?: AssessmentSlot;
 
   @ApiProperty({
     description: 'Data da avaliação',

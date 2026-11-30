@@ -260,7 +260,7 @@ export default function CoordinatorLessonPlansPage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-              Aprovação de Planos de Aula
+              Aprovação de Planos de Ensino
             </h1>
             <p className="text-gray-600 dark:text-gray-400">
               Revise e aprove os planos de aula submetidos pelos professores
@@ -513,7 +513,7 @@ export default function CoordinatorLessonPlansPage() {
           setShowViewModal(false);
           setSelectedPlan(null);
         }}
-        title="Detalhes do Plano de Aula"
+        title="Detalhes do Plano de Ensino"
         size="xl"
       >
         {selectedPlan && (

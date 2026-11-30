@@ -11,8 +11,10 @@ import {
   IsString,
   MaxLength,
   IsDateString,
+  IsEnum,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { AssessmentSlot, GradeAssessmentKind } from '@prisma/client';
 
 class StudentGradeDto {
   @ApiProperty({
@@ -91,6 +93,26 @@ export class BulkGradeDto {
     message: 'Tipo de avaliação não pode ter mais de 100 caracteres',
   })
   examType: string;
+
+  @ApiProperty({
+    description: 'Categoria do lançamento da nota',
+    enum: GradeAssessmentKind,
+    default: GradeAssessmentKind.REGULAR,
+    required: false,
+  })
+  @IsOptional()
+  @IsEnum(GradeAssessmentKind)
+  assessmentKind?: GradeAssessmentKind;
+
+  @ApiProperty({
+    description: 'VA substituída pela segunda chamada',
+    enum: AssessmentSlot,
+    required: false,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsEnum(AssessmentSlot)
+  replacesSlot?: AssessmentSlot;
 
   @ApiProperty({
     description: 'Peso percentual da VA no bimestre',

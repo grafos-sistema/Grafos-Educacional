@@ -39,9 +39,10 @@ export class LessonPlansController {
   constructor(private readonly lessonPlansService: LessonPlansService) {}
 
   @Post()
-  @UseGuards(InstitutionAdminGuard)
   @Roles(
+    UserRole.SUPER_ADMIN_GLOBAL,
     UserRole.SUPER_ADMIN,
+    UserRole.DIRECTOR,
     UserRole.INSTITUTION_ADMIN,
     UserRole.COORDINATOR,
     UserRole.TEACHER,
@@ -65,7 +66,9 @@ export class LessonPlansController {
   @Get()
   @SkipOwnership()
   @Roles(
+    UserRole.SUPER_ADMIN_GLOBAL,
     UserRole.SUPER_ADMIN,
+    UserRole.DIRECTOR,
     UserRole.INSTITUTION_ADMIN,
     UserRole.COORDINATOR,
     UserRole.TEACHER,
@@ -152,7 +155,9 @@ export class LessonPlansController {
   @Get(':id')
   @SkipOwnership()
   @Roles(
+    UserRole.SUPER_ADMIN_GLOBAL,
     UserRole.SUPER_ADMIN,
+    UserRole.DIRECTOR,
     UserRole.INSTITUTION_ADMIN,
     UserRole.COORDINATOR,
     UserRole.TEACHER,
@@ -177,12 +182,13 @@ export class LessonPlansController {
   }
 
   @Post(':id/submit')
-  @UseGuards(InstitutionAdminGuard)
   @Roles(
     UserRole.TEACHER,
     UserRole.COORDINATOR,
     UserRole.INSTITUTION_ADMIN,
     UserRole.SUPER_ADMIN,
+    UserRole.SUPER_ADMIN_GLOBAL,
+    UserRole.DIRECTOR,
   )
   @ApiParam({
     name: 'id',
@@ -211,7 +217,13 @@ export class LessonPlansController {
 
   @Post(':id/approve')
   @UseGuards(InstitutionAdminGuard)
-  @Roles(UserRole.COORDINATOR, UserRole.INSTITUTION_ADMIN, UserRole.SUPER_ADMIN)
+  @Roles(
+    UserRole.COORDINATOR,
+    UserRole.DIRECTOR,
+    UserRole.INSTITUTION_ADMIN,
+    UserRole.SUPER_ADMIN,
+    UserRole.SUPER_ADMIN_GLOBAL,
+  )
   @ApiParam({
     name: 'id',
     description: 'ID do plano de ensino',
@@ -239,7 +251,13 @@ export class LessonPlansController {
 
   @Post(':id/reject')
   @UseGuards(InstitutionAdminGuard)
-  @Roles(UserRole.COORDINATOR, UserRole.INSTITUTION_ADMIN, UserRole.SUPER_ADMIN)
+  @Roles(
+    UserRole.COORDINATOR,
+    UserRole.DIRECTOR,
+    UserRole.INSTITUTION_ADMIN,
+    UserRole.SUPER_ADMIN,
+    UserRole.SUPER_ADMIN_GLOBAL,
+  )
   @ApiParam({
     name: 'id',
     description: 'ID do plano de ensino',
@@ -270,9 +288,10 @@ export class LessonPlansController {
   }
 
   @Patch(':id')
-  @UseGuards(InstitutionAdminGuard)
   @Roles(
+    UserRole.SUPER_ADMIN_GLOBAL,
     UserRole.SUPER_ADMIN,
+    UserRole.DIRECTOR,
     UserRole.INSTITUTION_ADMIN,
     UserRole.COORDINATOR,
     UserRole.TEACHER,
@@ -304,7 +323,13 @@ export class LessonPlansController {
 
   @Delete(':id')
   @UseGuards(InstitutionAdminGuard)
-  @Roles(UserRole.SUPER_ADMIN, UserRole.INSTITUTION_ADMIN, UserRole.COORDINATOR)
+  @Roles(
+    UserRole.SUPER_ADMIN_GLOBAL,
+    UserRole.SUPER_ADMIN,
+    UserRole.DIRECTOR,
+    UserRole.INSTITUTION_ADMIN,
+    UserRole.COORDINATOR,
+  )
   @ApiParam({
     name: 'id',
     description: 'ID do plano de ensino',
