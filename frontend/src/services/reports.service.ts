@@ -1,4 +1,4 @@
-import api from '@/lib/api';
+import api from "@/lib/api";
 
 export interface ReportFilters {
   classId?: string;
@@ -6,6 +6,26 @@ export interface ReportFilters {
   academicPeriodId?: string;
   startDate?: string;
   endDate?: string;
+}
+
+export type ReportTab = "grades" | "attendance";
+
+export interface ReportClassSubject {
+  id: string;
+  classId: string;
+  subjectId: string;
+  subject?: {
+    id: string;
+    name: string;
+    code?: string | null;
+    color?: string | null;
+  } | null;
+}
+
+export interface ReportPdfResponse {
+  data: string;
+  filename?: string;
+  mimeType?: string;
 }
 
 export interface ReportsOverview {
@@ -75,20 +95,50 @@ export interface AttendanceReport {
 
 export const reportsService = {
   async getOverview(academicPeriodId?: string): Promise<ReportsOverview> {
-    return (await api.get<ReportsOverview>('/reports/overview', {
+    return (await api.get<ReportsOverview>("/reports/overview", {
       params: { academicPeriodId: academicPeriodId || undefined },
     })) as unknown as ReportsOverview;
   },
 
   async getGrades(filters: ReportFilters): Promise<GradesReport> {
-    return (await api.get<GradesReport>('/reports/grades', {
+    return (await api.get<GradesReport>("/reports/grades", {
       params: filters,
     })) as unknown as GradesReport;
   },
 
   async getAttendance(filters: ReportFilters): Promise<AttendanceReport> {
-    return (await api.get<AttendanceReport>('/reports/attendance', {
+    return (await api.get<AttendanceReport>("/reports/attendance", {
       params: filters,
     })) as unknown as AttendanceReport;
+  },
+
+  async getClassSubjects(classId: string): Promise<ReportClassSubject[]> {
+    return (await api.get<ReportClassSubject[]>("/reports/class-subjects", {
+      params: { classId },
+    })) as unknown as ReportClassSubject[];
+  },
+
+  async downloadPdf(
+    filters: ReportFilters & { tab: ReportTab },
+  ): Promise<{ blob: Blob; filename: string }> {
+    const response = (await api.get<ReportPdfResponse>("/reports/export", {
+      params: filters,
+    })) as unknown as ReportPdfResponse;
+
+    if (!response?.data) {
+      throw new Error("O relatório não foi gerado.");
+    }
+
+    const binary = window.atob(response.data);
+    const bytes = Uint8Array.from(binary, (character) =>
+      character.charCodeAt(0),
+    );
+
+    return {
+      blob: new Blob([bytes], { type: response.mimeType || "application/pdf" }),
+      filename:
+        response.filename ||
+        `relatorio-${filters.tab === "attendance" ? "frequencia" : "notas"}.pdf`,
+    };
   },
 };

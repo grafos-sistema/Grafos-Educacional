@@ -3,15 +3,37 @@ import {
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
+import * as fs from 'fs';
+import * as path from 'path';
+import * as Handlebars from 'handlebars';
+import * as puppeteer from 'puppeteer';
 import { PrismaService } from '../prisma/prisma.service';
 import { AttendanceReportQueryDto } from './dto/attendance-report-query.dto';
 import { GradesReportQueryDto } from './dto/grades-report-query.dto';
+import { ReportExportQueryDto } from './dto/report-export-query.dto';
 import { UserRole } from '@prisma/client';
 import { calculateGradeAverage } from '../grades/grade-average.util';
 
 @Injectable()
 export class ReportsService {
   constructor(private prisma: PrismaService) {}
+
+  private round(value: number) {
+    return Number(value.toFixed(2));
+  }
+
+  private formatNumber(
+    value: number | string | null | undefined,
+    decimals = 2,
+  ) {
+    if (value === null || value === undefined || value === '') return '—';
+    const numericValue = Number(value);
+    if (!Number.isFinite(numericValue)) return '—';
+    return numericValue.toLocaleString('pt-BR', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    });
+  }
 
   private hasGlobalScope(currentUser: any) {
     return [UserRole.SUPER_ADMIN_GLOBAL, UserRole.SUPER_ADMIN].includes(
@@ -129,7 +151,7 @@ export class ReportsService {
         averageGrade: Number((gradeStats._avg.value ?? 0).toFixed(2)),
         attendanceRate:
           attendanceTotal > 0
-            ? Number(((presentOrLate / attendanceTotal) * 100).toFixed(2))
+            ? this.round((presentOrLate / attendanceTotal) * 100)
             : 0,
       },
       classes: classRows.map((item) => ({
@@ -140,6 +162,178 @@ export class ReportsService {
         students: item._count.enrollments,
         subjects: item._count.subjects,
       })),
+    };
+  }
+
+  async getClassSubjectsReport(classId: string, currentUser: any) {
+    if (!classId) return [];
+
+    const classSubjectWhere: any = {
+      classId,
+      class: this.institutionWhere(currentUser),
+      ...this.teacherOnlyWhere(currentUser),
+    };
+
+    const classSubjects = await this.prisma.classSubject.findMany({
+      where: classSubjectWhere,
+      include: {
+        subject: { select: { id: true, name: true, code: true, color: true } },
+        teacher: {
+          include: {
+            user: { select: { id: true, firstName: true, lastName: true } },
+          },
+        },
+      },
+      orderBy: { subject: { name: 'asc' } },
+    });
+
+    return classSubjects.map((item) => ({
+      id: item.id,
+      classId: item.classId,
+      subjectId: item.subjectId,
+      scheduledMinutes: 0,
+      scheduledClassCount: 0,
+      subject: item.subject,
+      teacher: item.teacher
+        ? {
+            id: item.teacher.id,
+            name: `${item.teacher.user.firstName} ${item.teacher.user.lastName}`,
+          }
+        : null,
+    }));
+  }
+
+  async generatePdfReport(query: ReportExportQueryDto, currentUser: any) {
+    const tab = query.tab === 'attendance' ? 'attendance' : 'grades';
+    const reportFilters = {
+      classId: query.classId,
+      subjectId: query.subjectId,
+      academicPeriodId: query.academicPeriodId,
+      ...(tab === 'attendance'
+        ? { startDate: query.startDate, endDate: query.endDate }
+        : {}),
+    };
+    const [overview, grades, attendance, labels] = await Promise.all([
+      this.getOverviewReport(query.academicPeriodId, currentUser),
+      this.getGradesReport(reportFilters, currentUser),
+      this.getAttendanceReport(reportFilters, currentUser),
+      this.getReportFilterLabels(query, currentUser),
+    ]);
+
+    const template = this.loadReportTemplate();
+    const html = template({
+      title:
+        tab === 'attendance' ? 'Relatório de Frequência' : 'Relatório de Notas',
+      generatedAt: new Date().toLocaleString('pt-BR'),
+      tab,
+      filters: labels,
+      summary: {
+        students: overview.summary.students,
+        teachers: overview.summary.teachers,
+        classes: overview.summary.classes,
+        attendanceRate: this.formatNumber(overview.summary.attendanceRate),
+        averageGrade: this.formatNumber(overview.summary.averageGrade),
+      },
+      classes: overview.classes,
+      isGrades: tab === 'grades',
+      grades: grades.byStudent.map((student: any) => ({
+        ...student,
+        va1: this.formatNumber(student.va1, 1),
+        va2: this.formatNumber(student.va2, 1),
+        va3: this.formatNumber(student.va3, 1),
+        va4: this.formatNumber(student.va4, 1),
+        secondCall: student.secondCall
+          ? `${this.formatNumber(student.secondCall.score, 1)}${student.secondCall.replacesSlot ? ` (${student.secondCall.replacesSlot})` : ''}`
+          : '—',
+        recovery: this.formatNumber(student.recovery, 1),
+        final: this.formatNumber(student.final, 1),
+        average: this.formatNumber(student.average, 2),
+      })),
+      attendance: attendance.byStudent.map((student: any) => ({
+        ...student,
+        attendanceRate: this.formatNumber(student.attendanceRate, 2),
+      })),
+    });
+
+    const browser = await puppeteer.launch({
+      headless: true,
+      args: ['--no-sandbox', '--disable-setuid-sandbox'],
+    });
+
+    try {
+      const page = await browser.newPage();
+      await page.setContent(html, { waitUntil: 'networkidle0' as any });
+      return Buffer.from(
+        await page.pdf({
+          format: 'A4',
+          printBackground: true,
+          margin: {
+            top: '1.4cm',
+            right: '1.2cm',
+            bottom: '1.4cm',
+            left: '1.2cm',
+          },
+        }),
+      );
+    } finally {
+      await browser.close();
+    }
+  }
+
+  private loadReportTemplate(): HandlebarsTemplateDelegate {
+    const templateCandidates = [
+      path.join(__dirname, '..', '..', 'templates', 'reports.hbs'),
+      path.join(process.cwd(), 'src', 'templates', 'reports.hbs'),
+    ];
+    const templatePath = templateCandidates.find((candidate) =>
+      fs.existsSync(candidate),
+    );
+    if (!templatePath)
+      throw new Error('Report PDF template was not included in the build');
+    return Handlebars.compile(fs.readFileSync(templatePath, 'utf-8'));
+  }
+
+  private async getReportFilterLabels(
+    query: ReportExportQueryDto,
+    currentUser: any,
+  ) {
+    const institutionWhere = this.institutionWhere(currentUser);
+    const [classEntity, subject, period] = await Promise.all([
+      query.classId
+        ? this.prisma.class.findFirst({
+            where: {
+              id: query.classId,
+              ...institutionWhere,
+              ...(currentUser?.role === UserRole.TEACHER
+                ? { subjects: { some: this.teacherOnlyWhere(currentUser) } }
+                : {}),
+            },
+            select: { name: true, grade: true, shift: true },
+          })
+        : null,
+      query.subjectId
+        ? this.prisma.subject.findFirst({
+            where: { id: query.subjectId, ...institutionWhere },
+            select: { name: true },
+          })
+        : null,
+      query.academicPeriodId
+        ? this.prisma.academicPeriod.findFirst({
+            where: {
+              id: query.academicPeriodId,
+              academicYear: institutionWhere,
+            },
+            select: { name: true },
+          })
+        : null,
+    ]);
+
+    return {
+      className: classEntity
+        ? `${classEntity.name}${classEntity.shift ? ` • ${classEntity.shift}` : ''}`
+        : 'Todas as turmas',
+      subjectName: subject?.name ?? 'Todas as disciplinas',
+      periodName: period?.name ?? 'Todos os períodos',
     };
   }
 
@@ -253,10 +447,9 @@ export class ReportsService {
 
     // Calculate attendance rate for each student
     Object.values(byStudent).forEach((student: any) => {
-      student.attendanceRate = (
-        ((student.present + student.late) / student.total) *
-        100
-      ).toFixed(2);
+      student.attendanceRate =
+        ((student.present + student.late) / student.total) * 100;
+      student.attendanceRate = this.round(student.attendanceRate);
     });
 
     return {
@@ -268,7 +461,7 @@ export class ReportsService {
         lateCount,
         attendanceRate:
           totalRecords > 0
-            ? (((presentCount + lateCount) / totalRecords) * 100).toFixed(2)
+            ? this.round(((presentCount + lateCount) / totalRecords) * 100)
             : 0,
       },
       byStudent: Object.values(byStudent),

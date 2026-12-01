@@ -9,6 +9,7 @@ import {
 import { ReportsService } from './reports.service';
 import { AttendanceReportQueryDto } from './dto/attendance-report-query.dto';
 import { GradesReportQueryDto } from './dto/grades-report-query.dto';
+import { ReportExportQueryDto } from './dto/report-export-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -37,6 +38,46 @@ export class ReportsController {
     @CurrentUser() user: any,
   ) {
     return this.reportsService.getOverviewReport(academicPeriodId, user);
+  }
+
+  @Get('class-subjects')
+  @Roles(
+    UserRole.SUPER_ADMIN_GLOBAL,
+    UserRole.SUPER_ADMIN,
+    UserRole.DIRECTOR,
+    UserRole.INSTITUTION_ADMIN,
+    UserRole.COORDINATOR,
+    UserRole.TEACHER,
+  )
+  @ApiOperation({ summary: 'List reportable subjects for a class' })
+  getClassSubjects(
+    @Query('classId') classId: string,
+    @CurrentUser() user: any,
+  ) {
+    return this.reportsService.getClassSubjectsReport(classId, user);
+  }
+
+  @Get('export')
+  @Roles(
+    UserRole.SUPER_ADMIN_GLOBAL,
+    UserRole.SUPER_ADMIN,
+    UserRole.DIRECTOR,
+    UserRole.INSTITUTION_ADMIN,
+    UserRole.COORDINATOR,
+    UserRole.TEACHER,
+  )
+  @ApiOperation({ summary: 'Generate a formatted PDF report' })
+  async exportReport(
+    @Query() query: ReportExportQueryDto,
+    @CurrentUser() user: any,
+  ) {
+    const pdfBuffer = await this.reportsService.generatePdfReport(query, user);
+
+    return {
+      data: pdfBuffer.toString('base64'),
+      filename: `relatorio-${query.tab === 'attendance' ? 'frequencia' : 'notas'}.pdf`,
+      mimeType: 'application/pdf',
+    };
   }
 
   @Get('attendance')

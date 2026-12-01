@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>{{title}}</title>
+  <style>
+    * { box-sizing: border-box; }
+    @page { size: A4 landscape; margin: 1.1cm; }
+    body { margin: 0; color: #172033; font-family: Arial, Helvetica, sans-serif; font-size: 9px; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #0c8f57; padding-bottom: 12px; }
+    .brand { display: flex; align-items: center; gap: 9px; }
+    .brand-mark { width: 28px; height: 28px; border-radius: 50%; background: #0c8f57; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; }
+    .brand-name { color: #0c8f57; font-size: 19px; font-weight: 800; }
+    .brand-subtitle { color: #667085; font-size: 8px; margin-top: 2px; }
+    .generated { color: #667085; text-align: right; font-size: 8px; line-height: 1.5; }
+    h1 { color: #132238; font-size: 20px; margin: 16px 0 4px; }
+    .subtitle { color: #667085; font-size: 10px; margin-bottom: 12px; }
+    .filters { display: flex; gap: 7px; margin-bottom: 12px; }
+    .filter { border: 1px solid #dfe4ea; border-radius: 5px; padding: 6px 9px; min-width: 150px; background: #f8fafb; }
+    .filter-label { color: #667085; font-size: 7px; text-transform: uppercase; letter-spacing: .08em; }
+    .filter-value { color: #172033; font-size: 9px; font-weight: 700; margin-top: 2px; }
+    .summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
+    .summary-card { border: 1px solid #dfe4ea; border-top: 3px solid #0c8f57; border-radius: 5px; padding: 8px 10px; background: #fff; }
+    .summary-label { color: #667085; font-size: 8px; }
+    .summary-value { color: #132238; font-size: 15px; font-weight: 800; margin-top: 3px; }
+    .section-title { border-bottom: 1px solid #dfe4ea; color: #132238; font-size: 12px; font-weight: 800; margin: 12px 0 6px; padding-bottom: 5px; }
+    table { border-collapse: collapse; width: 100%; }
+    th { background: #0c8f57; color: #fff; font-size: 8px; font-weight: 700; padding: 7px 6px; text-align: left; }
+    td { border-bottom: 1px solid #e0e4e8; color: #263449; font-size: 8px; padding: 6px; }
+    tbody tr:nth-child(even) td { background: #f6f8f9; }
+    .center { text-align: center; }
+    .student { font-weight: 700; }
+    .muted { color: #667085; }
+    .empty { color: #667085; padding: 18px 0; text-align: center; }
+    .class-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .class-card { border: 1px solid #dfe4ea; border-radius: 5px; padding: 7px 9px; display: flex; justify-content: space-between; }
+    .class-name { font-weight: 700; }
+    .class-meta { color: #667085; margin-top: 2px; }
+    .class-count { color: #0c8f57; font-size: 13px; font-weight: 800; }
+    .footer { border-top: 1px solid #dfe4ea; color: #98a2b3; font-size: 7px; margin-top: 18px; padding-top: 7px; text-align: center; }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="brand">
+      <span class="brand-mark">G</span>
+      <div><div class="brand-name">Grafos</div><div class="brand-subtitle">Plataforma Educacional</div></div>
+    </div>
+    <div class="generated">Emitido em {{generatedAt}}<br>Relatório institucional</div>
+  </header>
+
+  <h1>{{title}}</h1>
+  <div class="subtitle">Dados consolidados para acompanhamento pedagógico.</div>
+
+  <div class="filters">
+    <div class="filter"><div class="filter-label">Turma</div><div class="filter-value">{{filters.className}}</div></div>
+    <div class="filter"><div class="filter-label">Disciplina</div><div class="filter-value">{{filters.subjectName}}</div></div>
+    <div class="filter"><div class="filter-label">Período acadêmico</div><div class="filter-value">{{filters.periodName}}</div></div>
+  </div>
+
+  <div class="summary">
+    <div class="summary-card"><div class="summary-label">Alunos</div><div class="summary-value">{{summary.students}}</div></div>
+    <div class="summary-card"><div class="summary-label">Professores</div><div class="summary-value">{{summary.teachers}}</div></div>
+    <div class="summary-card"><div class="summary-label">Turmas</div><div class="summary-value">{{summary.classes}}</div></div>
+    <div class="summary-card"><div class="summary-label">Média geral</div><div class="summary-value">{{summary.averageGrade}}</div></div>
+    <div class="summary-card"><div class="summary-label">Frequência média</div><div class="summary-value">{{summary.attendanceRate}}%</div></div>
+  </div>
+
+  {{#if isGrades}}
+    <div class="section-title">Desempenho dos alunos</div>
+    {{#if grades.length}}
+      <table>
+        <thead><tr><th>Aluno</th><th>Matrícula</th><th class="center">VA1</th><th class="center">VA2</th><th class="center">VA3</th><th class="center">VA4</th><th class="center">2ª chamada</th><th class="center">Recuperação</th><th class="center">Final</th><th class="center">Média</th></tr></thead>
+        <tbody>{{#each grades}}<tr><td class="student">{{studentName}}</td><td class="muted">{{registrationNumber}}</td><td class="center">{{va1}}</td><td class="center">{{va2}}</td><td class="center">{{va3}}</td><td class="center">{{va4}}</td><td class="center">{{secondCall}}</td><td class="center">{{recovery}}</td><td class="center">{{final}}</td><td class="center"><strong>{{average}}</strong></td></tr>{{/each}}</tbody>
+      </table>
+    {{else}}<div class="empty">Nenhum lançamento de nota encontrado para os filtros selecionados.</div>{{/if}}
+  {{else}}
+    <div class="section-title">Frequência por aluno</div>
+    {{#if attendance.length}}
+      <table>
+        <thead><tr><th>Aluno</th><th class="center">Aulas</th><th class="center">Presentes</th><th class="center">Ausentes</th><th class="center">Atrasos</th><th class="center">Justificadas</th><th class="center">Frequência</th></tr></thead>
+        <tbody>{{#each attendance}}<tr><td class="student">{{studentName}}</td><td class="center">{{total}}</td><td class="center">{{present}}</td><td class="center">{{absent}}</td><td class="center">{{late}}</td><td class="center">{{excused}}</td><td class="center"><strong>{{attendanceRate}}%</strong></td></tr>{{/each}}</tbody>
+      </table>
+    {{else}}<div class="empty">Nenhum registro de frequência encontrado para os filtros selecionados.</div>{{/if}}
+  {{/if}}
+
+  <div class="section-title">Alunos por turma</div>
+  <div class="class-grid">{{#each classes}}<div class="class-card"><div><div class="class-name">{{name}}</div><div class="class-meta">{{grade}}{{#if shift}} • {{shift}}{{/if}}</div></div><div class="class-count">{{students}}</div></div>{{/each}}</div>
+  <div class="footer">Grafos — Gestão Escolar · Relatório gerado pelo sistema</div>
+</body>
+</html>
