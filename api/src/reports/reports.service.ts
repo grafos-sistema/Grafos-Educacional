@@ -11,6 +11,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AttendanceReportQueryDto } from './dto/attendance-report-query.dto';
 import { GradesReportQueryDto } from './dto/grades-report-query.dto';
 import { ReportExportQueryDto } from './dto/report-export-query.dto';
+import { ReportScopeQueryDto } from './dto/report-scope-query.dto';
+import { ReportOverviewQueryDto } from './dto/report-overview-query.dto';
 import { UserRole } from '@prisma/client';
 import { calculateGradeAverage } from '../grades/grade-average.util';
 
@@ -57,26 +59,269 @@ export class ReportsService {
     return { teacherId: currentUser.teacherId };
   }
 
-  async getOverviewReport(
-    academicPeriodId: string | undefined,
+  private reportTeacherId(
+    query: ReportScopeQueryDto,
     currentUser: any,
-  ) {
-    const institutionWhere = this.institutionWhere(currentUser);
-    const teacherWhere = this.teacherOnlyWhere(currentUser);
-    const classWhere: any = {
-      ...institutionWhere,
+  ): string | undefined {
+    if (currentUser?.role === UserRole.TEACHER) {
+      if (!currentUser.teacherId) {
+        throw new ForbiddenException('Perfil de professor não encontrado');
+      }
+      return currentUser.teacherId;
+    }
+    return query.teacherId;
+  }
+
+  private buildClassWhere(
+    query: ReportScopeQueryDto,
+    currentUser: any,
+  ): Record<string, any> {
+    const classWhere: Record<string, any> = {
+      ...this.institutionWhere(currentUser),
       isActive: true,
-      ...(currentUser?.role === UserRole.TEACHER
-        ? { subjects: { some: teacherWhere } }
+      ...(query.classId ? { id: query.classId } : {}),
+      ...(query.educationLevel
+        ? { course: { level: query.educationLevel } }
         : {}),
     };
 
-    const classSubjectWhere: any = {
-      class: classWhere,
-      ...teacherWhere,
+    const teacherId = this.reportTeacherId(query, currentUser);
+    const subjectScope = {
+      ...(query.subjectId ? { subjectId: query.subjectId } : {}),
+      ...(teacherId ? { teacherId } : {}),
     };
 
-    const periodWhere = academicPeriodId ? { academicPeriodId } : {};
+    if (Object.keys(subjectScope).length > 0) {
+      classWhere.subjects = { some: subjectScope };
+    }
+
+    if (query.studentId) {
+      classWhere.enrollments = {
+        some: { studentId: query.studentId, isActive: true },
+      };
+    }
+
+    return classWhere;
+  }
+
+  private buildClassSubjectWhere(
+    query: ReportScopeQueryDto,
+    currentUser: any,
+  ): Record<string, any> {
+    const teacherId = this.reportTeacherId(query, currentUser);
+    return {
+      ...(query.classId ? { classId: query.classId } : {}),
+      ...(query.subjectId ? { subjectId: query.subjectId } : {}),
+      ...(teacherId ? { teacherId } : {}),
+      class: this.buildClassWhere(query, currentUser),
+    };
+  }
+
+  private getDateRange(query: ReportScopeQueryDto) {
+    if (query.month) {
+      const [year, month] = query.month.split('-').map(Number);
+      return {
+        start: new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0)),
+        end: new Date(Date.UTC(year, month, 0, 23, 59, 59, 999)),
+      };
+    }
+
+    return null;
+  }
+
+  private buildPeriodWhere(query: ReportScopeQueryDto) {
+    if (query.periodMode === 'annual' || query.academicYearId) {
+      return query.academicYearId
+        ? { academicPeriod: { academicYearId: query.academicYearId } }
+        : {};
+    }
+
+    return query.academicPeriodId
+      ? { academicPeriodId: query.academicPeriodId }
+      : {};
+  }
+
+  private buildGradeDateWhere(query: ReportScopeQueryDto) {
+    const range = this.getDateRange(query);
+    if (!range) return {};
+
+    return {
+      OR: [
+        { examDate: { gte: range.start, lte: range.end } },
+        {
+          examDate: null,
+          createdAt: { gte: range.start, lte: range.end },
+        },
+      ],
+    };
+  }
+
+  private buildAttendanceDateWhere(query: ReportScopeQueryDto) {
+    const range = this.getDateRange(query);
+    if (!range) return {};
+    return { date: { gte: range.start, lte: range.end } };
+  }
+
+  async getFilterOptions(currentUser: any) {
+    const institutionWhere = this.institutionWhere(currentUser);
+    const teacherScope =
+      currentUser?.role === UserRole.TEACHER
+        ? this.teacherOnlyWhere(currentUser)
+        : {};
+    const classWhere = {
+      ...institutionWhere,
+      isActive: true,
+      ...(currentUser?.role === UserRole.TEACHER
+        ? { subjects: { some: teacherScope } }
+        : {}),
+    };
+
+    const [classes, students, teachers, academicYears, subjects] =
+      await Promise.all([
+        this.prisma.class.findMany({
+          where: classWhere,
+          select: {
+            id: true,
+            name: true,
+            grade: true,
+            shift: true,
+            course: { select: { level: true } },
+          },
+          orderBy: { name: 'asc' },
+        }),
+        this.prisma.student.findMany({
+          where: {
+            isActive: true,
+            user: institutionWhere,
+            ...(currentUser?.role === UserRole.TEACHER
+              ? {
+                  classEnrollments: {
+                    some: { isActive: true, class: classWhere },
+                  },
+                }
+              : {}),
+          },
+          select: {
+            id: true,
+            registrationNumber: true,
+            user: { select: { firstName: true, lastName: true } },
+          },
+          orderBy: { user: { firstName: 'asc' } },
+        }),
+        this.prisma.teacher.findMany({
+          where: {
+            isActive: true,
+            user: institutionWhere,
+            ...(currentUser?.role === UserRole.TEACHER
+              ? { id: currentUser.teacherId }
+              : {}),
+          },
+          select: {
+            id: true,
+            user: { select: { firstName: true, lastName: true } },
+            classSubjects: {
+              where: { class: { isActive: true } },
+              select: {
+                subject: { select: { id: true, name: true } },
+                class: { select: { id: true, name: true } },
+              },
+            },
+          },
+          orderBy: { user: { firstName: 'asc' } },
+        }),
+        this.prisma.academicYear.findMany({
+          where: institutionWhere,
+          select: { id: true, name: true, year: true },
+          orderBy: { year: 'desc' },
+        }),
+        this.prisma.subject.findMany({
+          where: {
+            ...institutionWhere,
+            isActive: true,
+            ...(currentUser?.role === UserRole.TEACHER
+              ? { teacherSubjects: { some: teacherScope } }
+              : {}),
+          },
+          select: { id: true, name: true, code: true },
+          orderBy: { name: 'asc' },
+        }),
+      ]);
+
+    return {
+      classes: classes.map((item) => ({
+        ...item,
+        educationLevel: item.course?.level ?? null,
+      })),
+      students: students.map((item) => ({
+        id: item.id,
+        name: `${item.user.firstName} ${item.user.lastName}`.trim(),
+        registrationNumber: item.registrationNumber,
+      })),
+      teachers: teachers.map((item) => {
+        const subjects = Array.from(
+          new Map(
+            item.classSubjects.map((classSubject) => [
+              classSubject.subject.id,
+              classSubject.subject.name,
+            ]),
+          ).entries(),
+        ).map(([id, name]) => ({ id, name }));
+
+        return {
+          id: item.id,
+          name: `${item.user.firstName} ${item.user.lastName}`.trim(),
+          subjects,
+          classes: item.classSubjects.map((classSubject) => ({
+            id: classSubject.class.id,
+            name: classSubject.class.name,
+          })),
+        };
+      }),
+      educationLevels: Array.from(
+        new Set(classes.map((item) => item.course?.level).filter(Boolean)),
+      ),
+      subjects,
+      academicYears,
+    };
+  }
+
+  async getOverviewReport(query: ReportOverviewQueryDto, currentUser: any) {
+    const institutionWhere = this.institutionWhere(currentUser);
+    const classWhere = this.buildClassWhere(query, currentUser);
+    const classSubjectWhere = this.buildClassSubjectWhere(query, currentUser);
+    const periodWhere = this.buildPeriodWhere(query);
+    const gradeDateWhere = this.buildGradeDateWhere(query);
+    const attendanceDateWhere = this.buildAttendanceDateWhere(query);
+    const teacherId = this.reportTeacherId(query, currentUser);
+    const studentWhere: Record<string, any> = {
+      isActive: true,
+      user: institutionWhere,
+      ...(query.studentId ? { id: query.studentId } : {}),
+    };
+
+    if (query.classId || query.subjectId || query.educationLevel || teacherId) {
+      studentWhere.classEnrollments = {
+        some: { isActive: true, class: classWhere },
+      };
+    }
+
+    const teacherWhere: Record<string, any> = {
+      isActive: true,
+      user: institutionWhere,
+      ...(teacherId ? { id: teacherId } : {}),
+    };
+
+    if (
+      query.classId ||
+      query.subjectId ||
+      query.educationLevel ||
+      query.studentId
+    ) {
+      teacherWhere.classSubjects = {
+        some: { class: classWhere },
+      };
+    }
+
     const [
       students,
       teachers,
@@ -87,36 +332,31 @@ export class ReportsService {
       attendanceStats,
       classRows,
     ] = await Promise.all([
-      this.prisma.student.count({
-        where:
-          currentUser?.role === UserRole.TEACHER
-            ? {
-                isActive: true,
-                classEnrollments: {
-                  some: { isActive: true, class: classWhere },
-                },
-              }
-            : { isActive: true, user: institutionWhere },
-      }),
-      this.prisma.teacher.count({
-        where:
-          currentUser?.role === UserRole.TEACHER
-            ? { id: currentUser.teacherId, isActive: true }
-            : { isActive: true, user: institutionWhere },
-      }),
+      this.prisma.student.count({ where: studentWhere }),
+      this.prisma.teacher.count({ where: teacherWhere }),
       this.prisma.class.count({ where: classWhere }),
       this.prisma.classSubject.count({ where: classSubjectWhere }),
       this.prisma.classEnrollment.count({
         where: { isActive: true, class: classWhere },
       }),
       this.prisma.grade.aggregate({
-        where: { ...periodWhere, classSubject: classSubjectWhere },
+        where: {
+          ...periodWhere,
+          ...gradeDateWhere,
+          ...(query.studentId ? { studentId: query.studentId } : {}),
+          classSubject: classSubjectWhere,
+        },
         _avg: { value: true },
         _count: { _all: true },
       }),
       this.prisma.attendance.groupBy({
         by: ['status'],
-        where: { ...periodWhere, classSubject: classSubjectWhere },
+        where: {
+          ...periodWhere,
+          ...attendanceDateWhere,
+          ...(query.studentId ? { studentId: query.studentId } : {}),
+          classSubject: classSubjectWhere,
+        },
         _count: { _all: true },
       }),
       this.prisma.class.findMany({
@@ -126,7 +366,11 @@ export class ReportsService {
           name: true,
           grade: true,
           shift: true,
-          _count: { select: { enrollments: true, subjects: true } },
+          enrollments: {
+            where: { isActive: true },
+            select: { id: true },
+          },
+          subjects: { select: { id: true } },
         },
         orderBy: { name: 'asc' },
       }),
@@ -159,10 +403,50 @@ export class ReportsService {
         name: item.name,
         grade: item.grade,
         shift: item.shift,
-        students: item._count.enrollments,
-        subjects: item._count.subjects,
+        students: item.enrollments.length,
+        subjects: item.subjects.length,
       })),
+      teachers: await this.getTeacherSummaryRows(teacherWhere),
     };
+  }
+
+  private async getTeacherSummaryRows(teacherWhere: Record<string, any>) {
+    const teachers = await this.prisma.teacher.findMany({
+      where: teacherWhere,
+      select: {
+        id: true,
+        user: { select: { firstName: true, lastName: true } },
+        classSubjects: {
+          where: { class: { isActive: true } },
+          select: {
+            subject: { select: { id: true, name: true } },
+            class: { select: { id: true, name: true } },
+          },
+        },
+      },
+      orderBy: { user: { firstName: 'asc' } },
+    });
+
+    return teachers.map((teacher) => ({
+      id: teacher.id,
+      name: `${teacher.user.firstName} ${teacher.user.lastName}`.trim(),
+      subjects: Array.from(
+        new Map(
+          teacher.classSubjects.map((classSubject) => [
+            classSubject.subject.id,
+            classSubject.subject.name,
+          ]),
+        ).values(),
+      ),
+      classes: Array.from(
+        new Map(
+          teacher.classSubjects.map((classSubject) => [
+            classSubject.class.id,
+            classSubject.class.name,
+          ]),
+        ).values(),
+      ),
+    }));
   }
 
   async getClassSubjectsReport(classId: string, currentUser: any) {
@@ -211,12 +495,18 @@ export class ReportsService {
       classId: query.classId,
       subjectId: query.subjectId,
       academicPeriodId: query.academicPeriodId,
+      academicYearId: query.academicYearId,
+      studentId: query.studentId,
+      teacherId: query.teacherId,
+      educationLevel: query.educationLevel,
+      periodMode: query.periodMode,
+      month: query.month,
       ...(tab === 'attendance'
         ? { startDate: query.startDate, endDate: query.endDate }
         : {}),
     };
     const [overview, grades, attendance, labels] = await Promise.all([
-      this.getOverviewReport(query.academicPeriodId, currentUser),
+      this.getOverviewReport(query, currentUser),
       this.getGradesReport(reportFilters, currentUser),
       this.getAttendanceReport(reportFilters, currentUser),
       this.getReportFilterLabels(query, currentUser),
@@ -239,6 +529,7 @@ export class ReportsService {
         averageGrade: this.formatNumber(overview.summary.averageGrade),
       },
       classes: overview.classes,
+      teachers: overview.teachers,
       isGrades: tab === 'grades',
       grades: grades.byStudent.map((student: any) => ({
         ...student,
@@ -303,85 +594,105 @@ export class ReportsService {
     currentUser: any,
   ) {
     const institutionWhere = this.institutionWhere(currentUser);
-    const [classEntity, subject, period] = await Promise.all([
-      query.classId
-        ? this.prisma.class.findFirst({
-            where: {
-              id: query.classId,
-              ...institutionWhere,
-              ...(currentUser?.role === UserRole.TEACHER
-                ? { subjects: { some: this.teacherOnlyWhere(currentUser) } }
-                : {}),
-            },
-            select: { name: true, grade: true, shift: true },
-          })
-        : null,
-      query.subjectId
-        ? this.prisma.subject.findFirst({
-            where: { id: query.subjectId, ...institutionWhere },
-            select: { name: true },
-          })
-        : null,
-      query.academicPeriodId
-        ? this.prisma.academicPeriod.findFirst({
-            where: {
-              id: query.academicPeriodId,
-              academicYear: institutionWhere,
-            },
-            select: { name: true },
-          })
-        : null,
-    ]);
+    const [classEntity, subject, period, student, teacher, academicYear] =
+      await Promise.all([
+        query.classId
+          ? this.prisma.class.findFirst({
+              where: {
+                id: query.classId,
+                ...institutionWhere,
+                ...(currentUser?.role === UserRole.TEACHER
+                  ? { subjects: { some: this.teacherOnlyWhere(currentUser) } }
+                  : {}),
+              },
+              select: { name: true, grade: true, shift: true },
+            })
+          : null,
+        query.subjectId
+          ? this.prisma.subject.findFirst({
+              where: { id: query.subjectId, ...institutionWhere },
+              select: { name: true },
+            })
+          : null,
+        query.academicPeriodId
+          ? this.prisma.academicPeriod.findFirst({
+              where: {
+                id: query.academicPeriodId,
+                academicYear: institutionWhere,
+              },
+              select: { name: true },
+            })
+          : null,
+        query.studentId
+          ? this.prisma.student.findFirst({
+              where: {
+                id: query.studentId,
+                isActive: true,
+                user: institutionWhere,
+              },
+              select: {
+                registrationNumber: true,
+                user: { select: { firstName: true, lastName: true } },
+              },
+            })
+          : null,
+        query.teacherId
+          ? this.prisma.teacher.findFirst({
+              where: {
+                id: query.teacherId,
+                isActive: true,
+                user: institutionWhere,
+              },
+              select: { user: { select: { firstName: true, lastName: true } } },
+            })
+          : null,
+        query.academicYearId
+          ? this.prisma.academicYear.findFirst({
+              where: { id: query.academicYearId, ...institutionWhere },
+              select: { name: true },
+            })
+          : null,
+      ]);
 
     return {
       className: classEntity
         ? `${classEntity.name}${classEntity.shift ? ` • ${classEntity.shift}` : ''}`
         : 'Todas as turmas',
       subjectName: subject?.name ?? 'Todas as disciplinas',
-      periodName: period?.name ?? 'Todos os períodos',
+      periodName:
+        query.periodMode === 'monthly' && query.month
+          ? new Date(`${query.month}-02T00:00:00`).toLocaleDateString('pt-BR', {
+              month: 'long',
+              year: 'numeric',
+            })
+          : query.periodMode === 'annual' && query.academicYearId
+            ? (academicYear?.name ?? 'Ano selecionado')
+            : (period?.name ?? 'Todos os períodos'),
+      studentName: student
+        ? `${student.user.firstName} ${student.user.lastName}`.trim()
+        : 'Todos os alunos',
+      teacherName: teacher
+        ? `${teacher.user.firstName} ${teacher.user.lastName}`.trim()
+        : 'Todos os professores',
+      educationLevel: query.educationLevel ?? 'Todos os níveis',
     };
   }
 
   async getAttendanceReport(query: AttendanceReportQueryDto, currentUser: any) {
-    const { classId, subjectId, academicPeriodId, startDate, endDate } = query;
-
-    // Build where clause
-    const where: any = {};
-
-    if (classId) {
-      where.classId = classId;
-    }
-
-    const classSubjectWhere: any = {
-      ...(subjectId ? { subjectId } : {}),
-      ...this.teacherOnlyWhere(currentUser),
+    const where: Record<string, any> = {
+      ...this.buildPeriodWhere(query),
+      ...this.buildAttendanceDateWhere(query),
+      ...(query.startDate || query.endDate
+        ? {
+            date: {
+              ...(query.startDate ? { gte: new Date(query.startDate) } : {}),
+              ...(query.endDate ? { lte: new Date(query.endDate) } : {}),
+            },
+          }
+        : {}),
+      ...(query.studentId ? { studentId: query.studentId } : {}),
+      classSubject: this.buildClassSubjectWhere(query, currentUser),
     };
-
-    if (Object.keys(classSubjectWhere).length > 0) {
-      where.classSubject = classSubjectWhere;
-    }
-
-    if (academicPeriodId) {
-      where.academicPeriodId = academicPeriodId;
-    }
-
-    if (startDate || endDate) {
-      where.date = {};
-      if (startDate) {
-        where.date.gte = new Date(startDate);
-      }
-      if (endDate) {
-        where.date.lte = new Date(endDate);
-      }
-    }
-
-    // Filter by institution if not SUPER_ADMIN
-    if (!this.hasGlobalScope(currentUser)) {
-      where.class = {
-        ...where.class,
-        institutionId: currentUser.institutionId,
-      };
-    }
 
     const attendances = await this.prisma.attendance.findMany({
       where,
@@ -475,44 +786,12 @@ export class ReportsService {
   }
 
   async getGradesReport(query: GradesReportQueryDto, currentUser: any) {
-    const { classId, subjectId, academicPeriodId } = query;
-
-    // Build where clause
-    const where: any = {};
-
-    if (classId) {
-      where.classSubject = {
-        classId,
-      };
-    }
-
-    const classSubjectWhere: any = {
-      ...(subjectId ? { subjectId } : {}),
-      ...this.teacherOnlyWhere(currentUser),
+    const where: Record<string, any> = {
+      ...this.buildPeriodWhere(query),
+      ...this.buildGradeDateWhere(query),
+      ...(query.studentId ? { studentId: query.studentId } : {}),
+      classSubject: this.buildClassSubjectWhere(query, currentUser),
     };
-
-    if (Object.keys(classSubjectWhere).length > 0) {
-      where.classSubject = classSubjectWhere;
-    }
-
-    if (academicPeriodId) {
-      where.academicPeriodId = academicPeriodId;
-    }
-
-    // Filter by institution if not SUPER_ADMIN
-    if (!this.hasGlobalScope(currentUser)) {
-      if (where.classSubject) {
-        where.classSubject.class = {
-          institutionId: currentUser.institutionId,
-        };
-      } else {
-        where.classSubject = {
-          class: {
-            institutionId: currentUser.institutionId,
-          },
-        };
-      }
-    }
 
     const grades = await this.prisma.grade.findMany({
       where,
@@ -555,7 +834,7 @@ export class ReportsService {
           acc[studentId] = {
             studentId,
             studentName,
-            registrationNumber: grade.student.enrollmentNumber,
+            registrationNumber: grade.student.registrationNumber,
             avatar: grade.student.user.avatar,
             grades: [],
             va1: null,

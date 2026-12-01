@@ -10,6 +10,7 @@ import { ReportsService } from './reports.service';
 import { AttendanceReportQueryDto } from './dto/attendance-report-query.dto';
 import { GradesReportQueryDto } from './dto/grades-report-query.dto';
 import { ReportExportQueryDto } from './dto/report-export-query.dto';
+import { ReportOverviewQueryDto } from './dto/report-overview-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -34,10 +35,24 @@ export class ReportsController {
   )
   @ApiOperation({ summary: 'Get school overview report' })
   getOverviewReport(
-    @Query('academicPeriodId') academicPeriodId: string | undefined,
+    @Query() query: ReportOverviewQueryDto,
     @CurrentUser() user: any,
   ) {
-    return this.reportsService.getOverviewReport(academicPeriodId, user);
+    return this.reportsService.getOverviewReport(query, user);
+  }
+
+  @Get('filter-options')
+  @Roles(
+    UserRole.SUPER_ADMIN_GLOBAL,
+    UserRole.SUPER_ADMIN,
+    UserRole.DIRECTOR,
+    UserRole.INSTITUTION_ADMIN,
+    UserRole.COORDINATOR,
+    UserRole.TEACHER,
+  )
+  @ApiOperation({ summary: 'List report filter options in the user scope' })
+  getFilterOptions(@CurrentUser() user: any) {
+    return this.reportsService.getFilterOptions(user);
   }
 
   @Get('class-subjects')

@@ -15,8 +15,8 @@
     .generated { color: #667085; text-align: right; font-size: 8px; line-height: 1.5; }
     h1 { color: #132238; font-size: 20px; margin: 16px 0 4px; }
     .subtitle { color: #667085; font-size: 10px; margin-bottom: 12px; }
-    .filters { display: flex; gap: 7px; margin-bottom: 12px; }
-    .filter { border: 1px solid #dfe4ea; border-radius: 5px; padding: 6px 9px; min-width: 150px; background: #f8fafb; }
+    .filters { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+    .filter { border: 1px solid #dfe4ea; border-radius: 5px; padding: 6px 9px; min-width: 135px; background: #f8fafb; }
     .filter-label { color: #667085; font-size: 7px; text-transform: uppercase; letter-spacing: .08em; }
     .filter-value { color: #172033; font-size: 9px; font-weight: 700; margin-top: 2px; }
     .summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
@@ -37,6 +37,10 @@
     .class-name { font-weight: 700; }
     .class-meta { color: #667085; margin-top: 2px; }
     .class-count { color: #0c8f57; font-size: 13px; font-weight: 800; }
+    .teacher-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+    .teacher-card { border: 1px solid #dfe4ea; border-radius: 5px; padding: 7px 9px; }
+    .teacher-name { font-weight: 700; }
+    .teacher-meta { color: #667085; margin-top: 2px; line-height: 1.4; }
     .footer { border-top: 1px solid #dfe4ea; color: #98a2b3; font-size: 7px; margin-top: 18px; padding-top: 7px; text-align: center; }
   </style>
 </head>
@@ -56,6 +60,9 @@
     <div class="filter"><div class="filter-label">Turma</div><div class="filter-value">{{filters.className}}</div></div>
     <div class="filter"><div class="filter-label">Disciplina</div><div class="filter-value">{{filters.subjectName}}</div></div>
     <div class="filter"><div class="filter-label">Período acadêmico</div><div class="filter-value">{{filters.periodName}}</div></div>
+    <div class="filter"><div class="filter-label">Aluno</div><div class="filter-value">{{filters.studentName}}</div></div>
+    <div class="filter"><div class="filter-label">Professor</div><div class="filter-value">{{filters.teacherName}}</div></div>
+    <div class="filter"><div class="filter-label">Nível de ensino</div><div class="filter-value">{{filters.educationLevel}}</div></div>
   </div>
 
   <div class="summary">
@@ -86,6 +93,11 @@
 
   <div class="section-title">Alunos por turma</div>
   <div class="class-grid">{{#each classes}}<div class="class-card"><div><div class="class-name">{{name}}</div><div class="class-meta">{{grade}}{{#if shift}} • {{shift}}{{/if}}</div></div><div class="class-count">{{students}}</div></div>{{/each}}</div>
+
+  {{#if teachers.length}}
+    <div class="section-title">Professores e disciplinas</div>
+    <div class="teacher-list">{{#each teachers}}<div class="teacher-card"><div class="teacher-name">{{name}}</div><div class="teacher-meta"><strong>Disciplinas:</strong> {{#each subjects}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}<br><strong>Turmas:</strong> {{#each classes}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}</div></div>{{/each}}</div>
+  {{/if}}
   <div class="footer">Grafos — Gestão Escolar · Relatório gerado pelo sistema</div>
 </body>
 </html>

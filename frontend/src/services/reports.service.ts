@@ -4,6 +4,12 @@ export interface ReportFilters {
   classId?: string;
   subjectId?: string;
   academicPeriodId?: string;
+  academicYearId?: string;
+  studentId?: string;
+  teacherId?: string;
+  educationLevel?: string;
+  periodMode?: "monthly" | "bimonthly" | "annual";
+  month?: string;
   startDate?: string;
   endDate?: string;
 }
@@ -48,6 +54,36 @@ export interface ReportsOverview {
     students: number;
     subjects: number;
   }>;
+  teachers: Array<{
+    id: string;
+    name: string;
+    subjects: string[];
+    classes: string[];
+  }>;
+}
+
+export interface ReportFilterOptions {
+  classes: Array<{
+    id: string;
+    name: string;
+    grade: string;
+    shift?: string | null;
+    educationLevel?: string | null;
+  }>;
+  students: Array<{
+    id: string;
+    name: string;
+    registrationNumber: string;
+  }>;
+  teachers: Array<{
+    id: string;
+    name: string;
+    subjects: Array<{ id: string; name: string }>;
+    classes: Array<{ id: string; name: string }>;
+  }>;
+  subjects: Array<{ id: string; name: string; code?: string | null }>;
+  educationLevels: string[];
+  academicYears: Array<{ id: string; name: string; year: number }>;
 }
 
 export interface GradesReport {
@@ -69,6 +105,12 @@ export interface GradesReport {
     secondCall: { score: number; replacesSlot?: string | null } | null;
     recovery: number | null;
     final: number | null;
+    average: string | number;
+  }>;
+  bySubject: Array<{
+    subjectId: string;
+    subjectName: string;
+    gradeCount: number;
     average: string | number;
   }>;
 }
@@ -95,10 +137,16 @@ export interface AttendanceReport {
 }
 
 export const reportsService = {
-  async getOverview(academicPeriodId?: string): Promise<ReportsOverview> {
+  async getOverview(filters: ReportFilters = {}): Promise<ReportsOverview> {
     return (await api.get<ReportsOverview>("/reports/overview", {
-      params: { academicPeriodId: academicPeriodId || undefined },
+      params: filters,
     })) as unknown as ReportsOverview;
+  },
+
+  async getFilterOptions(): Promise<ReportFilterOptions> {
+    return (await api.get<ReportFilterOptions>(
+      "/reports/filter-options",
+    )) as unknown as ReportFilterOptions;
   },
 
   async getGrades(filters: ReportFilters): Promise<GradesReport> {

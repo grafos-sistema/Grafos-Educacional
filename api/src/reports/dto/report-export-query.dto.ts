@@ -1,7 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsIn, IsOptional, IsUUID } from 'class-validator';
+import { IsDateString, IsIn, IsOptional } from 'class-validator';
+import { ReportScopeQueryDto } from './report-scope-query.dto';
 
-export class ReportExportQueryDto {
+export class ReportExportQueryDto extends ReportScopeQueryDto {
   @ApiPropertyOptional({ enum: ['grades', 'attendance'], default: 'grades' })
   @IsOptional()
   @IsIn(['grades', 'attendance'])
@@ -14,21 +15,6 @@ export class ReportExportQueryDto {
   @IsOptional()
   @IsIn(['portrait', 'landscape'])
   orientation?: 'portrait' | 'landscape';
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsUUID()
-  classId?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsUUID()
-  subjectId?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsUUID()
-  academicPeriodId?: string;
 
   @ApiPropertyOptional({ description: 'Start date in YYYY-MM-DD format' })
   @IsOptional()

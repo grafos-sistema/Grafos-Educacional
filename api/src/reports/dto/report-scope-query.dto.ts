@@ -1,0 +1,58 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
+
+export class ReportScopeQueryDto {
+  @ApiPropertyOptional({ description: 'Filter by class ID' })
+  @IsOptional()
+  @IsUUID()
+  classId?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by subject ID' })
+  @IsOptional()
+  @IsUUID()
+  subjectId?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by academic period ID' })
+  @IsOptional()
+  @IsUUID()
+  academicPeriodId?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by academic year ID' })
+  @IsOptional()
+  @IsUUID()
+  academicYearId?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by student ID' })
+  @IsOptional()
+  @IsUUID()
+  studentId?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by teacher ID' })
+  @IsOptional()
+  @IsUUID()
+  teacherId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Education level from the course, such as Fundamental or Médio',
+  })
+  @IsOptional()
+  @IsString()
+  educationLevel?: string;
+
+  @ApiPropertyOptional({
+    enum: ['monthly', 'bimonthly', 'annual'],
+    description: 'Period view used by the report',
+  })
+  @IsOptional()
+  @IsIn(['monthly', 'bimonthly', 'annual'])
+  periodMode?: 'monthly' | 'bimonthly' | 'annual';
+
+  @ApiPropertyOptional({
+    description: 'Reference month for a monthly report (YYYY-MM)',
+    example: '2026-12',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/)
+  month?: string;
+}
