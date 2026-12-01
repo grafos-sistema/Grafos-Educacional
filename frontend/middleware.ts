@@ -39,15 +39,15 @@ const sharedAuthenticatedRoutes = ['/perfil', '/configuracoes'];
 
 // Role-based route access
 const roleRoutes: Record<string, string[]> = {
-  SUPER_ADMIN_GLOBAL: ['/super-admin', '/admin', '/coordinator', '/professor', '/aluno', '/responsaveis', '/communication'],
-  SUPER_ADMIN: ['/super-admin', '/admin', '/coordinator', '/professor', '/aluno', '/responsaveis', '/communication'],
-  DIRECTOR: ['/admin', '/super-admin/questions', '/communication'],
-  INSTITUTION_ADMIN: ['/admin', '/coordinator', '/professor', '/aluno', '/responsaveis', '/communication'],
+  SUPER_ADMIN_GLOBAL: ['/super-admin', '/admin', '/coordinator', '/professor', '/aluno', '/responsaveis', '/reports', '/communication'],
+  SUPER_ADMIN: ['/super-admin', '/admin', '/coordinator', '/professor', '/aluno', '/responsaveis', '/reports', '/communication'],
+  DIRECTOR: ['/admin', '/coordinator/monitoring', '/reports', '/super-admin/questions', '/communication'],
+  INSTITUTION_ADMIN: ['/admin', '/coordinator', '/professor', '/aluno', '/responsaveis', '/reports', '/communication'],
   // A coordenação usa as telas de disciplinas e turmas compartilhadas com a
   // administração. As permissões de criação/edição continuam sendo validadas
   // pela API, mas o middleware precisa permitir a navegação até essas telas.
-  COORDINATOR: ['/coordinator', '/admin/subjects', '/admin/classes', '/professor', '/aluno', '/communication'],
-  TEACHER: ['/professor', '/communication'],
+  COORDINATOR: ['/coordinator', '/admin/subjects', '/admin/classes', '/professor', '/aluno', '/reports', '/communication'],
+  TEACHER: ['/professor', '/reports', '/communication'],
   STUDENT: ['/aluno', '/communication'],
   PARENT: ['/responsaveis', '/communication'],
 };

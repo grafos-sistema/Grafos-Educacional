@@ -313,6 +313,7 @@ const navigation: NavItem[] = [
     baseRoute: '/reports',
     icon: ChartBarIcon,
     roles: [
+      UserRole.SUPER_ADMIN_GLOBAL,
       UserRole.SUPER_ADMIN,
       UserRole.DIRECTOR,
       UserRole.INSTITUTION_ADMIN,
@@ -320,6 +321,7 @@ const navigation: NavItem[] = [
       UserRole.TEACHER,
     ],
     pathMapping: {
+      [UserRole.SUPER_ADMIN_GLOBAL]: '/reports',
       [UserRole.SUPER_ADMIN]: '/reports',
       [UserRole.DIRECTOR]: '/reports',
       [UserRole.INSTITUTION_ADMIN]: '/reports',
