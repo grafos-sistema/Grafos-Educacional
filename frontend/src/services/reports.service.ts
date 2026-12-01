@@ -9,6 +9,7 @@ export interface ReportFilters {
 }
 
 export type ReportTab = "grades" | "attendance";
+export type ReportOrientation = "portrait" | "landscape";
 
 export interface ReportClassSubject {
   id: string;
@@ -119,7 +120,10 @@ export const reportsService = {
   },
 
   async downloadPdf(
-    filters: ReportFilters & { tab: ReportTab },
+    filters: ReportFilters & {
+      tab: ReportTab;
+      orientation: ReportOrientation;
+    },
   ): Promise<{ blob: Blob; filename: string }> {
     const response = (await api.get<ReportPdfResponse>("/reports/export", {
       params: filters,

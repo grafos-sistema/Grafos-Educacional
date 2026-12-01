@@ -75,7 +75,7 @@ export class ReportsController {
 
     return {
       data: pdfBuffer.toString('base64'),
-      filename: `relatorio-${query.tab === 'attendance' ? 'frequencia' : 'notas'}.pdf`,
+      filename: `relatorio-${query.tab === 'attendance' ? 'frequencia' : 'notas'}-${query.orientation === 'portrait' ? 'retrato' : 'paisagem'}.pdf`,
       mimeType: 'application/pdf',
     };
   }

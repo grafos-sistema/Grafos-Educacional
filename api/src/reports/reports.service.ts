@@ -205,6 +205,8 @@ export class ReportsService {
 
   async generatePdfReport(query: ReportExportQueryDto, currentUser: any) {
     const tab = query.tab === 'attendance' ? 'attendance' : 'grades';
+    const orientation =
+      query.orientation === 'portrait' ? 'portrait' : 'landscape';
     const reportFilters = {
       classId: query.classId,
       subjectId: query.subjectId,
@@ -226,6 +228,8 @@ export class ReportsService {
         tab === 'attendance' ? 'Relatório de Frequência' : 'Relatório de Notas',
       generatedAt: new Date().toLocaleString('pt-BR'),
       tab,
+      orientation,
+      logoUrl: 'https://grafoseducacional.com.br/logo-grafos.png',
       filters: labels,
       summary: {
         students: overview.summary.students,
@@ -266,6 +270,7 @@ export class ReportsService {
       return Buffer.from(
         await page.pdf({
           format: 'A4',
+          landscape: orientation === 'landscape',
           printBackground: true,
           margin: {
             top: '1.4cm',

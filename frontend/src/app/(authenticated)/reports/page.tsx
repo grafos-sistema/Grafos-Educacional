@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import {
@@ -16,11 +16,15 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
+import { Modal } from "@/components/ui/Modal";
 import { useAuthStore } from "@/stores/authStore";
 import { UserRole } from "@/types/user.types";
 import { classesService } from "@/services/classes.service";
 import { academicPeriodsService } from "@/services/academic-periods.service";
-import { reportsService } from "@/services/reports.service";
+import {
+  reportsService,
+  type ReportOrientation,
+} from "@/services/reports.service";
 import { useTeacherClassSubjects } from "@/hooks/useTeacherClassSubjects";
 
 type ReportTab = "grades" | "attendance";
@@ -60,7 +64,13 @@ export default function ReportsPage() {
   const [classId, setClassId] = useState("");
   const [subjectId, setSubjectId] = useState("");
   const [academicPeriodId, setAcademicPeriodId] = useState("");
-  const [isExporting, setIsExporting] = useState(false);
+  const [isPreparingPreview, setIsPreparingPreview] = useState(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewFilename, setPreviewFilename] = useState("relatorio.pdf");
+  const [previewOrientation, setPreviewOrientation] =
+    useState<ReportOrientation>("landscape");
+  const previewUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (user && !allowedRoles.includes(role as UserRole)) {
@@ -169,24 +179,71 @@ export default function ReportsPage() {
     else refetchAttendance();
   };
 
-  const handleDownload = async () => {
-    setIsExporting(true);
+  const replacePreviewUrl = (nextUrl: string | null) => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+    }
+    previewUrlRef.current = nextUrl;
+    setPreviewUrl(nextUrl);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+      }
+    };
+  }, []);
+
+  const loadPreview = async (orientation: ReportOrientation) => {
+    setIsPreparingPreview(true);
     try {
       const { blob, filename } = await reportsService.downloadPdf({
         ...filters,
         tab,
+        orientation,
       });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = filename;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
+      replacePreviewUrl(URL.createObjectURL(blob));
+      setPreviewFilename(filename);
     } finally {
-      setIsExporting(false);
+      setIsPreparingPreview(false);
     }
+  };
+
+  const openPreview = async () => {
+    setIsPreviewOpen(true);
+    await loadPreview(previewOrientation);
+  };
+
+  const closePreview = () => {
+    setIsPreviewOpen(false);
+    replacePreviewUrl(null);
+  };
+
+  const changePreviewOrientation = async (orientation: ReportOrientation) => {
+    setPreviewOrientation(orientation);
+    await loadPreview(orientation);
+  };
+
+  const downloadPreview = () => {
+    if (!previewUrl) return;
+    const anchor = document.createElement("a");
+    anchor.href = previewUrl;
+    anchor.download = previewFilename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  };
+
+  const printPreview = () => {
+    if (!previewUrl) return;
+    const printWindow = window.open(previewUrl, "_blank");
+    if (!printWindow) return;
+
+    window.setTimeout(() => {
+      printWindow.focus();
+      printWindow.print();
+    }, 800);
   };
 
   if (!user || !allowedRoles.includes(role as UserRole)) return null;
@@ -217,8 +274,8 @@ export default function ReportsPage() {
           <Button
             variant="secondary"
             size="sm"
-            onClick={handleDownload}
-            isLoading={isExporting}
+            onClick={openPreview}
+            isLoading={isPreparingPreview}
             leftIcon={<ArrowDownTrayIcon className="h-4 w-4" />}
           >
             Baixar relatório
@@ -526,6 +583,88 @@ export default function ReportsPage() {
           ))}
         </div>
       </section>
+
+      <Modal
+        isOpen={isPreviewOpen}
+        onClose={closePreview}
+        title="Pré-visualização do relatório"
+        description="Confira o relatório antes de baixar ou imprimir. A orientação escolhida será aplicada ao PDF."
+        size="full"
+        contentClassName="flex flex-col gap-4 bg-slate-100 px-4 py-4 dark:bg-slate-900"
+        footer={
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={closePreview}>
+              Fechar
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={printPreview}
+              disabled={!previewUrl || isPreparingPreview}
+            >
+              Imprimir
+            </Button>
+            <Button
+              size="sm"
+              onClick={downloadPreview}
+              disabled={!previewUrl || isPreparingPreview}
+              leftIcon={<ArrowDownTrayIcon className="h-4 w-4" />}
+            >
+              Baixar PDF
+            </Button>
+          </div>
+        }
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#e3e5e9] bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-800">
+          <div>
+            <p className="text-sm font-semibold text-gray-900 dark:text-white">
+              Folha A4
+            </p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Escolha como o conteúdo será distribuído na página.
+            </p>
+          </div>
+          <div
+            className="flex rounded-lg border border-[#e3e5e9] bg-gray-50 p-1 dark:border-gray-700 dark:bg-gray-900"
+            role="group"
+            aria-label="Orientação da folha"
+          >
+            {(
+              [
+                ["portrait", "Retrato"],
+                ["landscape", "Paisagem"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={previewOrientation === value}
+                onClick={() => changePreviewOrientation(value)}
+                disabled={isPreparingPreview}
+                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${previewOrientation === value ? "bg-white text-primary-700 shadow-sm dark:bg-gray-800 dark:text-primary-300" : "text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex min-h-[55vh] items-center justify-center rounded-lg border border-[#d8dde3] bg-gray-200 p-3 dark:border-gray-700 dark:bg-gray-950">
+          {isPreparingPreview ? (
+            <LoadingSpinner size="lg" text="Preparando pré-visualização..." />
+          ) : previewUrl ? (
+            <iframe
+              title="Pré-visualização do relatório PDF"
+              src={previewUrl}
+              className="h-[68vh] w-full rounded-md border border-gray-300 bg-white shadow-sm dark:border-gray-700"
+            />
+          ) : (
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Não foi possível carregar a pré-visualização.
+            </p>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -7,6 +7,14 @@ export class ReportExportQueryDto {
   @IsIn(['grades', 'attendance'])
   tab?: 'grades' | 'attendance';
 
+  @ApiPropertyOptional({
+    enum: ['portrait', 'landscape'],
+    default: 'landscape',
+  })
+  @IsOptional()
+  @IsIn(['portrait', 'landscape'])
+  orientation?: 'portrait' | 'landscape';
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()

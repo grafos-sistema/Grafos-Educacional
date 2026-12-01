@@ -5,11 +5,11 @@
   <title>{{title}}</title>
   <style>
     * { box-sizing: border-box; }
-    @page { size: A4 landscape; margin: 1.1cm; }
+    @page { size: A4 {{orientation}}; margin: 1.1cm; }
     body { margin: 0; color: #172033; font-family: Arial, Helvetica, sans-serif; font-size: 9px; }
     .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #0c8f57; padding-bottom: 12px; }
     .brand { display: flex; align-items: center; gap: 9px; }
-    .brand-mark { width: 28px; height: 28px; border-radius: 50%; background: #0c8f57; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; }
+    .brand-logo { width: 38px; height: 38px; object-fit: contain; }
     .brand-name { color: #0c8f57; font-size: 19px; font-weight: 800; }
     .brand-subtitle { color: #667085; font-size: 8px; margin-top: 2px; }
     .generated { color: #667085; text-align: right; font-size: 8px; line-height: 1.5; }
@@ -43,7 +43,7 @@
 <body>
   <header class="header">
     <div class="brand">
-      <span class="brand-mark">G</span>
+      <img class="brand-logo" src="{{logoUrl}}" alt="Grafos">
       <div><div class="brand-name">Grafos</div><div class="brand-subtitle">Plataforma Educacional</div></div>
     </div>
     <div class="generated">Emitido em {{generatedAt}}<br>Relatório institucional</div>
