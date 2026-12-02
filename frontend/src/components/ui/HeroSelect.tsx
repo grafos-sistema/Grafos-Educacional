@@ -47,6 +47,8 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     const displayLabel = label || placeholder;
     const generatedId = React.useId();
     const selectId = id || `select-${generatedId}`;
+    const labelId = `${selectId}-label`;
+    const valueId = `${selectId}-value`;
     const errorId = error ? `${selectId}-error` : undefined;
     const helperId = helperMessage && !error ? `${selectId}-helper` : undefined;
     const describedBy = errorId || helperId;
@@ -135,13 +137,13 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     return (
       <div className="w-full">
         {displayLabel && (
-          <label
-            htmlFor={selectId}
+          <span
+            id={labelId}
             className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
           >
             {displayLabel}
             {required && <span className="ml-1 text-red-500" aria-label="obrigatório">*</span>}
-          </label>
+          </span>
         )}
 
         <select
@@ -170,6 +172,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           disabled={disabled}
           aria-haspopup="listbox"
           aria-expanded={isOpen}
+          aria-labelledby={displayLabel ? `${labelId} ${valueId}` : undefined}
           aria-describedby={describedBy}
           onClick={() => {
             if (disabled) return;
@@ -192,6 +195,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             </span>
           )}
           <span
+            id={valueId}
             className={`block flex-1 truncate ${leftIcon ? 'pl-7' : ''} pr-8 text-sm ${
               selectedOption?.value
                 ? 'font-medium text-gray-900 dark:text-white'
