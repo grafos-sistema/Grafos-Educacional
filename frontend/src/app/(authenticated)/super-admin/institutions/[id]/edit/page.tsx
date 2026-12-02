@@ -4,7 +4,7 @@ import { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import { Button } from '@/components/ui/Button';
 import {
@@ -26,6 +26,7 @@ const normalizeIsActive = (value?: InstitutionFormValues['isActive']) =>
 export default function EditInstitutionPage({ params }: EditInstitutionPageProps) {
   const { id } = use(params);
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { data: institution, isLoading, error } = useQuery({
@@ -143,13 +144,14 @@ export default function EditInstitutionPage({ params }: EditInstitutionPageProps
         data.units
       );
 
-      await institutionsService.update(id, {
+      const savedInstitution = await institutionsService.update(id, {
         ...data,
         isActive: normalizeIsActive(data.isActive),
         units: unitsWithDirectors,
       });
+      queryClient.setQueryData(['institution', id], savedInstitution);
+      await queryClient.invalidateQueries({ queryKey: ['institutions'] });
       toast.success('Município atualizado com sucesso!');
-      router.push('/super-admin/institutions');
     } catch (error: unknown) {
       presentFriendlyError(
         error,

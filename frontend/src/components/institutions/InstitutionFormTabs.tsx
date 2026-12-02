@@ -173,6 +173,17 @@ function formatCpf(value?: string) {
     .replace(/\.(\d{3})(\d)/, '.$1-$2');
 }
 
+function getSafeImageUrl(value?: string) {
+  if (!value) return undefined;
+
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function emptyUnit(): InstitutionUnitFormValues {
   return {
     name: '',
@@ -242,6 +253,10 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
   const phoneValue = watch('phone') || '';
   const units = watch('units') || [];
   const academicSettings = watch('academicSettings') ?? {};
+  const municipalityLogoValue = watch('logo') || '';
+  const municipalityLogoPreview = getSafeImageUrl(municipalityLogoValue);
+  const semedLogoValue = watch('semedLogo') || '';
+  const semedLogoPreview = getSafeImageUrl(semedLogoValue);
 
   const nameError = normalizeTabError(errors.name?.message as string | undefined);
   const slugError = normalizeTabError(errors.slug?.message as string | undefined);
@@ -686,6 +701,8 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                     const unitDirectorGender = watch(`units.${index}.directorGender`) || Gender.NOT_INFORMED;
                     const linkedDirectorId = watch(`units.${index}.directorUserId`) || '';
                     const directorSearch = watch(`units.${index}.managerName`) || '';
+                    const unitLogoValue = watch(`units.${index}.logo`) || '';
+                    const unitLogoPreview = getSafeImageUrl(unitLogoValue);
                     const filteredDirectors = institutionDirectors.filter((director) => {
                       if (!directorSearch.trim()) return true;
                       const normalizedSearch = directorSearch.toLowerCase();
@@ -908,12 +925,17 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                                 Logo própria da unidade
                               </label>
                               <div className="flex flex-wrap items-center gap-3">
-                                {watch(`units.${index}.logo`) ? (
+                                {unitLogoPreview ? (
                                   <img
-                                    src={watch(`units.${index}.logo`)}
+                                    src={unitLogoPreview}
                                     alt={`Prévia da logo de ${watch(`units.${index}.name`) || 'unidade'}`}
                                     className="h-14 w-24 rounded-lg border border-gray-200 bg-white object-contain p-1 dark:border-gray-700"
                                   />
+                                ) : null}
+                                {unitLogoValue && !unitLogoPreview ? (
+                                  <p className="max-w-xs text-xs text-amber-700 dark:text-amber-300">
+                                    A logo anterior não tem um endereço de imagem válido. Envie o arquivo novamente.
+                                  </p>
                                 ) : null}
                                 <label className="inline-flex cursor-pointer items-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:border-primary-500 hover:text-primary-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200">
                                   {uploadingBrandLogo === `unit-${index}` ? 'Enviando...' : 'Escolher arquivo'}
@@ -928,7 +950,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                                     }}
                                   />
                                 </label>
-                                {watch(`units.${index}.logo`) ? (
+                                {unitLogoValue ? (
                                   <Button
                                     type="button"
                                     variant="ghost"
@@ -1374,12 +1396,17 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                         Logo principal da Prefeitura
                       </label>
                       <div className="flex flex-wrap items-center gap-3">
-                        {watch('logo') ? (
+                        {municipalityLogoPreview ? (
                           <img
-                            src={watch('logo')}
+                            src={municipalityLogoPreview}
                             alt="Prévia da logo da Prefeitura"
                             className="h-14 w-24 rounded-lg border border-gray-200 bg-white object-contain p-1 dark:border-gray-700"
                           />
+                        ) : null}
+                        {municipalityLogoValue && !municipalityLogoPreview ? (
+                          <p className="max-w-xs text-xs text-amber-700 dark:text-amber-300">
+                            A logo anterior não tem um endereço de imagem válido. Envie o arquivo novamente.
+                          </p>
                         ) : null}
                         <label className="inline-flex cursor-pointer items-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:border-primary-500 hover:text-primary-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200">
                           {uploadingBrandLogo === 'logo' ? 'Enviando...' : 'Escolher arquivo'}
@@ -1394,7 +1421,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                             }}
                           />
                         </label>
-                        {watch('logo') ? (
+                        {municipalityLogoValue ? (
                           <Button
                             type="button"
                             variant="ghost"
@@ -1416,12 +1443,17 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                         Logo complementar da SEMED
                       </label>
                       <div className="flex flex-wrap items-center gap-3">
-                        {watch('semedLogo') ? (
+                        {semedLogoPreview ? (
                           <img
-                            src={watch('semedLogo')}
+                            src={semedLogoPreview}
                             alt="Prévia da logo da SEMED"
                             className="h-14 w-24 rounded-lg border border-gray-200 bg-white object-contain p-1 dark:border-gray-700"
                           />
+                        ) : null}
+                        {semedLogoValue && !semedLogoPreview ? (
+                          <p className="max-w-xs text-xs text-amber-700 dark:text-amber-300">
+                            A logo anterior não tem um endereço de imagem válido. Envie o arquivo novamente.
+                          </p>
                         ) : null}
                         <label className="inline-flex cursor-pointer items-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:border-primary-500 hover:text-primary-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200">
                           {uploadingBrandLogo === 'semedLogo' ? 'Enviando...' : 'Escolher arquivo'}
@@ -1436,7 +1468,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                             }}
                           />
                         </label>
-                        {watch('semedLogo') ? (
+                        {semedLogoValue ? (
                           <Button
                             type="button"
                             variant="ghost"
