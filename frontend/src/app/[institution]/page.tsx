@@ -20,6 +20,7 @@ type Institution = {
   city?: string | null;
   state?: string | null;
   logo?: string | null;
+  semedLogo?: string | null;
   description?: string | null;
   address?: string | null;
   postalCode?: string | null;
@@ -42,7 +43,7 @@ async function getInstitution(slug: string): Promise<Institution | null> {
 
     const { data, error } = await serverClient
       .from('institutions')
-      .select('id, name, slug, city, state, logo, description, address, postalCode, phone, email')
+      .select('id, name, slug, city, state, logo, semedLogo, description, address, postalCode, phone, email')
       .eq('slug', slug)
       .eq('isActive', true)
       .single();
@@ -156,13 +157,14 @@ export default async function InstitutionPage({ params }: { params: Promise<{ in
         <header className="bg-gradient-to-r from-blue-600 to-blue-800 text-white">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
             <div className="text-center">
-              {institution.logo && (
-                <img
-                  src={institution.logo}
-                  alt={institution.name}
-                  className="h-24 mx-auto mb-6"
-                />
-              )}
+              <div className="mb-6 flex items-center justify-center gap-4">
+                {institution.logo && (
+                  <img src={institution.logo} alt={`Logo de ${institution.name}`} className="h-24 max-w-[180px] object-contain" />
+                )}
+                {institution.semedLogo && (
+                  <img src={institution.semedLogo} alt="Logo da SEMED" className="h-20 max-w-[160px] object-contain" />
+                )}
+              </div>
               <h1 className="text-4xl md:text-5xl font-bold mb-4">
                 {institution.name}
               </h1>

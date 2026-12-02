@@ -37,6 +37,12 @@ export class InstitutionResponseDto {
   @ApiProperty({ example: 'https://example.com/logo.png', nullable: true })
   logo: string | null;
 
+  @ApiProperty({
+    example: 'https://example.com/logo-semed.png',
+    nullable: true,
+  })
+  semedLogo: string | null;
+
   @ApiProperty({ example: true })
   isActive: boolean;
 

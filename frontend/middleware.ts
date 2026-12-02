@@ -62,6 +62,20 @@ export function middleware(request: NextRequest) {
     .toLowerCase();
   const requestHost = request.headers.get('host')?.split(':')[0];
   const isDocsHost = requestHost?.toLowerCase() === docsHost;
+  const appDomain = (process.env.APP_DOMAIN || process.env.NEXT_PUBLIC_APP_DOMAIN || 'grafoseducacional.com.br')
+    .replace(/^https?:\/\//, '')
+    .split('/')[0]
+    .split(':')[0]
+    .toLowerCase();
+  const normalizedHost = requestHost?.toLowerCase() || '';
+  const isTenantHost =
+    !isDocsHost &&
+    normalizedHost.endsWith(`.${appDomain}`) &&
+    normalizedHost !== `www.${appDomain}` &&
+    normalizedHost !== `api.${appDomain}`;
+  const tenantSlug = isTenantHost
+    ? normalizedHost.slice(0, -(`.${appDomain}`).length)
+    : '';
   const isDocumentationPath =
     incomingPathname === '/documentacao' || incomingPathname.startsWith('/documentacao/');
 
@@ -76,13 +90,18 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(docsUrl);
   }
 
+  const tenantPathname = isTenantHost &&
+    (incomingPathname === '/' || incomingPathname === '/login' || incomingPathname === '/login/' || incomingPathname === '/login/gestao')
+    ? incomingPathname === '/' ? `/${tenantSlug}` : `/login/${tenantSlug}`
+    : incomingPathname;
+
   const pathname = isDocsHost
     ? incomingPathname === '/' || incomingPathname === '/documentacao' || incomingPathname === '/documentacao/login'
       ? '/documentacao'
       : incomingPathname.startsWith('/documentacao')
         ? incomingPathname
         : `/documentacao${incomingPathname}`
-    : incomingPathname;
+    : tenantPathname;
 
   if (
     pathname === '/sw.js' ||
@@ -98,8 +117,10 @@ export function middleware(request: NextRequest) {
   const { accessToken } = serverCookies.getAuthTokens(cookieHeader);
   const roleFromCookie = serverCookies.getUserRole(cookieHeader);
 
+  const isTenantLanding = isTenantHost && pathname === `/${tenantSlug}`;
   const isPublicRoute =
     (isDocsHost && (pathname === '/documentacao' || pathname.startsWith('/documentacao/'))) ||
+    isTenantLanding ||
     publicRoutes.some((route) => pathname === route || pathname.startsWith(route + '/'));
   const isAuthRoute = authRoutes.some((route) => pathname === route || pathname.startsWith(route + '/'));
 
@@ -137,7 +158,7 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  if (isDocsHost) {
+  if (isDocsHost || isTenantLanding || (isTenantHost && pathname === `/login/${tenantSlug}`)) {
     const rewriteUrl = request.nextUrl.clone();
     rewriteUrl.pathname = pathname;
     return NextResponse.rewrite(rewriteUrl);

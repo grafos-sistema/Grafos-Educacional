@@ -17,6 +17,7 @@ interface Institution {
   city?: string;
   state?: string;
   logo?: string;
+  semedLogo?: string;
 }
 
 interface InstitutionLoginFormProps {
@@ -62,12 +63,11 @@ export default function InstitutionLoginForm({ institution }: InstitutionLoginFo
 
           {/* Institution Logo/Name */}
           <div className="flex items-center gap-3 mb-8">
-            {institution.logo ? (
-              <img
-                src={institution.logo}
-                alt={institution.name}
-                className="h-12 w-12 object-contain"
-              />
+            {institution.logo || institution.semedLogo ? (
+              <div className="flex items-center gap-2">
+                {institution.logo ? <img src={institution.logo} alt={institution.name} className="h-12 w-12 object-contain" /> : null}
+                {institution.semedLogo ? <img src={institution.semedLogo} alt="SEMED" className="h-10 w-12 object-contain" /> : null}
+              </div>
             ) : (
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 shadow-lg">
                 <AcademicCapIcon className="h-7 w-7 text-white" />

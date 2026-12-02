@@ -175,6 +175,7 @@ model Institution {
   country     String   @default("BR")
   zipCode     String?
   logo        String?
+  semedLogo   String?
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

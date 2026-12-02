@@ -69,21 +69,34 @@ export interface ReportFilterOptions {
     grade: string;
     shift?: string | null;
     educationLevel?: string | null;
+    academicYearId?: string;
   }>;
   students: Array<{
     id: string;
     name: string;
     registrationNumber: string;
+    classIds: string[];
   }>;
   teachers: Array<{
     id: string;
     name: string;
     subjects: Array<{ id: string; name: string }>;
+    subjectIds: string[];
     classes: Array<{ id: string; name: string }>;
+    classIds: string[];
   }>;
   subjects: Array<{ id: string; name: string; code?: string | null }>;
   educationLevels: string[];
   academicYears: Array<{ id: string; name: string; year: number }>;
+  academicPeriods: Array<{
+    id: string;
+    name: string;
+    type: string;
+    orderNumber: number;
+    startDate: string;
+    endDate: string;
+    academicYear: { id: string; name: string; year: number };
+  }>;
 }
 
 export interface GradesReport {

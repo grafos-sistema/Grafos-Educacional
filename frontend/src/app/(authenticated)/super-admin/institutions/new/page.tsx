@@ -56,7 +56,7 @@ export default function NewInstitutionPage() {
         isActive: normalizeIsActive(data.isActive),
       });
 
-      toast.success('Instituição cadastrada com sucesso!');
+      toast.success('Município cadastrado com sucesso!');
       router.push('/super-admin/institutions');
     } catch (error: unknown) {
       presentFriendlyError(
@@ -81,11 +81,11 @@ export default function NewInstitutionPage() {
             <ArrowLeftIcon className="h-5 w-5" />
           </Button>
           <h1 className="text-xl font-bold text-gray-900 dark:text-white sm:text-2xl">
-            Nova Instituição
+            Novo município
           </h1>
         </div>
         <p className="ml-12 text-sm text-gray-600 dark:text-gray-400">
-          Cadastre a instituição base que será gerenciada pelo Super Admin Global.
+          Cadastre o município, suas escolas/anexos e as marcas institucionais.
         </p>
       </div>
 
@@ -105,7 +105,7 @@ export default function NewInstitutionPage() {
             type="submit"
             isLoading={isSubmitting}
           >
-            Cadastrar Instituição
+            Cadastrar município
           </Button>
         </div>
       </form>

@@ -14,6 +14,7 @@ export interface Institution {
   country?: string;
   zipCode?: string;
   logo?: string;
+  semedLogo?: string;
   isActive: boolean;
   units?: InstitutionUnit[];
   documents?: InstitutionDocument[];
@@ -93,6 +94,7 @@ export interface CreateInstitutionDto {
   country?: string;
   zipCode?: string;
   logo?: string;
+  semedLogo?: string;
   isActive?: boolean;
   units?: CreateInstitutionUnitDto[];
 }
@@ -112,6 +114,7 @@ export interface UpdateInstitutionDto {
   country?: string;
   zipCode?: string;
   logo?: string;
+  semedLogo?: string;
   isActive?: boolean;
   units?: CreateInstitutionUnitDto[];
 }

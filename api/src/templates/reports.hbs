@@ -9,7 +9,9 @@
     body { margin: 0; color: #172033; font-family: Arial, Helvetica, sans-serif; font-size: 9px; }
     .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #0c8f57; padding-bottom: 12px; }
     .brand { display: flex; align-items: center; gap: 9px; }
-    .brand-logo { width: 38px; height: 38px; object-fit: contain; }
+    .brand-logos { display: flex; align-items: center; gap: 7px; }
+    .brand-logo { max-width: 72px; width: auto; height: 38px; object-fit: contain; }
+    .brand-logo.secondary { max-width: 62px; height: 32px; }
     .brand-name { color: #0c8f57; font-size: 19px; font-weight: 800; }
     .brand-subtitle { color: #667085; font-size: 8px; margin-top: 2px; }
     .generated { color: #667085; text-align: right; font-size: 8px; line-height: 1.5; }
@@ -47,8 +49,11 @@
 <body>
   <header class="header">
     <div class="brand">
-      <img class="brand-logo" src="{{logoUrl}}" alt="Grafos">
-      <div><div class="brand-name">Grafos</div><div class="brand-subtitle">Plataforma Educacional</div></div>
+      <div class="brand-logos">
+        <img class="brand-logo" src="{{logoUrl}}" alt="Logo principal">
+        {{#if semedLogoUrl}}<img class="brand-logo secondary" src="{{semedLogoUrl}}" alt="Logo da SEMED">{{/if}}
+      </div>
+      <div><div class="brand-name">{{institutionName}}</div><div class="brand-subtitle">Relatório emitido pela plataforma Grafos</div></div>
     </div>
     <div class="generated">Emitido em {{generatedAt}}<br>Relatório institucional</div>
   </header>

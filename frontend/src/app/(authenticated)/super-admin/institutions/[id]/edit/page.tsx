@@ -45,6 +45,7 @@ export default function EditInstitutionPage({ params }: EditInstitutionPageProps
         phone: institution.phone || '',
         website: institution.website || '',
         logo: institution.logo || '',
+        semedLogo: institution.semedLogo || '',
         isActive: institution.isActive ? 'true' : 'false',
         units:
           institution.units?.map((unit) => ({
@@ -108,7 +109,7 @@ export default function EditInstitutionPage({ params }: EditInstitutionPageProps
         isActive: normalizeIsActive(data.isActive),
         units: unitsWithDirectors,
       });
-      toast.success('Instituição atualizada com sucesso!');
+      toast.success('Município atualizado com sucesso!');
       router.push('/super-admin/institutions');
     } catch (error: unknown) {
       presentFriendlyError(
@@ -152,11 +153,11 @@ export default function EditInstitutionPage({ params }: EditInstitutionPageProps
             <ArrowLeftIcon className="h-5 w-5" />
           </Button>
           <h1 className="text-xl font-bold text-gray-900 dark:text-white sm:text-2xl">
-            Editar Instituição
+            Editar município
           </h1>
         </div>
         <p className="ml-12 text-sm text-gray-600 dark:text-gray-400">
-          Atualize os dados cadastrais da instituição &quot;{institution.name}&quot;.
+          Atualize os dados cadastrais do município &quot;{institution.name}&quot;.
         </p>
       </div>
 

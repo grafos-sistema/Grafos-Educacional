@@ -21,7 +21,6 @@ import { Select } from "@/components/ui/Select";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { useAuthStore } from "@/stores/authStore";
 import { UserRole } from "@/types/user.types";
-import { academicPeriodsService } from "@/services/academic-periods.service";
 import {
   reportsService,
   type ReportFilters,
@@ -102,17 +101,6 @@ export default function ReportsPage() {
     enabled: Boolean(user && allowedRoles.includes(role as UserRole)),
   });
 
-  const { data: periodsData, isLoading: loadingPeriods } = useQuery({
-    queryKey: ["reports-academic-periods", user?.institutionId],
-    queryFn: () =>
-      academicPeriodsService.findAllFromApi({
-        page: 1,
-        limit: 100,
-        isActive: true,
-      }),
-    enabled: Boolean(user),
-  });
-
   const { data: classSubjects = [], isLoading: loadingClassSubjects } =
     useQuery({
       queryKey: ["reports-class-subjects", classId, isTeacher],
@@ -121,8 +109,34 @@ export default function ReportsPage() {
     });
 
   const classes = filterOptions?.classes ?? [];
-  const students = filterOptions?.students ?? [];
-  const teachers = filterOptions?.teachers ?? [];
+  const students = useMemo(
+    () =>
+      (filterOptions?.students ?? []).filter(
+        (student) => !classId || student.classIds.includes(classId),
+      ),
+    [classId, filterOptions?.students],
+  );
+  const teachers = useMemo(
+    () =>
+      (filterOptions?.teachers ?? []).filter(
+        (teacher) =>
+          (!classId || teacher.classIds.includes(classId)) &&
+          (!subjectId || teacher.subjectIds.includes(subjectId)),
+      ),
+    [classId, filterOptions?.teachers, subjectId],
+  );
+  const visibleClasses = useMemo(
+    () =>
+      classes.filter(
+        (item) => !academicYearId || item.academicYearId === academicYearId,
+      ),
+    [academicYearId, classes],
+  );
+  const academicPeriods = filterOptions?.academicPeriods ?? [];
+  const periodYears = useMemo(
+    () => new Set(academicPeriods.map((period) => period.academicYear.id)),
+    [academicPeriods],
+  );
 
   const subjects = useMemo(() => {
     if (classId) {
@@ -146,7 +160,7 @@ export default function ReportsPage() {
       academicPeriodId:
         periodMode === "bimonthly" ? academicPeriodId || undefined : undefined,
       academicYearId:
-        periodMode === "annual" ? academicYearId || undefined : undefined,
+        periodMode !== "monthly" ? academicYearId || undefined : undefined,
       month: periodMode === "monthly" ? month || undefined : undefined,
     }),
     [
@@ -200,7 +214,15 @@ export default function ReportsPage() {
   const handleClassChange = (value: string) => {
     setClassId(value);
     setSubjectId("");
+    setStudentId("");
+    setTeacherId("");
+    setEducationLevel("");
   };
+
+  const selectedClass = classes.find((item) => item.id === classId);
+  const selectedPeriod = academicPeriods.find(
+    (period) => period.id === academicPeriodId,
+  );
 
   const refresh = () => {
     refetchOverview();
@@ -445,6 +467,73 @@ export default function ReportsPage() {
       <section className="rounded-lg border border-[#e3e5e9] bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
           <Select
+            label="Visão do período"
+            value={periodMode}
+            onChange={(event) => {
+              setPeriodMode(event.target.value as PeriodMode);
+              setAcademicPeriodId("");
+              setAcademicYearId("");
+            }}
+            options={[
+              { value: "monthly", label: "Mensal" },
+              { value: "bimonthly", label: "Bimestral" },
+              { value: "annual", label: "Anual" },
+            ]}
+          />
+          {periodMode !== "monthly" ? (
+            <Select
+              label="Ano letivo"
+              value={academicYearId}
+              onChange={(event) => {
+                setAcademicYearId(event.target.value);
+                setAcademicPeriodId("");
+                setClassId("");
+                setSubjectId("");
+                setStudentId("");
+                setTeacherId("");
+              }}
+              disabled={loadingFilterOptions}
+              options={[
+                { value: "", label: "Todos os anos" },
+                ...(filterOptions?.academicYears ?? []).map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                })),
+              ]}
+            />
+          ) : (
+            <Input
+              label="Mês de referência"
+              type="month"
+              value={month}
+              onChange={(event) => setMonth(event.target.value)}
+            />
+          )}
+          {periodMode === "bimonthly" ? (
+            <Select
+              label="Período acadêmico"
+              value={academicPeriodId}
+              onChange={(event) => setAcademicPeriodId(event.target.value)}
+              disabled={loadingFilterOptions}
+              options={[
+                { value: "", label: "Todos os períodos" },
+                ...academicPeriods
+                  .filter(
+                    (period) =>
+                      !academicYearId ||
+                      period.academicYear.id === academicYearId,
+                  )
+                  .map((period) => ({
+                    value: period.id,
+                    label:
+                      periodYears.size > 1
+                        ? `${period.name} • ${period.academicYear.name}`
+                        : period.name,
+                  })),
+              ]}
+            />
+          ) : null}
+          <Select
             label="Turma"
             value={classId}
             onChange={(event) => handleClassChange(event.target.value)}
@@ -456,7 +545,7 @@ export default function ReportsPage() {
                   ? "Carregando..."
                   : "Todas as turmas",
               },
-              ...classes.map((item) => ({
+              ...visibleClasses.map((item) => ({
                 value: item.id,
                 label: `${item.name}${item.shift ? ` • ${item.shift}` : ""}`,
               })),
@@ -470,19 +559,6 @@ export default function ReportsPage() {
             options={[
               { value: "", label: "Todas as disciplinas" },
               ...subjects.map((item) => ({ value: item.id, label: item.name })),
-            ]}
-          />
-          <Select
-            label="Aluno"
-            value={studentId}
-            onChange={(event) => setStudentId(event.target.value)}
-            disabled={loadingFilterOptions}
-            options={[
-              { value: "", label: "Todos os alunos" },
-              ...students.map((item) => ({
-                value: item.id,
-                label: `${item.name} • ${item.registrationNumber}`,
-              })),
             ]}
           />
           {!isTeacher ? (
@@ -501,72 +577,41 @@ export default function ReportsPage() {
             />
           ) : null}
           <Select
-            label="Nível de ensino"
-            value={educationLevel}
-            onChange={(event) => setEducationLevel(event.target.value)}
+            label="Aluno"
+            value={studentId}
+            onChange={(event) => setStudentId(event.target.value)}
             disabled={loadingFilterOptions}
             options={[
-              { value: "", label: "Todos os níveis" },
-              ...(filterOptions?.educationLevels ?? []).map((item) => ({
-                value: item,
-                label: item,
+              { value: "", label: "Todos os alunos" },
+              ...students.map((item) => ({
+                value: item.id,
+                label: `${item.name} • ${item.registrationNumber}`,
               })),
             ]}
           />
-          <Select
-            label="Visão do período"
-            value={periodMode}
-            onChange={(event) => {
-              setPeriodMode(event.target.value as PeriodMode);
-              setAcademicPeriodId("");
-              setAcademicYearId("");
-            }}
-            options={[
-              { value: "monthly", label: "Mensal" },
-              { value: "bimonthly", label: "Bimestral" },
-              { value: "annual", label: "Anual" },
-            ]}
-          />
-          {periodMode === "monthly" ? (
-            <Input
-              label="Mês de referência"
-              type="month"
-              value={month}
-              onChange={(event) => setMonth(event.target.value)}
-            />
-          ) : periodMode === "annual" ? (
+          {!classId ? (
             <Select
-              label="Ano letivo"
-              value={academicYearId}
-              onChange={(event) => setAcademicYearId(event.target.value)}
+              label="Nível de ensino"
+              value={educationLevel}
+              onChange={(event) => setEducationLevel(event.target.value)}
               disabled={loadingFilterOptions}
               options={[
-                { value: "", label: "Todos os anos" },
-                ...(filterOptions?.academicYears ?? []).map((item) => ({
-                  value: item.id,
-                  label: item.name,
+                { value: "", label: "Todos os níveis" },
+                ...(filterOptions?.educationLevels ?? []).map((item) => ({
+                  value: item,
+                  label: item,
                 })),
               ]}
             />
           ) : (
-            <Select
-              label="Período acadêmico"
-              value={academicPeriodId}
-              onChange={(event) => setAcademicPeriodId(event.target.value)}
-              disabled={loadingPeriods}
-              options={[
-                {
-                  value: "",
-                  label: loadingPeriods
-                    ? "Carregando..."
-                    : "Todos os bimestres",
-                },
-                ...(periodsData?.data ?? []).map((period) => ({
-                  value: period.id,
-                  label: period.name,
-                })),
-              ]}
-            />
+            <div className="flex min-h-[70px] flex-col justify-center rounded-md border border-[#e3e5e9] bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-gray-900/40">
+              <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                Nível de ensino
+              </span>
+              <span className="mt-1 text-sm font-semibold text-gray-800 dark:text-gray-200">
+                {selectedClass?.educationLevel || "Definido pela turma"}
+              </span>
+            </div>
           )}
         </div>
         <p className="mt-4 text-xs text-gray-500 dark:text-gray-400">
@@ -574,7 +619,9 @@ export default function ReportsPage() {
             ? `Mostrando os lançamentos de ${monthLabel(month)}.`
             : periodMode === "annual"
               ? "A visão anual consolida os períodos do ano letivo selecionado."
-              : "A visão bimestral usa o período acadêmico e as notas lançadas nele."}
+              : selectedPeriod
+                ? `Período selecionado: ${selectedPeriod.name}.`
+                : "Selecione o ano e o período para delimitar os dados do relatório."}
         </p>
       </section>
 

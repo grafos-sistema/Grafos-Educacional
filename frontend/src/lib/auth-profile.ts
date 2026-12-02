@@ -216,7 +216,7 @@ export async function fetchUserInstitutions() {
 
   const { data: institutions, error: institutionsError } = await supabase
     .from('institutions')
-    .select('id, name, slug, logo, isActive')
+    .select('id, name, slug, logo, semedLogo, isActive')
     .in('id', institutionIds);
 
   if (institutionsError) {

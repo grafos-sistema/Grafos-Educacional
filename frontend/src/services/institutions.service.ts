@@ -18,7 +18,7 @@ export interface PublicInstitution {
 }
 
 const INSTITUTION_COLUMNS =
-  'id, name, slug, cnpj, email, phone, website, address, numero, complemento, city, state, country, zipCode, logo, isActive, createdAt, updatedAt';
+  'id, name, slug, cnpj, email, phone, website, address, numero, complemento, city, state, country, zipCode, logo, semedLogo, isActive, createdAt, updatedAt';
 const INSTITUTION_UNIT_COLUMNS =
   'id, institutionId, name, code, slug, type, managerName, directorUserId, address, numero, complemento, city, state, zipCode, phone, email, isActive, createdAt, updatedAt';
 

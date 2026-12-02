@@ -27,26 +27,26 @@ import { UserRole } from '@/types/user.types';
 const tabs = [
   {
     id: 'identificacao',
-    label: 'Identificação',
-    subtitle: 'Dados principais da instituição',
+    label: 'Município',
+    subtitle: 'Dados principais do município',
     icon: BuildingOffice2Icon,
   },
   {
     id: 'contato',
     label: 'Contato',
-    subtitle: 'Canais oficiais da instituição',
+    subtitle: 'Canais oficiais do município',
     icon: GlobeAltIcon,
   },
   {
     id: 'anexos',
-    label: 'Anexos',
+    label: 'Escolas e anexos',
     subtitle: 'Unidades, endereço e responsáveis',
     icon: MapPinIcon,
   },
   {
     id: 'sistema',
-    label: 'Sistema',
-    subtitle: 'Identificador, status e identidade visual',
+    label: 'Acesso e marcas',
+    subtitle: 'Slug, logos e status do cadastro',
     icon: IdentificationIcon,
   },
 ] as const;
@@ -355,8 +355,8 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div className="md:col-span-2">
                     <Input
-                      label="Nome da Instituição *"
-                      placeholder="Nova Instituição"
+                      label="Nome do município *"
+                      placeholder="Novo município"
                       value={institutionName}
                       onChange={(event) => {
                         const sanitized = sanitizeInstitutionName(event.target.value);
@@ -370,7 +370,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
 
                   <div>
                     <Input
-                      label="CNPJ *"
+                      label="CNPJ do município *"
                       placeholder="Ex: 12.345.678/0001-90"
                       value={formatCnpj(cnpjValue)}
                       onChange={(event) => {
@@ -451,10 +451,10 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-gray-300 bg-gray-50 px-4 py-3 dark:border-gray-700 dark:bg-gray-900/40">
                   <div>
                     <p className="text-sm font-medium text-gray-900 dark:text-white">
-                      Cadastre os anexos e unidades da instituição
+                      Cadastre as escolas e anexos do município
                     </p>
                     <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                      Cada anexo pode ter localização, contatos e responsável próprios.
+                      Cada escola/anexo pode ter localização, contatos e responsável próprios.
                     </p>
                   </div>
                   <Button
@@ -463,7 +463,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                     onClick={() => append(emptyUnit())}
                     leftIcon={<PlusIcon className="h-4 w-4" />}
                   >
-                    Adicionar anexo
+                    Adicionar escola/anexo
                   </Button>
                 </div>
 
@@ -503,7 +503,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                         <div className="mb-5 flex items-start justify-between gap-4">
                           <div>
                             <p className="text-base font-semibold text-gray-900 dark:text-white">
-                              Anexo {index + 1}
+                              Escola/anexo {index + 1}
                             </p>
                             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                               Endereço, contato e responsável desta unidade.
@@ -525,8 +525,8 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                           <div>
                             <Input
-                              label="Nome do anexo *"
-                              placeholder="Ex: SESI - Anna Adelaide Bello"
+                              label="Nome da escola/anexo *"
+                              placeholder="Ex: Escola Municipal Anna Adelaide Bello"
                               value={watch(`units.${index}.name`) || ''}
                               onChange={(event) =>
                                 setValue(`units.${index}.name`, sanitizeInstitutionName(event.target.value), {
@@ -752,7 +752,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
 
                           <div>
                             <Input
-                              label="Email do anexo"
+                               label="Email da escola/anexo"
                               type="email"
                               placeholder="Ex: anna.adelaide@sesi.com.br"
                               value={watch(`units.${index}.email`) || ''}
@@ -768,7 +768,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
 
                           <div>
                             <Input
-                              label="Telefone do anexo"
+                               label="Telefone da escola/anexo"
                               placeholder="Ex: (99) 9 9999-9999"
                               value={formatPhone(unitPhone)}
                               onChange={(event) =>
@@ -882,8 +882,8 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div className="md:col-span-2">
                     <Input
-                      label="Identificador da instituição *"
-                      placeholder="Ex: sesi"
+                      label="Slug do município *"
+                      placeholder="Ex: cururupu"
                       value={slugValue}
                       onChange={(event) => {
                         setSlugManuallyEdited(true);
@@ -893,7 +893,39 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                         });
                       }}
                       error={slugError}
-                      helperText="Apenas letras minúsculas, números e hífens."
+                      helperText="Será usado no acesso: https://seu-slug.grafoseducacional.com.br"
+                    />
+                  </div>
+
+                  <div>
+                    <Input
+                      label="Logo principal da Prefeitura"
+                      placeholder="https://.../logo-prefeitura.png"
+                      type="url"
+                      value={watch('logo') || ''}
+                      onChange={(event) =>
+                        setValue('logo', event.target.value.trim(), {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                      helperText="Use uma URL pública da imagem. Ela aparecerá no sistema e nos relatórios."
+                    />
+                  </div>
+
+                  <div>
+                    <Input
+                      label="Logo complementar da SEMED"
+                      placeholder="https://.../logo-semed.png"
+                      type="url"
+                      value={watch('semedLogo') || ''}
+                      onChange={(event) =>
+                        setValue('semedLogo', event.target.value.trim(), {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                      helperText="Opcional. Também será exibida nos relatórios institucionais."
                     />
                   </div>
 

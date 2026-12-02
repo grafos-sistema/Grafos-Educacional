@@ -153,4 +153,13 @@ export class CreateInstitutionDto {
   @IsOptional()
   @IsString()
   logo?: string;
+
+  @ApiProperty({
+    description: 'URL da logo complementar da SEMED',
+    example: 'https://example.com/logo-semed.png',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  semedLogo?: string;
 }

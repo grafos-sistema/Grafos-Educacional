@@ -198,6 +198,7 @@ export class InstitutionsService {
         state: true,
         zipCode: true,
         logo: true,
+        semedLogo: true,
         isActive: true,
       },
     });

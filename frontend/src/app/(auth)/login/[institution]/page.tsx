@@ -11,6 +11,7 @@ interface Institution {
   city?: string;
   state?: string;
   logo?: string;
+  semedLogo?: string;
 }
 
 // Buscar dados da instituição no servidor
@@ -30,7 +31,7 @@ async function getInstitution(slug: string): Promise<Institution | null> {
 
     const { data, error } = await serverClient
       .from('institutions')
-      .select('id, name, slug, email, phone, city, state, logo')
+      .select('id, name, slug, email, phone, city, state, logo, semedLogo')
       .eq('slug', slug)
       .eq('isActive', true)
       .single();
