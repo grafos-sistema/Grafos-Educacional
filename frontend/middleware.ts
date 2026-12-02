@@ -11,7 +11,6 @@ const publicRoutes = [
   '/login/professor',
   '/login/aluno',
   '/login/responsaveis',
-  '/security',
   '/forgot-password',
   '/reset-password',
   '/select-profile', // Allow profile selection after login
@@ -68,6 +67,20 @@ export function middleware(request: NextRequest) {
     .split(':')[0]
     .toLowerCase();
   const normalizedHost = requestHost?.toLowerCase() || '';
+  const isMainDomain =
+    normalizedHost === appDomain ||
+    normalizedHost === 'localhost' ||
+    normalizedHost === '127.0.0.1';
+  const isSecurityRoute =
+    incomingPathname === '/security' || incomingPathname.startsWith('/security/');
+
+  // A área de segurança é o acesso exclusivo do administrador global. Ela
+  // não deve ser exposta nos domínios de municípios/escolas.
+  if (isSecurityRoute && !isMainDomain) {
+    const securityUrl = new URL('https://grafoseducacional.com.br/security');
+    securityUrl.search = request.nextUrl.search;
+    return NextResponse.redirect(securityUrl);
+  }
   const isTenantHost =
     !isDocsHost &&
     normalizedHost.endsWith(`.${appDomain}`) &&
@@ -121,6 +134,7 @@ export function middleware(request: NextRequest) {
   const isPublicRoute =
     (isDocsHost && (pathname === '/documentacao' || pathname.startsWith('/documentacao/'))) ||
     isTenantLanding ||
+    (isSecurityRoute && isMainDomain) ||
     publicRoutes.some((route) => pathname === route || pathname.startsWith(route + '/'));
   const isAuthRoute = authRoutes.some((route) => pathname === route || pathname.startsWith(route + '/'));
 

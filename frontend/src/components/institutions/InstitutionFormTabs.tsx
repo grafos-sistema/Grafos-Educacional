@@ -53,6 +53,15 @@ const tabs = [
 
 type TabId = (typeof tabs)[number]['id'];
 
+const EDUCATION_LEVEL_OPTIONS = [
+  'Educação Infantil',
+  'Ensino Fundamental I',
+  'Ensino Fundamental II',
+  'Ensino Médio',
+];
+
+const SHIFT_OPTIONS = ['Matutino', 'Vespertino', 'Noturno', 'Integral'];
+
 export interface InstitutionUnitFormValues extends CreateInstitutionUnitDto {
   id?: string;
   directorMode?: 'none' | 'create' | 'link';
@@ -155,6 +164,11 @@ function formatCpf(value?: string) {
 function emptyUnit(): InstitutionUnitFormValues {
   return {
     name: '',
+    displayName: '',
+    code: '',
+    inepCode: '',
+    slug: '',
+    type: 'SEDE',
     managerName: '',
     directorUserId: '',
     directorMode: 'none',
@@ -164,6 +178,9 @@ function emptyUnit(): InstitutionUnitFormValues {
     directorEmail: '',
     directorPhone: '',
     email: '',
+    educationLevels: [],
+    shifts: [],
+    logo: '',
     phone: '',
     zipCode: '',
     address: '',
@@ -199,12 +216,15 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
   // Keep an empty value empty so the user can remove the suggested name and
   // type a different one without the fallback being written back into the input.
   const institutionName = watch('name') ?? '';
+  const institutionDisplayName = watch('displayName') ?? '';
+  const ibgeCodeValue = watch('ibgeCode') ?? '';
   const slugValue = watch('slug') || '';
   const cnpjValue = watch('cnpj') || '';
   const websiteValue = watch('website') || '';
   const emailValue = watch('email') || '';
   const phoneValue = watch('phone') || '';
   const units = watch('units') || [];
+  const academicSettings = watch('academicSettings') ?? {};
 
   const nameError = normalizeTabError(errors.name?.message as string | undefined);
   const slugError = normalizeTabError(errors.slug?.message as string | undefined);
@@ -353,9 +373,9 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                 <TabHeader tab={tabs[0]} />
 
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <div className="md:col-span-2">
+                  <div>
                     <Input
-                      label="Nome do município *"
+                      label="Nome oficial do município *"
                       placeholder="Novo município"
                       value={institutionName}
                       onChange={(event) => {
@@ -365,6 +385,21 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                       error={nameError}
                       maxLength={50}
                       helperText="Máximo de 50 caracteres. Apenas letras, números e espaços."
+                    />
+                  </div>
+
+                  <div>
+                    <Input
+                      label="Nome de exibição"
+                      placeholder="Ex: Prefeitura de Cururupu"
+                      value={institutionDisplayName}
+                      onChange={(event) =>
+                        setValue('displayName', event.target.value.slice(0, 80), {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                      helperText="Nome usado em cabeçalhos, portais e relatórios."
                     />
                   </div>
 
@@ -381,6 +416,22 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                       }}
                       error={cnpjError}
                       inputMode="numeric"
+                    />
+                  </div>
+
+                  <div>
+                    <Input
+                      label="Código IBGE"
+                      placeholder="Ex: 2103700"
+                      value={ibgeCodeValue}
+                      onChange={(event) =>
+                        setValue('ibgeCode', event.target.value.replace(/\D/g, '').slice(0, 7), {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                      inputMode="numeric"
+                      helperText="Informe os 7 dígitos do município, se disponível."
                     />
                   </div>
                 </div>
@@ -437,6 +488,100 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                         });
                       }}
                       error={websiteError}
+                    />
+                  </div>
+
+                  <div className="md:col-span-2 mt-2 border-t border-gray-100 pt-5 dark:border-gray-700">
+                    <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
+                      Endereço da prefeitura
+                    </h4>
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Esses dados identificam o município e serão usados como referência nos relatórios.
+                    </p>
+                  </div>
+
+                  <div>
+                    <Input
+                      label="CEP"
+                      placeholder="Ex: 65268-000"
+                      value={watch('zipCode') || ''}
+                      onChange={(event) =>
+                        setValue('zipCode', formatCep(event.target.value), {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                      inputMode="numeric"
+                    />
+                  </div>
+
+                  <div>
+                    <Select
+                      label="Estado (UF)"
+                      value={watch('state') || ''}
+                      onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                        setValue('state', event.target.value, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                      options={[{ value: '', label: 'Selecione a UF' }, ...BRAZILIAN_UF_OPTIONS]}
+                    />
+                  </div>
+
+                  <div>
+                    <Input
+                      label="Cidade"
+                      placeholder="Ex: Cururupu"
+                      value={watch('city') || ''}
+                      onChange={(event) =>
+                        setValue('city', event.target.value.slice(0, 80), {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div>
+                    <Input
+                      label="Número"
+                      placeholder="Ex: 100"
+                      value={watch('numero') || ''}
+                      onChange={(event) =>
+                        setValue('numero', event.target.value.slice(0, 20), {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <Input
+                      label="Endereço"
+                      placeholder="Ex: Praça da República"
+                      value={watch('address') || ''}
+                      onChange={(event) =>
+                        setValue('address', event.target.value.slice(0, 120), {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <Input
+                      label="Complemento"
+                      placeholder="Ex: Centro Administrativo"
+                      value={watch('complemento') || ''}
+                      onChange={(event) =>
+                        setValue('complemento', event.target.value.slice(0, 80), {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
                     />
                   </div>
 
@@ -525,7 +670,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                           <div>
                             <Input
-                              label="Nome da escola/anexo *"
+                              label="Nome oficial da escola/anexo *"
                               placeholder="Ex: Escola Municipal Anna Adelaide Bello"
                               value={watch(`units.${index}.name`) || ''}
                               onChange={(event) =>
@@ -536,6 +681,183 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                               }
                               error={unitNameError}
                               maxLength={50}
+                            />
+                          </div>
+
+                          <div>
+                            <Input
+                              label="Nome de exibição"
+                              placeholder="Ex: Escola Anna Adelaide"
+                              value={watch(`units.${index}.displayName`) || ''}
+                              onChange={(event) =>
+                                setValue(`units.${index}.displayName`, event.target.value.slice(0, 80), {
+                                  shouldDirty: true,
+                                  shouldValidate: true,
+                                })
+                              }
+                            />
+                          </div>
+
+                          <div>
+                            <Input
+                              label="Código da escola"
+                              placeholder="Ex: EM-001"
+                              value={watch(`units.${index}.code`) || ''}
+                              onChange={(event) =>
+                                setValue(`units.${index}.code`, event.target.value.slice(0, 40), {
+                                  shouldDirty: true,
+                                  shouldValidate: true,
+                                })
+                              }
+                            />
+                          </div>
+
+                          <div>
+                            <Input
+                              label="Código INEP"
+                              placeholder="Ex: 21012345"
+                              value={watch(`units.${index}.inepCode`) || ''}
+                              onChange={(event) =>
+                                setValue(`units.${index}.inepCode`, event.target.value.replace(/\D/g, '').slice(0, 8), {
+                                  shouldDirty: true,
+                                  shouldValidate: true,
+                                })
+                              }
+                              inputMode="numeric"
+                            />
+                          </div>
+
+                          <div>
+                            <Select
+                              label="Tipo da unidade"
+                              value={watch(`units.${index}.type`) || 'SEDE'}
+                              onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                                setValue(`units.${index}.type`, event.target.value, {
+                                  shouldDirty: true,
+                                  shouldValidate: true,
+                                })
+                              }
+                              options={[
+                                { value: 'SEDE', label: 'Sede' },
+                                { value: 'ANEXO', label: 'Anexo' },
+                              ]}
+                            />
+                          </div>
+
+                          <div>
+                            <Input
+                              label="Slug da escola/anexo"
+                              placeholder="Ex: escola-anna-adelaide"
+                              value={watch(`units.${index}.slug`) || ''}
+                              onChange={(event) =>
+                                setValue(`units.${index}.slug`, slugify(event.target.value), {
+                                  shouldDirty: true,
+                                  shouldValidate: true,
+                                })
+                              }
+                              helperText="Identificador opcional para a unidade."
+                            />
+                          </div>
+
+                          <div className="md:col-span-2 rounded-xl border border-gray-200 bg-gray-50/70 p-4 dark:border-gray-700 dark:bg-gray-950/20">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                              Município vinculado
+                            </p>
+                            <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">
+                              {institutionDisplayName || institutionName || 'Será preenchido ao salvar o município'}
+                            </p>
+                          </div>
+
+                          <div className="md:col-span-2 grid grid-cols-1 gap-4 md:grid-cols-2">
+                            <div>
+                              <p className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                                Níveis de ensino
+                              </p>
+                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                {EDUCATION_LEVEL_OPTIONS.map((level) => {
+                                  const selected = (watch(`units.${index}.educationLevels`) || []).includes(level);
+                                  return (
+                                    <label key={level} className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                                      <input
+                                        type="checkbox"
+                                        checked={selected}
+                                        onChange={() => {
+                                          const current = watch(`units.${index}.educationLevels`) || [];
+                                          setValue(
+                                            `units.${index}.educationLevels`,
+                                            selected ? current.filter((item) => item !== level) : [...current, level],
+                                            { shouldDirty: true, shouldValidate: true }
+                                          );
+                                        }}
+                                        className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                      />
+                                      {level}
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            <div>
+                              <p className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                                Turnos
+                              </p>
+                              <div className="grid grid-cols-2 gap-2">
+                                {SHIFT_OPTIONS.map((shift) => {
+                                  const selected = (watch(`units.${index}.shifts`) || []).includes(shift);
+                                  return (
+                                    <label key={shift} className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                                      <input
+                                        type="checkbox"
+                                        checked={selected}
+                                        onChange={() => {
+                                          const current = watch(`units.${index}.shifts`) || [];
+                                          setValue(
+                                            `units.${index}.shifts`,
+                                            selected ? current.filter((item) => item !== shift) : [...current, shift],
+                                            { shouldDirty: true, shouldValidate: true }
+                                          );
+                                        }}
+                                        className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                      />
+                                      {shift}
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div>
+                            <Input
+                              label="Logo própria da unidade"
+                              placeholder="https://.../logo-escola.png"
+                              type="url"
+                              value={watch(`units.${index}.logo`) || ''}
+                              onChange={(event) =>
+                                setValue(`units.${index}.logo`, event.target.value.trim(), {
+                                  shouldDirty: true,
+                                  shouldValidate: true,
+                                })
+                              }
+                              helperText="Opcional."
+                            />
+                          </div>
+
+                          <div>
+                            <Select
+                              label="Status da unidade"
+                              value={String(watch(`units.${index}.isActive`) ?? true)}
+                              onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                                setValue(`units.${index}.isActive`, event.target.value === 'true', {
+                                  shouldDirty: true,
+                                  shouldValidate: true,
+                                })
+                              }
+                              options={[
+                                { value: 'true', label: 'Ativa' },
+                                { value: 'false', label: 'Inativa' },
+                              ]}
                             />
                           </div>
 
@@ -927,6 +1249,87 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                       }
                       helperText="Opcional. Também será exibida nos relatórios institucionais."
                     />
+                  </div>
+
+                  <div>
+                    <Input
+                      label="Cor principal"
+                      type="color"
+                      value={watch('brandPrimaryColor') || '#16a34a'}
+                      onChange={(event) =>
+                        setValue('brandPrimaryColor', event.target.value, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                      helperText="Usada em destaques e identidade do município."
+                    />
+                  </div>
+
+                  <div>
+                    <Input
+                      label="Cor complementar"
+                      type="color"
+                      value={watch('brandSecondaryColor') || '#0f766e'}
+                      onChange={(event) =>
+                        setValue('brandSecondaryColor', event.target.value, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                      helperText="Usada como apoio visual nos relatórios."
+                    />
+                  </div>
+
+                  <div className="md:col-span-2 rounded-xl border border-gray-200 bg-gray-50/70 p-4 dark:border-gray-700 dark:bg-gray-950/20">
+                    <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
+                      Configurações acadêmicas
+                    </h4>
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Defina os padrões usados pela instituição. Eles poderão ser ajustados depois.
+                    </p>
+                    <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+                      <Input
+                        label="Média mínima"
+                        type="number"
+                        min={0}
+                        max={10}
+                        step={0.1}
+                        value={academicSettings.passingGrade ?? 6}
+                        onChange={(event) =>
+                          setValue('academicSettings', {
+                            ...academicSettings,
+                            passingGrade: Number(event.target.value),
+                          }, { shouldDirty: true, shouldValidate: true })
+                        }
+                      />
+                      <Input
+                        label="Frequência mínima (%)"
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={academicSettings.minimumAttendance ?? 75}
+                        onChange={(event) =>
+                          setValue('academicSettings', {
+                            ...academicSettings,
+                            minimumAttendance: Number(event.target.value),
+                          }, { shouldDirty: true, shouldValidate: true })
+                        }
+                      />
+                      <Input
+                        label="Períodos por ano"
+                        type="number"
+                        min={1}
+                        max={12}
+                        value={academicSettings.periodsPerYear ?? 4}
+                        onChange={(event) =>
+                          setValue('academicSettings', {
+                            ...academicSettings,
+                            periodsPerYear: Number(event.target.value),
+                          }, { shouldDirty: true, shouldValidate: true })
+                        }
+                      />
+                    </div>
                   </div>
 
                   <div>

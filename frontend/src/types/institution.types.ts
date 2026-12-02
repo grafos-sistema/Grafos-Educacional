@@ -1,8 +1,10 @@
 export interface Institution {
   id: string;
   name: string;
+  displayName?: string;
   slug: string;
   cnpj?: string;
+  ibgeCode?: string;
   email?: string;
   phone?: string;
   website?: string;
@@ -15,6 +17,9 @@ export interface Institution {
   zipCode?: string;
   logo?: string;
   semedLogo?: string;
+  academicSettings?: InstitutionAcademicSettings;
+  brandPrimaryColor?: string;
+  brandSecondaryColor?: string;
   isActive: boolean;
   units?: InstitutionUnit[];
   documents?: InstitutionDocument[];
@@ -22,11 +27,19 @@ export interface Institution {
   updatedAt: string;
 }
 
+export interface InstitutionAcademicSettings {
+  passingGrade?: number;
+  minimumAttendance?: number;
+  periodsPerYear?: number;
+}
+
 export interface InstitutionUnit {
   id: string;
   institutionId: string;
   name: string;
+  displayName?: string;
   code?: string;
+  inepCode?: string;
   slug?: string;
   type?: string;
   managerName?: string;
@@ -39,6 +52,9 @@ export interface InstitutionUnit {
   zipCode?: string;
   phone?: string;
   email?: string;
+  educationLevels?: string[];
+  shifts?: string[];
+  logo?: string;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -47,7 +63,9 @@ export interface InstitutionUnit {
 export interface CreateInstitutionUnitDto {
   id?: string;
   name: string;
+  displayName?: string;
   code?: string;
+  inepCode?: string;
   slug?: string;
   type?: string;
   managerName?: string;
@@ -60,6 +78,9 @@ export interface CreateInstitutionUnitDto {
   zipCode?: string;
   phone?: string;
   email?: string;
+  educationLevels?: string[];
+  shifts?: string[];
+  logo?: string;
   isActive?: boolean;
 }
 
@@ -81,8 +102,10 @@ export interface InstitutionDocument {
 
 export interface CreateInstitutionDto {
   name: string;
+  displayName?: string;
   slug: string;
   cnpj?: string;
+  ibgeCode?: string;
   email?: string;
   phone?: string;
   website?: string;
@@ -95,14 +118,19 @@ export interface CreateInstitutionDto {
   zipCode?: string;
   logo?: string;
   semedLogo?: string;
+  academicSettings?: InstitutionAcademicSettings;
+  brandPrimaryColor?: string;
+  brandSecondaryColor?: string;
   isActive?: boolean;
   units?: CreateInstitutionUnitDto[];
 }
 
 export interface UpdateInstitutionDto {
   name?: string;
+  displayName?: string;
   slug?: string;
   cnpj?: string;
+  ibgeCode?: string;
   email?: string;
   phone?: string;
   website?: string;
@@ -115,6 +143,9 @@ export interface UpdateInstitutionDto {
   zipCode?: string;
   logo?: string;
   semedLogo?: string;
+  academicSettings?: InstitutionAcademicSettings;
+  brandPrimaryColor?: string;
+  brandSecondaryColor?: string;
   isActive?: boolean;
   units?: CreateInstitutionUnitDto[];
 }

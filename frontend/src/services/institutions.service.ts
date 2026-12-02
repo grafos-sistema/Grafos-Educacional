@@ -18,9 +18,9 @@ export interface PublicInstitution {
 }
 
 const INSTITUTION_COLUMNS =
-  'id, name, slug, cnpj, email, phone, website, address, numero, complemento, city, state, country, zipCode, logo, semedLogo, isActive, createdAt, updatedAt';
+  'id, name, displayName, slug, cnpj, ibgeCode, email, phone, website, address, numero, complemento, city, state, country, zipCode, logo, semedLogo, academicSettings, brandPrimaryColor, brandSecondaryColor, isActive, createdAt, updatedAt';
 const INSTITUTION_UNIT_COLUMNS =
-  'id, institutionId, name, code, slug, type, managerName, directorUserId, address, numero, complemento, city, state, zipCode, phone, email, isActive, createdAt, updatedAt';
+  'id, institutionId, name, displayName, code, inepCode, slug, type, managerName, directorUserId, address, numero, complemento, city, state, zipCode, phone, email, educationLevels, shifts, logo, isActive, createdAt, updatedAt';
 
 function normalizeDigits(value?: string) {
   return value?.replace(/\D/g, '') || undefined;
@@ -38,15 +38,19 @@ function normalizeInstitutionPayload(data: CreateInstitutionDto | UpdateInstitut
   return {
     institution: {
       ...institution,
+      displayName: normalizeText(institution.displayName),
       cnpj: normalizeDigits(institution.cnpj),
+      ibgeCode: normalizeDigits(institution.ibgeCode),
       phone: normalizeDigits(institution.phone),
-      zipCode: normalizeDigits(primaryUnit?.zipCode ?? institution.zipCode),
+      zipCode: normalizeDigits(institution.zipCode ?? primaryUnit?.zipCode),
       website: normalizeText(institution.website),
-      address: normalizeText(primaryUnit?.address ?? institution.address),
-      numero: normalizeText(primaryUnit?.numero ?? institution.numero),
-      complemento: normalizeText(primaryUnit?.complemento ?? institution.complemento),
-      city: normalizeText(primaryUnit?.city ?? institution.city),
-      state: normalizeText(primaryUnit?.state ?? institution.state),
+      address: normalizeText(institution.address ?? primaryUnit?.address),
+      numero: normalizeText(institution.numero ?? primaryUnit?.numero),
+      complemento: normalizeText(institution.complemento ?? primaryUnit?.complemento),
+      city: normalizeText(institution.city ?? primaryUnit?.city),
+      state: normalizeText(institution.state ?? primaryUnit?.state),
+      brandPrimaryColor: normalizeText(institution.brandPrimaryColor),
+      brandSecondaryColor: normalizeText(institution.brandSecondaryColor),
       email: normalizeText(institution.email),
     },
     units: units
@@ -56,7 +60,9 @@ function normalizeInstitutionPayload(data: CreateInstitutionDto | UpdateInstitut
         ): Partial<CreateInstitutionUnitDto> & { id: string; isActive: boolean } => ({
           id: unit.id || crypto.randomUUID(),
           name: normalizeText(unit.name),
+          displayName: normalizeText(unit.displayName),
           code: normalizeText(unit.code),
+          inepCode: normalizeText(unit.inepCode),
           slug: normalizeText(unit.slug),
           type: normalizeText(unit.type),
           managerName: normalizeText(unit.managerName),
@@ -69,6 +75,9 @@ function normalizeInstitutionPayload(data: CreateInstitutionDto | UpdateInstitut
           zipCode: normalizeDigits(unit.zipCode),
           phone: normalizeDigits(unit.phone),
           email: normalizeText(unit.email),
+          educationLevels: unit.educationLevels ?? [],
+          shifts: unit.shifts ?? [],
+          logo: normalizeText(unit.logo),
           isActive: unit.isActive ?? true,
         })
       )

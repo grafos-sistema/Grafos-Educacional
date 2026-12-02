@@ -4,6 +4,7 @@ import {
   IsNotEmpty,
   IsEmail,
   IsOptional,
+  IsObject,
   Matches,
   MaxLength,
   MinLength,
@@ -24,6 +25,14 @@ export class CreateInstitutionDto {
     message: 'Nome deve conter apenas letras, números e espaços',
   })
   name: string;
+
+  @ApiProperty({
+    description: 'Nome de exibição do município',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  displayName?: string;
 
   @ApiProperty({
     description:
@@ -47,6 +56,16 @@ export class CreateInstitutionDto {
   @IsString()
   @Matches(/^\d{14}$/, { message: 'CNPJ deve conter 14 dígitos' })
   cnpj?: string;
+
+  @ApiProperty({
+    description: 'Código IBGE do município',
+    example: '2103700',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{7}$/, { message: 'Código IBGE deve conter 7 dígitos' })
+  ibgeCode?: string;
 
   @ApiProperty({
     description: 'Email da instituição',
@@ -162,4 +181,28 @@ export class CreateInstitutionDto {
   @IsOptional()
   @IsString()
   semedLogo?: string;
+
+  @ApiProperty({
+    description: 'Configurações acadêmicas do município',
+    required: false,
+  })
+  @IsOptional()
+  @IsObject()
+  academicSettings?: Record<string, unknown>;
+
+  @ApiProperty({
+    description: 'Cor principal da identidade visual',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  brandPrimaryColor?: string;
+
+  @ApiProperty({
+    description: 'Cor complementar da identidade visual',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  brandSecondaryColor?: string;
 }

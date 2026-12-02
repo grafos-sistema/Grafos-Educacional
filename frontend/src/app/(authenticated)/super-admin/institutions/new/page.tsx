@@ -22,10 +22,26 @@ export default function NewInstitutionPage() {
 
   const form = useForm<InstitutionFormValues>({
     defaultValues: {
+      name: '',
+      displayName: '',
+      slug: '',
+      ibgeCode: '',
+      academicSettings: {
+        passingGrade: 6,
+        minimumAttendance: 75,
+        periodsPerYear: 4,
+      },
+      brandPrimaryColor: '#16a34a',
+      brandSecondaryColor: '#0f766e',
       isActive: true,
       units: [
         {
           name: '',
+          displayName: '',
+          code: '',
+          inepCode: '',
+          slug: '',
+          type: 'SEDE',
           managerName: '',
           directorUserId: '',
           directorMode: 'none',
@@ -35,6 +51,9 @@ export default function NewInstitutionPage() {
           directorEmail: '',
           directorPhone: '',
           email: '',
+          educationLevels: [],
+          shifts: [],
+          logo: '',
           phone: '',
           zipCode: '',
           address: '',

@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateInstitutionDto, UpdateInstitutionDto } from './dto';
-import { UserRole } from '@prisma/client';
+import { Prisma, UserRole } from '@prisma/client';
 
 type InstitutionCaller = {
   userId: string;
@@ -50,7 +50,7 @@ export class InstitutionsService {
    * Cria uma nova instituição
    */
   async create(createInstitutionDto: CreateInstitutionDto) {
-    const { slug, cnpj, ...data } = createInstitutionDto;
+    const { slug, cnpj, academicSettings, ...data } = createInstitutionDto;
 
     // Gera slug se não fornecido
     const generatedSlug = slug || this.generateSlug(createInstitutionDto.name);
@@ -85,6 +85,7 @@ export class InstitutionsService {
         ...data,
         slug: generatedSlug,
         cnpj,
+        academicSettings: academicSettings as Prisma.InputJsonValue | undefined,
       },
     });
   }
@@ -100,7 +101,9 @@ export class InstitutionsService {
       select: {
         id: true,
         name: true,
+        displayName: true,
         slug: true,
+        ibgeCode: true,
         city: true,
         state: true,
         updatedAt: true,
@@ -199,6 +202,9 @@ export class InstitutionsService {
         zipCode: true,
         logo: true,
         semedLogo: true,
+        academicSettings: true,
+        brandPrimaryColor: true,
+        brandSecondaryColor: true,
         isActive: true,
       },
     });
@@ -254,7 +260,7 @@ export class InstitutionsService {
     // Verifica se instituição existe
     await this.findOne(id, currentUser);
 
-    const { slug, cnpj, ...data } = updateInstitutionDto;
+    const { slug, cnpj, academicSettings, ...data } = updateInstitutionDto;
 
     // Verifica slug único se fornecido
     if (slug) {
@@ -289,6 +295,7 @@ export class InstitutionsService {
         ...data,
         slug,
         cnpj,
+        academicSettings: academicSettings as Prisma.InputJsonValue | undefined,
       },
     });
   }

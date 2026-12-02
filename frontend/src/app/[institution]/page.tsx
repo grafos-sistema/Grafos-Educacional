@@ -16,6 +16,7 @@ import {
 type Institution = {
   id: string;
   name: string;
+  displayName?: string | null;
   slug: string;
   city?: string | null;
   state?: string | null;
@@ -43,7 +44,7 @@ async function getInstitution(slug: string): Promise<Institution | null> {
 
     const { data, error } = await serverClient
       .from('institutions')
-      .select('id, name, slug, city, state, logo, semedLogo, address, zipCode, phone, email')
+      .select('id, name, displayName, slug, city, state, logo, semedLogo, address, zipCode, phone, email')
       .eq('slug', slug)
       .eq('isActive', true)
       .single();
@@ -66,15 +67,16 @@ export async function generateMetadata({ params }: { params: Promise<{ instituti
     };
   }
 
-  const title = `${institution.name} - Sistema de Gestão Escolar`;
+  const institutionTitle = institution.displayName || institution.name;
+  const title = `${institutionTitle} - Sistema de Gestão Escolar`;
   const description = institution.description ||
-    `Acesse o portal educacional da ${institution.name}. Acompanhe notas, frequência, calendário escolar e muito mais.`;
+    `Acesse o portal educacional da ${institutionTitle}. Acompanhe notas, frequência, calendário escolar e muito mais.`;
 
   return {
     title,
     description,
     keywords: [
-      institution.name,
+      institutionTitle,
       `escola ${institution.city}`,
       `educação ${institution.city}`,
       'gestão escolar',
@@ -87,7 +89,7 @@ export async function generateMetadata({ params }: { params: Promise<{ instituti
       title,
       description,
       url: `https://grafoseducacional.com.br/${institutionSlug}`,
-      siteName: institution.name,
+      siteName: institutionTitle,
       locale: 'pt_BR',
       type: 'website',
       images: institution.logo ? [
@@ -120,11 +122,13 @@ export default async function InstitutionPage({ params }: { params: Promise<{ in
     notFound();
   }
 
+  const institutionTitle = institution.displayName || institution.name;
+
   // Schema.org JSON-LD para SEO
   const organizationSchema = {
     '@context': 'https://schema.org',
     '@type': 'EducationalOrganization',
-    name: institution.name,
+    name: institutionTitle,
     description: institution.description,
     url: `https://grafoseducacional.com.br/${institutionSlug}`,
     logo: institution.logo,
@@ -159,14 +163,14 @@ export default async function InstitutionPage({ params }: { params: Promise<{ in
             <div className="text-center">
               <div className="mb-6 flex items-center justify-center gap-4">
                 {institution.logo && (
-                  <img src={institution.logo} alt={`Logo de ${institution.name}`} className="h-24 max-w-[180px] object-contain" />
+                  <img src={institution.logo} alt={`Logo de ${institutionTitle}`} className="h-24 max-w-[180px] object-contain" />
                 )}
                 {institution.semedLogo && (
                   <img src={institution.semedLogo} alt="Logo da SEMED" className="h-20 max-w-[160px] object-contain" />
                 )}
               </div>
               <h1 className="text-4xl md:text-5xl font-bold mb-4">
-                {institution.name}
+                {institutionTitle}
               </h1>
               <p className="text-xl text-blue-100 mb-8 max-w-2xl mx-auto">
                 {institution.description || 'Portal Educacional'}

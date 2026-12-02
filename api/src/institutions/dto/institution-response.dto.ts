@@ -7,11 +7,17 @@ export class InstitutionResponseDto {
   @ApiProperty({ example: 'Escola Estadual Dom Pedro II' })
   name: string;
 
+  @ApiProperty({ example: 'Prefeitura de Cururupu', nullable: true })
+  displayName: string | null;
+
   @ApiProperty({ example: 'escola-dom-pedro-ii' })
   slug: string;
 
   @ApiProperty({ example: '12345678000190', nullable: true })
   cnpj: string | null;
+
+  @ApiProperty({ example: '2103700', nullable: true })
+  ibgeCode: string | null;
 
   @ApiProperty({ example: 'contato@escola.com.br', nullable: true })
   email: string | null;
@@ -42,6 +48,15 @@ export class InstitutionResponseDto {
     nullable: true,
   })
   semedLogo: string | null;
+
+  @ApiProperty({ nullable: true })
+  academicSettings: Record<string, unknown> | null;
+
+  @ApiProperty({ example: '#0f9d58', nullable: true })
+  brandPrimaryColor: string | null;
+
+  @ApiProperty({ example: '#0b7285', nullable: true })
+  brandSecondaryColor: string | null;
 
   @ApiProperty({ example: true })
   isActive: boolean;
