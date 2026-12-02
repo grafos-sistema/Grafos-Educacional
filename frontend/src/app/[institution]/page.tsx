@@ -43,7 +43,7 @@ async function getInstitution(slug: string): Promise<Institution | null> {
 
     const { data, error } = await serverClient
       .from('institutions')
-      .select('id, name, slug, city, state, logo, semedLogo, description, address, postalCode, phone, email')
+      .select('id, name, slug, city, state, logo, semedLogo, address, postalCode, phone, email')
       .eq('slug', slug)
       .eq('isActive', true)
       .single();

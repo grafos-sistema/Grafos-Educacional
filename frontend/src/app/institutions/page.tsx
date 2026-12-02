@@ -29,7 +29,7 @@ export default function InstitutionsPage() {
     try {
       const { data, error } = await supabase
         .from('institutions')
-        .select('id, name, slug, city, state, logo, description')
+        .select('id, name, slug, city, state, logo')
         .eq('isActive', true)
         .order('name', { ascending: true })
         .range(0, 99);
