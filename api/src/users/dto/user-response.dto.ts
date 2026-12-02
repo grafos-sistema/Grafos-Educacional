@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { UserRole } from '@prisma/client';
+import { Gender, UserRole } from '@prisma/client';
 
 export class UserResponseDto {
   @ApiProperty({ example: '123e4567-e89b-12d3-a456-426614174000' })
@@ -17,11 +17,17 @@ export class UserResponseDto {
   @ApiProperty({ example: '12345678901', nullable: true })
   cpf: string | null;
 
+  @ApiProperty({ example: 'Alex Silva', nullable: true })
+  socialName: string | null;
+
   @ApiProperty({ example: '11987654321', nullable: true })
   phone: string | null;
 
   @ApiProperty({ example: '1990-05-15T00:00:00.000Z', nullable: true })
   birthDate: Date | null;
+
+  @ApiProperty({ enum: Gender, nullable: true })
+  gender: Gender | null;
 
   @ApiProperty({ example: 'https://example.com/avatar.jpg', nullable: true })
   avatar: string | null;

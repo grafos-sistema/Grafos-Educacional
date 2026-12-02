@@ -11,7 +11,7 @@ import {
   MinLength,
   MaxLength,
 } from 'class-validator';
-import { UserRole } from '@prisma/client';
+import { Gender, UserRole } from '@prisma/client';
 import { IsCPF, IsBrazilianPhone, IsPastDate } from '../../common/validators';
 
 export class CreateUserDto {
@@ -67,6 +67,15 @@ export class CreateUserDto {
   cpf?: string;
 
   @ApiProperty({
+    description: 'Nome social do usuário',
+    example: 'Alex Silva',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  socialName?: string;
+
+  @ApiProperty({
     description: 'Telefone (DDD + número)',
     example: '11987654321',
     required: false,
@@ -97,6 +106,15 @@ export class CreateUserDto {
   })
   @IsPastDate({ message: 'Data de nascimento deve ser no passado' })
   birthDate?: string;
+
+  @ApiProperty({
+    description: 'Sexo ou gênero informado pelo usuário',
+    enum: Gender,
+    required: false,
+  })
+  @IsOptional()
+  @IsEnum(Gender)
+  gender?: Gender;
 
   @ApiProperty({
     description: 'URL do avatar',

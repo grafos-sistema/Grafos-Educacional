@@ -14,6 +14,7 @@ import {
 import { resolveInstitutionUnitDirectors } from '@/lib/institution-unit-directors';
 import { institutionsService } from '@/services/institutions.service';
 import { presentFriendlyError } from '@/lib/friendly-error';
+import { Gender } from '@/types/user.types';
 
 interface EditInstitutionPageProps {
   params: Promise<{ id: string }>;
@@ -46,6 +47,13 @@ export default function EditInstitutionPage({ params }: EditInstitutionPageProps
         email: institution.email || '',
         phone: institution.phone || '',
         website: institution.website || '',
+        zipCode: institution.zipCode || '',
+        address: institution.address || '',
+        numero: institution.numero || '',
+        complemento: institution.complemento || '',
+        city: institution.city || '',
+        state: institution.state || '',
+        country: institution.country || 'BR',
         logo: institution.logo || '',
         semedLogo: institution.semedLogo || '',
         academicSettings: {
@@ -70,6 +78,9 @@ export default function EditInstitutionPage({ params }: EditInstitutionPageProps
             directorMode: unit.directorUserId ? 'link' : 'none',
             directorFirstName: '',
             directorLastName: '',
+            directorSocialName: '',
+            directorBirthDate: '',
+            directorGender: Gender.NOT_INFORMED,
             directorCpf: '',
             directorEmail: '',
             directorPhone: '',
@@ -98,6 +109,9 @@ export default function EditInstitutionPage({ params }: EditInstitutionPageProps
               directorMode: 'none',
               directorFirstName: '',
               directorLastName: '',
+              directorSocialName: '',
+              directorBirthDate: '',
+              directorGender: Gender.NOT_INFORMED,
               directorCpf: '',
               directorEmail: '',
               directorPhone: '',

@@ -12,6 +12,7 @@ import {
 } from '@/components/institutions/InstitutionFormTabs';
 import { institutionsService } from '@/services/institutions.service';
 import { presentFriendlyError } from '@/lib/friendly-error';
+import { Gender } from '@/types/user.types';
 
 const normalizeIsActive = (value?: InstitutionFormValues['isActive']) =>
   value === true || value === 'true';
@@ -26,6 +27,18 @@ export default function NewInstitutionPage() {
       displayName: '',
       slug: '',
       ibgeCode: '',
+      email: '',
+      phone: '',
+      website: '',
+      zipCode: '',
+      address: '',
+      numero: '',
+      complemento: '',
+      city: '',
+      state: '',
+      country: 'BR',
+      logo: '',
+      semedLogo: '',
       academicSettings: {
         passingGrade: 6,
         minimumAttendance: 75,
@@ -47,6 +60,9 @@ export default function NewInstitutionPage() {
           directorMode: 'none',
           directorFirstName: '',
           directorLastName: '',
+          directorSocialName: '',
+          directorBirthDate: '',
+          directorGender: Gender.NOT_INFORMED,
           directorCpf: '',
           directorEmail: '',
           directorPhone: '',

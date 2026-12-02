@@ -23,7 +23,7 @@ import { formatCep, lookupCep } from '@/lib/address-utils';
 import { supabase } from '@/lib/supabase';
 import { institutionsService } from '@/services/institutions.service';
 import type { CreateInstitutionDto, CreateInstitutionUnitDto } from '@/types/institution.types';
-import { UserRole } from '@/types/user.types';
+import { Gender, UserRole } from '@/types/user.types';
 
 const tabs = [
   {
@@ -62,13 +62,23 @@ const EDUCATION_LEVEL_OPTIONS = [
 ];
 
 const SHIFT_OPTIONS = ['Matutino', 'Vespertino', 'Noturno', 'Integral'];
+const DIRECTOR_GENDER_OPTIONS = [
+  { value: Gender.MALE, label: 'Masculino' },
+  { value: Gender.FEMALE, label: 'Feminino' },
+  { value: Gender.OTHER, label: 'Outro' },
+  { value: Gender.NOT_INFORMED, label: 'Não informado' },
+];
 type BrandLogoField = 'logo' | 'semedLogo';
+type UploadingLogoField = BrandLogoField | `unit-${number}`;
 
 export interface InstitutionUnitFormValues extends CreateInstitutionUnitDto {
   id?: string;
   directorMode?: 'none' | 'create' | 'link';
   directorFirstName?: string;
   directorLastName?: string;
+  directorSocialName?: string;
+  directorBirthDate?: string;
+  directorGender?: Gender;
   directorCpf?: string;
   directorEmail?: string;
   directorPhone?: string;
@@ -176,6 +186,9 @@ function emptyUnit(): InstitutionUnitFormValues {
     directorMode: 'none',
     directorFirstName: '',
     directorLastName: '',
+    directorSocialName: '',
+    directorBirthDate: '',
+    directorGender: Gender.NOT_INFORMED,
     directorCpf: '',
     directorEmail: '',
     directorPhone: '',
@@ -201,7 +214,7 @@ function normalizeTabError<T extends string>(message?: T) {
 export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabsProps) {
   const [activeTab, setActiveTab] = useState<TabId>('identificacao');
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
-  const [uploadingBrandLogo, setUploadingBrandLogo] = useState<BrandLogoField | null>(null);
+  const [uploadingBrandLogo, setUploadingBrandLogo] = useState<UploadingLogoField | null>(null);
   const [brandLogoError, setBrandLogoError] = useState<string | null>(null);
   const {
     control,
@@ -346,6 +359,22 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
       setValue(field, logoUrl, { shouldDirty: true, shouldValidate: true });
     } catch (error) {
       setBrandLogoError(error instanceof Error ? error.message : 'Não foi possível enviar a logo.');
+    } finally {
+      setUploadingBrandLogo(null);
+    }
+  };
+
+  const handleUnitLogoUpload = async (index: number, file?: File) => {
+    if (!file) return;
+
+    setBrandLogoError(null);
+    setUploadingBrandLogo(`unit-${index}`);
+
+    try {
+      const logoUrl = await institutionsService.uploadBrandLogo(file, institutionId, 'unidade');
+      setValue(`units.${index}.logo`, logoUrl, { shouldDirty: true, shouldValidate: true });
+    } catch (error) {
+      setBrandLogoError(error instanceof Error ? error.message : 'Não foi possível enviar a logo da unidade.');
     } finally {
       setUploadingBrandLogo(null);
     }
@@ -652,6 +681,9 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                     const directorMode = (watch(`units.${index}.directorMode`) || 'none') as InstitutionUnitFormValues['directorMode'];
                     const unitDirectorCpf = watch(`units.${index}.directorCpf`) || '';
                     const unitDirectorPhone = watch(`units.${index}.directorPhone`) || '';
+                    const unitDirectorSocialName = watch(`units.${index}.directorSocialName`) || '';
+                    const unitDirectorBirthDate = watch(`units.${index}.directorBirthDate`) || '';
+                    const unitDirectorGender = watch(`units.${index}.directorGender`) || Gender.NOT_INFORMED;
                     const linkedDirectorId = watch(`units.${index}.directorUserId`) || '';
                     const directorSearch = watch(`units.${index}.managerName`) || '';
                     const filteredDirectors = institutionDirectors.filter((director) => {
@@ -801,21 +833,30 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                                 {EDUCATION_LEVEL_OPTIONS.map((level) => {
                                   const selected = (watch(`units.${index}.educationLevels`) || []).includes(level);
                                   return (
-                                    <label key={level} className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                                    <label
+                                      key={level}
+                                      className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-3 text-sm transition-colors ${
+                                        selected
+                                          ? 'border-primary-300 bg-primary-50 text-primary-800 dark:border-primary-700 dark:bg-primary-900/20 dark:text-primary-200'
+                                          : 'border-gray-200 bg-white text-gray-700 hover:border-primary-200 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-300 dark:hover:border-primary-800 dark:hover:bg-gray-800'
+                                      }`}
+                                    >
                                       <input
                                         type="checkbox"
                                         checked={selected}
-                                        onChange={() => {
-                                          const current = watch(`units.${index}.educationLevels`) || [];
+                                        onChange={(event) => {
+                                          const current = getValues(`units.${index}.educationLevels`) || [];
                                           setValue(
                                             `units.${index}.educationLevels`,
-                                            selected ? current.filter((item) => item !== level) : [...current, level],
-                                            { shouldDirty: true, shouldValidate: true }
+                                            event.target.checked
+                                              ? Array.from(new Set([...current, level]))
+                                              : current.filter((item) => item !== level),
+                                            { shouldDirty: true, shouldTouch: true, shouldValidate: true }
                                           );
                                         }}
-                                        className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                        className="h-5 w-5 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-2 focus:ring-primary-500 dark:border-gray-600"
                                       />
-                                      {level}
+                                      <span className="font-medium">{level}</span>
                                     </label>
                                   );
                                 })}
@@ -830,21 +871,30 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                                 {SHIFT_OPTIONS.map((shift) => {
                                   const selected = (watch(`units.${index}.shifts`) || []).includes(shift);
                                   return (
-                                    <label key={shift} className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                                    <label
+                                      key={shift}
+                                      className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-3 text-sm transition-colors ${
+                                        selected
+                                          ? 'border-primary-300 bg-primary-50 text-primary-800 dark:border-primary-700 dark:bg-primary-900/20 dark:text-primary-200'
+                                          : 'border-gray-200 bg-white text-gray-700 hover:border-primary-200 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-300 dark:hover:border-primary-800 dark:hover:bg-gray-800'
+                                      }`}
+                                    >
                                       <input
                                         type="checkbox"
                                         checked={selected}
-                                        onChange={() => {
-                                          const current = watch(`units.${index}.shifts`) || [];
+                                        onChange={(event) => {
+                                          const current = getValues(`units.${index}.shifts`) || [];
                                           setValue(
                                             `units.${index}.shifts`,
-                                            selected ? current.filter((item) => item !== shift) : [...current, shift],
-                                            { shouldDirty: true, shouldValidate: true }
+                                            event.target.checked
+                                              ? Array.from(new Set([...current, shift]))
+                                              : current.filter((item) => item !== shift),
+                                            { shouldDirty: true, shouldTouch: true, shouldValidate: true }
                                           );
                                         }}
-                                        className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                        className="h-5 w-5 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-2 focus:ring-primary-500 dark:border-gray-600"
                                       />
-                                      {shift}
+                                      <span className="font-medium">{shift}</span>
                                     </label>
                                   );
                                 })}
@@ -853,19 +903,45 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                           </div>
 
                           <div>
-                            <Input
-                              label="Logo própria da unidade"
-                              placeholder="https://.../logo-escola.png"
-                              type="url"
-                              value={watch(`units.${index}.logo`) || ''}
-                              onChange={(event) =>
-                                setValue(`units.${index}.logo`, event.target.value.trim(), {
-                                  shouldDirty: true,
-                                  shouldValidate: true,
-                                })
-                              }
-                              helperText="Opcional."
-                            />
+                            <div className="space-y-2">
+                              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                Logo própria da unidade
+                              </label>
+                              <div className="flex flex-wrap items-center gap-3">
+                                {watch(`units.${index}.logo`) ? (
+                                  <img
+                                    src={watch(`units.${index}.logo`)}
+                                    alt={`Prévia da logo de ${watch(`units.${index}.name`) || 'unidade'}`}
+                                    className="h-14 w-24 rounded-lg border border-gray-200 bg-white object-contain p-1 dark:border-gray-700"
+                                  />
+                                ) : null}
+                                <label className="inline-flex cursor-pointer items-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:border-primary-500 hover:text-primary-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200">
+                                  {uploadingBrandLogo === `unit-${index}` ? 'Enviando...' : 'Escolher arquivo'}
+                                  <input
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                                    className="sr-only"
+                                    disabled={uploadingBrandLogo !== null}
+                                    onChange={(event) => {
+                                      void handleUnitLogoUpload(index, event.target.files?.[0]);
+                                      event.currentTarget.value = '';
+                                    }}
+                                  />
+                                </label>
+                                {watch(`units.${index}.logo`) ? (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    onClick={() => setValue(`units.${index}.logo`, '', { shouldDirty: true })}
+                                  >
+                                    Remover
+                                  </Button>
+                                ) : null}
+                              </div>
+                              <p className="text-xs text-gray-500 dark:text-gray-400">
+                                Opcional. PNG, JPG, WEBP ou SVG, até 5 MB.
+                              </p>
+                            </div>
                           </div>
 
                           <div>
@@ -926,6 +1002,15 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                                       setValue(`units.${index}.directorLastName`, '', {
                                         shouldDirty: true,
                                       });
+                                      setValue(`units.${index}.directorSocialName`, '', {
+                                        shouldDirty: true,
+                                      });
+                                      setValue(`units.${index}.directorBirthDate`, '', {
+                                        shouldDirty: true,
+                                      });
+                                      setValue(`units.${index}.directorGender`, Gender.NOT_INFORMED, {
+                                        shouldDirty: true,
+                                      });
                                       setValue(`units.${index}.directorCpf`, '', {
                                         shouldDirty: true,
                                       });
@@ -982,6 +1067,33 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                                   />
 
                                   <Input
+                                    label="Nome social do diretor"
+                                    placeholder="Nome pelo qual prefere ser chamado"
+                                    value={unitDirectorSocialName}
+                                    onChange={(event) =>
+                                      setValue(
+                                        `units.${index}.directorSocialName`,
+                                        event.target.value,
+                                        { shouldDirty: true, shouldValidate: true },
+                                      )
+                                    }
+                                    maxLength={100}
+                                  />
+
+                                  <Input
+                                    label="Data de nascimento"
+                                    type="date"
+                                    value={unitDirectorBirthDate}
+                                    onChange={(event) =>
+                                      setValue(
+                                        `units.${index}.directorBirthDate`,
+                                        event.target.value,
+                                        { shouldDirty: true, shouldValidate: true },
+                                      )
+                                    }
+                                  />
+
+                                  <Input
                                     label="CPF do diretor"
                                     placeholder="Ex: 123.456.789-00"
                                     value={formatCpf(unitDirectorCpf)}
@@ -992,6 +1104,19 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                                       })
                                     }
                                     inputMode="numeric"
+                                  />
+
+                                  <Select
+                                    label="Sexo"
+                                    options={DIRECTOR_GENDER_OPTIONS}
+                                    value={unitDirectorGender}
+                                    onChange={(event) =>
+                                      setValue(
+                                        `units.${index}.directorGender`,
+                                        event.target.value as Gender,
+                                        { shouldDirty: true, shouldValidate: true },
+                                      )
+                                    }
                                   />
 
                                   <Input

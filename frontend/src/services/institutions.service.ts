@@ -2,7 +2,6 @@ import { supabase } from '@/lib/supabase';
 import {
   Institution,
   CreateInstitutionDto,
-  CreateInstitutionUnitDto,
   UpdateInstitutionDto,
   InstitutionFilterParams,
 } from '@/types/institution.types';
@@ -23,8 +22,9 @@ const INSTITUTION_UNIT_COLUMNS =
   'id, institutionId, name, displayName, code, inepCode, slug, type, managerName, directorUserId, address, numero, complemento, city, state, zipCode, phone, email, educationLevels, shifts, logo, isActive, createdAt, updatedAt';
 const INSTITUTION_BRANDING_BUCKET = 'institution-branding';
 
-function normalizeDigits(value?: string) {
-  return value?.replace(/\D/g, '') || undefined;
+function normalizeOptionalDigits(value?: string) {
+  if (value === undefined) return undefined;
+  return value.replace(/\D/g, '') || null;
 }
 
 function normalizeText(value?: string) {
@@ -32,60 +32,87 @@ function normalizeText(value?: string) {
   return normalized ? normalized : undefined;
 }
 
+function normalizeOptionalText(value?: string) {
+  if (value === undefined) return undefined;
+  return normalizeText(value) ?? null;
+}
+
+type NormalizedUnitPayload = {
+  [key: string]: unknown;
+  id: string;
+  name?: string | null;
+  educationLevels: string[];
+  shifts: string[];
+  isActive: boolean;
+};
+
 function normalizeInstitutionPayload(data: CreateInstitutionDto | UpdateInstitutionDto) {
   const { units = [], ...institution } = data;
   const primaryUnit = units[0];
+  const address = institution.address !== undefined ? institution.address : primaryUnit?.address;
+  const numero = institution.numero !== undefined ? institution.numero : primaryUnit?.numero;
+  const complemento =
+    institution.complemento !== undefined ? institution.complemento : primaryUnit?.complemento;
+  const city = institution.city !== undefined ? institution.city : primaryUnit?.city;
+  const state = institution.state !== undefined ? institution.state : primaryUnit?.state;
+  const zipCode = institution.zipCode !== undefined ? institution.zipCode : primaryUnit?.zipCode;
 
   return {
     institution: {
-      ...institution,
-      displayName: normalizeText(institution.displayName),
-      cnpj: normalizeDigits(institution.cnpj),
-      ibgeCode: normalizeDigits(institution.ibgeCode),
-      phone: normalizeDigits(institution.phone),
-      zipCode: normalizeDigits(institution.zipCode ?? primaryUnit?.zipCode),
-      website: normalizeText(institution.website),
-      address: normalizeText(institution.address ?? primaryUnit?.address),
-      numero: normalizeText(institution.numero ?? primaryUnit?.numero),
-      complemento: normalizeText(institution.complemento ?? primaryUnit?.complemento),
-      city: normalizeText(institution.city ?? primaryUnit?.city),
-      state: normalizeText(institution.state ?? primaryUnit?.state),
-      brandPrimaryColor: normalizeText(institution.brandPrimaryColor),
-      brandSecondaryColor: normalizeText(institution.brandSecondaryColor),
-      email: normalizeText(institution.email),
+      name: normalizeOptionalText(institution.name),
+      displayName: normalizeOptionalText(institution.displayName),
+      slug: normalizeOptionalText(institution.slug),
+      cnpj: normalizeOptionalDigits(institution.cnpj),
+      ibgeCode: normalizeOptionalDigits(institution.ibgeCode),
+      email: normalizeOptionalText(institution.email),
+      phone: normalizeOptionalDigits(institution.phone),
+      website: normalizeOptionalText(institution.website),
+      address: normalizeOptionalText(address),
+      numero: normalizeOptionalText(numero),
+      complemento: normalizeOptionalText(complemento),
+      city: normalizeOptionalText(city),
+      state: normalizeOptionalText(state),
+      country: normalizeOptionalText(institution.country),
+      zipCode: normalizeOptionalDigits(zipCode),
+      logo: normalizeOptionalText(institution.logo),
+      semedLogo: normalizeOptionalText(institution.semedLogo),
+      academicSettings: institution.academicSettings,
+      brandPrimaryColor: normalizeOptionalText(institution.brandPrimaryColor),
+      brandSecondaryColor: normalizeOptionalText(institution.brandSecondaryColor),
+      isActive: institution.isActive,
     },
     units: units
       .map(
         (
           unit
-        ): Partial<CreateInstitutionUnitDto> & { id: string; isActive: boolean } => ({
+        ): NormalizedUnitPayload => ({
           id: unit.id || crypto.randomUUID(),
-          name: normalizeText(unit.name),
-          displayName: normalizeText(unit.displayName),
-          code: normalizeText(unit.code),
-          inepCode: normalizeText(unit.inepCode),
-          slug: normalizeText(unit.slug),
-          type: normalizeText(unit.type),
-          managerName: normalizeText(unit.managerName),
-          directorUserId: normalizeText(unit.directorUserId),
-          address: normalizeText(unit.address),
-          numero: normalizeText(unit.numero),
-          complemento: normalizeText(unit.complemento),
-          city: normalizeText(unit.city),
-          state: normalizeText(unit.state),
-          zipCode: normalizeDigits(unit.zipCode),
-          phone: normalizeDigits(unit.phone),
-          email: normalizeText(unit.email),
-          educationLevels: unit.educationLevels ?? [],
-          shifts: unit.shifts ?? [],
-          logo: normalizeText(unit.logo),
+          name: normalizeOptionalText(unit.name),
+          displayName: normalizeOptionalText(unit.displayName),
+          code: normalizeOptionalText(unit.code),
+          inepCode: normalizeOptionalText(unit.inepCode),
+          slug: normalizeOptionalText(unit.slug),
+          type: normalizeOptionalText(unit.type),
+          managerName: normalizeOptionalText(unit.managerName),
+          directorUserId: normalizeOptionalText(unit.directorUserId),
+          address: normalizeOptionalText(unit.address),
+          numero: normalizeOptionalText(unit.numero),
+          complemento: normalizeOptionalText(unit.complemento),
+          city: normalizeOptionalText(unit.city),
+          state: normalizeOptionalText(unit.state),
+          zipCode: normalizeOptionalDigits(unit.zipCode),
+          phone: normalizeOptionalDigits(unit.phone),
+          email: normalizeOptionalText(unit.email),
+          educationLevels: Array.from(new Set(unit.educationLevels ?? [])),
+          shifts: Array.from(new Set(unit.shifts ?? [])),
+          logo: normalizeOptionalText(unit.logo),
           isActive: unit.isActive ?? true,
         })
       )
       .filter(
         (
           unit
-        ): unit is CreateInstitutionUnitDto & { id: string; isActive: boolean } =>
+        ): unit is NormalizedUnitPayload & { name: string } =>
           typeof unit.name === 'string' && unit.name.length > 0
       ),
   };
@@ -180,7 +207,7 @@ export const institutionsService = {
   async uploadBrandLogo(
     file: File,
     institutionId: string | undefined,
-    kind: 'prefeitura' | 'semed',
+    kind: 'prefeitura' | 'semed' | 'unidade',
   ): Promise<string> {
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'];
     const maxSize = 5 * 1024 * 1024;
@@ -335,36 +362,113 @@ export const institutionsService = {
   async update(id: string, data: UpdateInstitutionDto): Promise<Institution> {
     const { institution, units } = normalizeInstitutionPayload(data);
 
-    const { error } = await supabase
+    const { data: updatedInstitution, error } = await supabase
       .from('institutions')
       .update({
         ...institution,
         updatedAt: new Date().toISOString(),
       })
-      .eq('id', id);
+      .eq('id', id)
+      .select('id')
+      .single();
 
     if (error) throw error;
+    if (!updatedInstitution) {
+      throw new Error('O município não foi encontrado ou não pôde ser atualizado.');
+    }
+
+    const municipalityAddressFields = [
+      'address',
+      'numero',
+      'complemento',
+      'city',
+      'state',
+      'country',
+      'zipCode',
+    ] as const;
+    const { data: savedAddress, error: savedAddressError } = await supabase
+      .from('institutions')
+      .select('address, numero, complemento, city, state, country, zipCode')
+      .eq('id', id)
+      .single();
+
+    if (savedAddressError) throw savedAddressError;
+
+    const addressWasNotSaved = municipalityAddressFields.some((field) => {
+      const expected = institution[field];
+      return expected !== undefined && savedAddress[field] !== expected;
+    });
+
+    if (addressWasNotSaved) {
+      throw new Error('O endereço da prefeitura não foi confirmado após o salvamento.');
+    }
 
     if (Array.isArray(data.units)) {
+      const { data: existingUnits, error: existingUnitsError } = await supabase
+        .from('institution_units')
+        .select('id, createdAt')
+        .eq('institutionId', id);
+
+      if (existingUnitsError) throw existingUnitsError;
+
+      const existingById = new Map(
+        (existingUnits ?? []).map((unit) => [unit.id as string, unit.createdAt as string])
+      );
+      const now = new Date().toISOString();
+      const normalizedUnits = units.map((unit) => ({
+        ...unit,
+        institutionId: id,
+        createdAt: existingById.get(unit.id) ?? now,
+        updatedAt: now,
+      }));
+
+      if (normalizedUnits.length > 0) {
+        const { data: savedUnits, error: upsertUnitsError } = await supabase
+          .from('institution_units')
+          .upsert(normalizedUnits, { onConflict: 'id' })
+          .select('id, educationLevels, shifts');
+
+        if (upsertUnitsError) throw upsertUnitsError;
+        if ((savedUnits ?? []).length !== normalizedUnits.length) {
+          throw new Error('Nem todos os dados das escolas/anexos foram salvos.');
+        }
+
+        const savedUnitById = new Map(
+          (savedUnits ?? []).map((unit) => [unit.id, unit])
+        );
+        const unitWithUnconfirmedAcademicData = normalizedUnits.find((unit) => {
+          const savedUnit = savedUnitById.get(unit.id);
+          return (
+            !savedUnit ||
+            JSON.stringify(savedUnit.educationLevels ?? []) !==
+              JSON.stringify(unit.educationLevels ?? []) ||
+            JSON.stringify(savedUnit.shifts ?? []) !== JSON.stringify(unit.shifts ?? [])
+          );
+        });
+
+        if (unitWithUnconfirmedAcademicData) {
+          throw new Error(
+            `Os níveis de ensino e turnos da unidade "${unitWithUnconfirmedAcademicData.name}" não foram confirmados após o salvamento.`
+          );
+        }
+      }
+
+      const submittedIds = new Set(normalizedUnits.map((unit) => unit.id));
+      const removedIds = (existingUnits ?? [])
+        .map((unit) => unit.id as string)
+        .filter((unitId) => !submittedIds.has(unitId));
+
+      if (removedIds.length === 0) {
+        return fetchInstitutionWithUnits(id);
+      }
+
       const { error: deleteUnitsError } = await supabase
         .from('institution_units')
         .delete()
-        .eq('institutionId', id);
+        .eq('institutionId', id)
+        .in('id', removedIds);
 
       if (deleteUnitsError) throw deleteUnitsError;
-
-      if (units.length > 0) {
-        const { error: insertUnitsError } = await supabase.from('institution_units').insert(
-          units.map((unit) => ({
-            ...unit,
-            institutionId: id,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          }))
-        );
-
-        if (insertUnitsError) throw insertUnitsError;
-      }
     }
 
     return fetchInstitutionWithUnits(id);
