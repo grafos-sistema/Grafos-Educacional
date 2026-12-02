@@ -21,6 +21,7 @@ import { Select } from '@/components/ui/Select';
 import { BRAZILIAN_UF_OPTIONS } from '@/lib/constants/document-options';
 import { formatCep, lookupCep } from '@/lib/address-utils';
 import { supabase } from '@/lib/supabase';
+import { institutionsService } from '@/services/institutions.service';
 import type { CreateInstitutionDto, CreateInstitutionUnitDto } from '@/types/institution.types';
 import { UserRole } from '@/types/user.types';
 
@@ -61,6 +62,7 @@ const EDUCATION_LEVEL_OPTIONS = [
 ];
 
 const SHIFT_OPTIONS = ['Matutino', 'Vespertino', 'Noturno', 'Integral'];
+type BrandLogoField = 'logo' | 'semedLogo';
 
 export interface InstitutionUnitFormValues extends CreateInstitutionUnitDto {
   id?: string;
@@ -199,6 +201,8 @@ function normalizeTabError<T extends string>(message?: T) {
 export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabsProps) {
   const [activeTab, setActiveTab] = useState<TabId>('identificacao');
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
+  const [uploadingBrandLogo, setUploadingBrandLogo] = useState<BrandLogoField | null>(null);
+  const [brandLogoError, setBrandLogoError] = useState<string | null>(null);
   const {
     control,
     watch,
@@ -324,6 +328,26 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
       }
     } catch {
       // Mantém edição manual liberada
+    }
+  };
+
+  const handleBrandLogoUpload = async (field: BrandLogoField, file?: File) => {
+    if (!file) return;
+
+    setBrandLogoError(null);
+    setUploadingBrandLogo(field);
+
+    try {
+      const logoUrl = await institutionsService.uploadBrandLogo(
+        file,
+        institutionId,
+        field === 'logo' ? 'prefeitura' : 'semed',
+      );
+      setValue(field, logoUrl, { shouldDirty: true, shouldValidate: true });
+    } catch (error) {
+      setBrandLogoError(error instanceof Error ? error.message : 'Não foi possível enviar a logo.');
+    } finally {
+      setUploadingBrandLogo(null);
     }
   };
 
@@ -1220,36 +1244,92 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                   </div>
 
                   <div>
-                    <Input
-                      label="Logo principal da Prefeitura"
-                      placeholder="https://.../logo-prefeitura.png"
-                      type="url"
-                      value={watch('logo') || ''}
-                      onChange={(event) =>
-                        setValue('logo', event.target.value.trim(), {
-                          shouldDirty: true,
-                          shouldValidate: true,
-                        })
-                      }
-                      helperText="Use uma URL pública da imagem. Ela aparecerá no sistema e nos relatórios."
-                    />
+                    <div className="space-y-2">
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Logo principal da Prefeitura
+                      </label>
+                      <div className="flex flex-wrap items-center gap-3">
+                        {watch('logo') ? (
+                          <img
+                            src={watch('logo')}
+                            alt="Prévia da logo da Prefeitura"
+                            className="h-14 w-24 rounded-lg border border-gray-200 bg-white object-contain p-1 dark:border-gray-700"
+                          />
+                        ) : null}
+                        <label className="inline-flex cursor-pointer items-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:border-primary-500 hover:text-primary-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200">
+                          {uploadingBrandLogo === 'logo' ? 'Enviando...' : 'Escolher arquivo'}
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                            className="sr-only"
+                            disabled={uploadingBrandLogo !== null}
+                            onChange={(event) => {
+                              void handleBrandLogoUpload('logo', event.target.files?.[0]);
+                              event.currentTarget.value = '';
+                            }}
+                          />
+                        </label>
+                        {watch('logo') ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => setValue('logo', '', { shouldDirty: true })}
+                          >
+                            Remover
+                          </Button>
+                        ) : null}
+                      </div>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                        PNG, JPG, WEBP ou SVG, até 5 MB. Ela aparecerá no sistema e nos relatórios.
+                      </p>
+                    </div>
                   </div>
 
                   <div>
-                    <Input
-                      label="Logo complementar da SEMED"
-                      placeholder="https://.../logo-semed.png"
-                      type="url"
-                      value={watch('semedLogo') || ''}
-                      onChange={(event) =>
-                        setValue('semedLogo', event.target.value.trim(), {
-                          shouldDirty: true,
-                          shouldValidate: true,
-                        })
-                      }
-                      helperText="Opcional. Também será exibida nos relatórios institucionais."
-                    />
+                    <div className="space-y-2">
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Logo complementar da SEMED
+                      </label>
+                      <div className="flex flex-wrap items-center gap-3">
+                        {watch('semedLogo') ? (
+                          <img
+                            src={watch('semedLogo')}
+                            alt="Prévia da logo da SEMED"
+                            className="h-14 w-24 rounded-lg border border-gray-200 bg-white object-contain p-1 dark:border-gray-700"
+                          />
+                        ) : null}
+                        <label className="inline-flex cursor-pointer items-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:border-primary-500 hover:text-primary-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200">
+                          {uploadingBrandLogo === 'semedLogo' ? 'Enviando...' : 'Escolher arquivo'}
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                            className="sr-only"
+                            disabled={uploadingBrandLogo !== null}
+                            onChange={(event) => {
+                              void handleBrandLogoUpload('semedLogo', event.target.files?.[0]);
+                              event.currentTarget.value = '';
+                            }}
+                          />
+                        </label>
+                        {watch('semedLogo') ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => setValue('semedLogo', '', { shouldDirty: true })}
+                          >
+                            Remover
+                          </Button>
+                        ) : null}
+                      </div>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                        Opcional. PNG, JPG, WEBP ou SVG, até 5 MB. Também será exibida nos relatórios.
+                      </p>
+                    </div>
                   </div>
+
+                  {brandLogoError ? (
+                    <p className="md:col-span-2 text-sm text-red-600 dark:text-red-400">{brandLogoError}</p>
+                  ) : null}
 
                   <div>
                     <Input

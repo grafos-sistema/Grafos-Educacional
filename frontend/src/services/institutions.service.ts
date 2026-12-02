@@ -21,6 +21,7 @@ const INSTITUTION_COLUMNS =
   'id, name, displayName, slug, cnpj, ibgeCode, email, phone, website, address, numero, complemento, city, state, country, zipCode, logo, semedLogo, academicSettings, brandPrimaryColor, brandSecondaryColor, isActive, createdAt, updatedAt';
 const INSTITUTION_UNIT_COLUMNS =
   'id, institutionId, name, displayName, code, inepCode, slug, type, managerName, directorUserId, address, numero, complemento, city, state, zipCode, phone, email, educationLevels, shifts, logo, isActive, createdAt, updatedAt';
+const INSTITUTION_BRANDING_BUCKET = 'institution-branding';
 
 function normalizeDigits(value?: string) {
   return value?.replace(/\D/g, '') || undefined;
@@ -176,6 +177,42 @@ async function ensureBaseSubjects(institutionId: string) {
 }
 
 export const institutionsService = {
+  async uploadBrandLogo(
+    file: File,
+    institutionId: string | undefined,
+    kind: 'prefeitura' | 'semed',
+  ): Promise<string> {
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'];
+    const maxSize = 5 * 1024 * 1024;
+
+    if (!allowedTypes.includes(file.type)) {
+      throw new Error('Envie uma imagem PNG, JPG, WEBP ou SVG.');
+    }
+
+    if (file.size > maxSize) {
+      throw new Error('A logo deve ter no máximo 5 MB.');
+    }
+
+    const extension = file.name.split('.').pop()?.toLowerCase() || 'png';
+    const scope = institutionId || `pending/${crypto.randomUUID()}`;
+    const storagePath = `institutions/${scope}/${kind}-${Date.now()}.${extension}`;
+    const { error } = await supabase.storage
+      .from(INSTITUTION_BRANDING_BUCKET)
+      .upload(storagePath, file, {
+        cacheControl: '3600',
+        contentType: file.type,
+        upsert: false,
+      });
+
+    if (error) throw error;
+
+    const {
+      data: { publicUrl },
+    } = supabase.storage.from(INSTITUTION_BRANDING_BUCKET).getPublicUrl(storagePath);
+
+    return publicUrl;
+  },
+
   /**
    * Get all active institutions (public endpoint)
    */
