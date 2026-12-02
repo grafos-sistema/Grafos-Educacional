@@ -17,6 +17,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { MonthPicker } from "@/components/ui/MonthPicker";
 import { Select } from "@/components/ui/Select";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { useAuthStore } from "@/stores/authStore";
@@ -502,11 +503,10 @@ export default function ReportsPage() {
               ]}
             />
           ) : (
-            <Input
+            <MonthPicker
               label="Mês de referência"
-              type="month"
               value={month}
-              onChange={(event) => setMonth(event.target.value)}
+              onChange={setMonth}
             />
           )}
           {periodMode === "bimonthly" ? (
