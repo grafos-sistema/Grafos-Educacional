@@ -23,7 +23,7 @@ type Institution = {
   semedLogo?: string | null;
   description?: string | null;
   address?: string | null;
-  postalCode?: string | null;
+  zipCode?: string | null;
   phone?: string | null;
   email?: string | null;
 };
@@ -43,7 +43,7 @@ async function getInstitution(slug: string): Promise<Institution | null> {
 
     const { data, error } = await serverClient
       .from('institutions')
-      .select('id, name, slug, city, state, logo, semedLogo, address, postalCode, phone, email')
+      .select('id, name, slug, city, state, logo, semedLogo, address, zipCode, phone, email')
       .eq('slug', slug)
       .eq('isActive', true)
       .single();
@@ -133,7 +133,7 @@ export default async function InstitutionPage({ params }: { params: Promise<{ in
       streetAddress: institution.address,
       addressLocality: institution.city,
       addressRegion: institution.state,
-      postalCode: institution.postalCode,
+      postalCode: institution.zipCode,
       addressCountry: 'BR',
     },
     contactPoint: {
