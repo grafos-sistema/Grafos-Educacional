@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Get,
+  Param,
 } from '@nestjs/common';
 import {
   ApiTags,
