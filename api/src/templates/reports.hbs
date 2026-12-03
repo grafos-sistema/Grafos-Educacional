@@ -62,6 +62,8 @@
   <div class="subtitle">Dados consolidados para acompanhamento pedagógico.</div>
 
   <div class="filters">
+    {{#if filters.municipalityName}}<div class="filter"><div class="filter-label">Município</div><div class="filter-value">{{filters.municipalityName}}</div></div>{{/if}}
+    {{#if filters.institutionUnitName}}<div class="filter"><div class="filter-label">Escola ou anexo</div><div class="filter-value">{{filters.institutionUnitName}}</div></div>{{/if}}
     <div class="filter"><div class="filter-label">Turma</div><div class="filter-value">{{filters.className}}</div></div>
     <div class="filter"><div class="filter-label">Disciplina</div><div class="filter-value">{{filters.subjectName}}</div></div>
     <div class="filter"><div class="filter-label">Período acadêmico</div><div class="filter-value">{{filters.periodName}}</div></div>

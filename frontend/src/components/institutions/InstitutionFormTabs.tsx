@@ -798,8 +798,8 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                           ) : null}
                         </div>
 
-                        <div className="grid grid-cols-1 gap-4 md:col-span-2 md:grid-cols-2 xl:grid-cols-[repeat(20,minmax(0,1fr))]">
-                          <div className="md:col-span-1 xl:col-span-10">
+                        <div className="flex flex-col gap-4 md:flex-row">
+                          <div className="w-full md:w-4/5">
                             <Input
                               label="Nome oficial da escola/anexo *"
                               placeholder="Ex: Escola Municipal Anna Adelaide Bello"
@@ -815,7 +815,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                             />
                           </div>
 
-                          <div className="md:col-span-1 xl:col-start-19 xl:col-span-2">
+                          <div className="w-full md:w-1/5">
                             <Select
                               label="Status"
                               value={String(watch(`units.${index}.isActive`) ?? true)}
@@ -831,8 +831,10 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                               ]}
                             />
                           </div>
+                        </div>
 
-                          <div className="md:col-span-2 xl:col-span-10">
+                        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-4">
+                          <div className="md:col-span-2">
                             <Input
                               label="Nome de exibição"
                               placeholder="Ex: Escola Anna Adelaide"
@@ -846,7 +848,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                             />
                           </div>
 
-                          <div className="md:col-span-1 xl:col-span-5">
+                          <div>
                             <Input
                               label="Código da escola"
                               placeholder="Ex: EM-001"
@@ -860,7 +862,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                             />
                           </div>
 
-                          <div className="md:col-span-1 xl:col-span-5">
+                          <div>
                             <Input
                               label="Código INEP"
                               placeholder="Ex: 21012345"
@@ -1449,8 +1451,9 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
               <div className="animate-in fade-in slide-in-from-bottom-2 space-y-6 duration-300">
                 <TabHeader tab={tabs[3]} />
 
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-[repeat(20,minmax(0,1fr))]">
-                  <div className="md:col-span-2 xl:col-span-18">
+                <div className="space-y-4">
+                  <div className="flex flex-col gap-4 md:flex-row">
+                    <div className="w-full md:w-4/5">
                     <Input
                       label="Slug do município *"
                       placeholder="Ex: cururupu"
@@ -1465,9 +1468,9 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                       error={slugError}
                       helperText="Será usado no acesso: https://seu-slug.grafoseducacional.com.br"
                     />
-                  </div>
+                    </div>
 
-                  <div className="md:col-span-2 xl:col-span-2">
+                    <div className="w-full md:w-1/5">
                     <Select
                       label="Status"
                       value={String(watch('isActive') ?? 'true')}
@@ -1482,9 +1485,11 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                         { value: 'false', label: 'Inativo' },
                       ]}
                     />
+                    </div>
                   </div>
 
-                  <div className="md:col-span-1 xl:col-span-5">
+                  <div className="flex flex-col gap-4 md:flex-row">
+                    <div className="w-full md:w-1/2">
                     <div className="space-y-2">
                       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                         Logo da Prefeitura
@@ -1499,9 +1504,9 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                         onRemove={() => setValue('logo', '', { shouldDirty: true, shouldValidate: true })}
                       />
                     </div>
-                  </div>
+                    </div>
 
-                  <div className="md:col-span-1 xl:col-span-5">
+                    <div className="w-full md:w-1/2">
                     <div className="space-y-2">
                       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                         Logo da SEMED
@@ -1516,13 +1521,15 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                         onRemove={() => setValue('semedLogo', '', { shouldDirty: true, shouldValidate: true })}
                       />
                     </div>
+                    </div>
                   </div>
 
                   {brandLogoError ? (
-                    <p className="md:col-span-2 xl:col-span-20 text-sm text-red-600 dark:text-red-400">{brandLogoError}</p>
+                    <p className="text-sm text-red-600 dark:text-red-400">{brandLogoError}</p>
                   ) : null}
 
-                  <div className="md:col-span-1 xl:col-span-5">
+                  <div className="flex flex-col gap-4 md:flex-row">
+                    <div className="w-full md:w-1/2">
                     <Input
                       label="Cor principal"
                       type="color"
@@ -1535,9 +1542,9 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                       }
                       helperText="Usada em destaques e identidade do município."
                     />
-                  </div>
+                    </div>
 
-                  <div className="md:col-span-1 xl:col-span-5">
+                    <div className="w-full md:w-1/2">
                     <Input
                       label="Cor complementar"
                       type="color"
@@ -1550,9 +1557,10 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                       }
                       helperText="Usada como apoio visual nos relatórios."
                     />
+                    </div>
                   </div>
 
-                  <div className="md:col-span-2 xl:col-span-20 rounded-xl border border-gray-200 bg-gray-50/70 p-4 dark:border-gray-700 dark:bg-gray-950/20">
+                  <div className="w-full rounded-xl border border-gray-200 bg-gray-50/70 p-4 dark:border-gray-700 dark:bg-gray-950/20">
                     <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
                       Configurações acadêmicas
                     </h4>

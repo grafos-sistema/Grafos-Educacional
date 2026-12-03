@@ -2,6 +2,16 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
 
 export class ReportScopeQueryDto {
+  @ApiPropertyOptional({ description: 'Municipality ID for global reports' })
+  @IsOptional()
+  @IsUUID()
+  institutionId?: string;
+
+  @ApiPropertyOptional({ description: 'School or annex ID for global reports' })
+  @IsOptional()
+  @IsUUID()
+  institutionUnitId?: string;
+
   @ApiPropertyOptional({ description: 'Filter by class ID' })
   @IsOptional()
   @IsUUID()

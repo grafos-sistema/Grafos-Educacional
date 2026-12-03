@@ -13,6 +13,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 type RequestLike = {
   method: string;
   originalUrl?: string;
+  headers?: Record<string, string | string[] | undefined>;
   params?: Record<string, string | undefined>;
   query?: Record<string, unknown>;
   body?: Record<string, unknown>;
@@ -20,6 +21,7 @@ type RequestLike = {
 };
 
 type CachedInstitutions = { expiresAt: number; ids: Set<string> };
+type CachedTenant = { expiresAt: number; institutionId: string | null };
 
 /**
  * Prevents cross-tenant IDOR before controllers access Prisma.
@@ -30,6 +32,7 @@ type CachedInstitutions = { expiresAt: number; ids: Set<string> };
 @Injectable()
 export class TenantScopeGuard implements CanActivate {
   private readonly institutionCache = new Map<string, CachedInstitutions>();
+  private readonly tenantCache = new Map<string, CachedTenant>();
 
   constructor(
     private readonly reflector: Reflector,
@@ -46,9 +49,29 @@ export class TenantScopeGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<RequestLike>();
     const user = request.user;
     if (!user) return true; // JwtAuthGuard is responsible for authentication.
+
+    const tenantInstitutionId = await this.getTenantInstitutionId(request);
+    if (tenantInstitutionId === null) {
+      throw new ForbiddenException(
+        'Este subdomínio não está vinculado a um município ativo.',
+      );
+    }
+    if (tenantInstitutionId && user.role === UserRole.SUPER_ADMIN_GLOBAL) {
+      throw new ForbiddenException(
+        'O Super Admin Global deve acessar pelo domínio principal do Grafos.',
+      );
+    }
     if (user.role === UserRole.SUPER_ADMIN_GLOBAL) return true;
 
     const allowedInstitutionIds = await this.getAllowedInstitutionIds(user);
+    if (
+      tenantInstitutionId &&
+      !allowedInstitutionIds.has(tenantInstitutionId)
+    ) {
+      throw new ForbiddenException(
+        'Sua conta não está vinculada a este município.',
+      );
+    }
     const requestedInstitutionId = this.readString(
       request.body?.institutionId ?? request.query?.institutionId,
     );
@@ -107,6 +130,44 @@ export class TenantScopeGuard implements CanActivate {
 
   private readString(value: unknown): string | undefined {
     return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+  }
+
+  private async getTenantInstitutionId(
+    request: RequestLike,
+  ): Promise<string | null | undefined> {
+    const origin = this.readString(request.headers?.origin);
+    if (!origin) return undefined;
+
+    let hostname: string;
+    try {
+      hostname = new URL(origin).hostname.toLowerCase();
+    } catch {
+      return undefined;
+    }
+
+    const suffix = '.grafoseducacional.com.br';
+    if (!hostname.endsWith(suffix)) return undefined;
+    const slug = hostname.slice(0, -suffix.length);
+    if (
+      !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(slug) ||
+      ['www', 'docs', 'api'].includes(slug)
+    ) {
+      return undefined;
+    }
+
+    const cached = this.tenantCache.get(slug);
+    if (cached && cached.expiresAt > Date.now()) return cached.institutionId;
+
+    const institution = await this.prisma.institution.findUnique({
+      where: { slug },
+      select: { id: true, isActive: true },
+    });
+    const institutionId = institution?.isActive ? institution.id : null;
+    this.tenantCache.set(slug, {
+      institutionId,
+      expiresAt: Date.now() + 60_000,
+    });
+    return institutionId;
   }
 
   private async getAllowedInstitutionIds(

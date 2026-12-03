@@ -73,7 +73,31 @@ async function bootstrap() {
   // CORS por allowlist: evita refletir origens arbitrárias com credenciais.
   app.enableCors({
     origin: (origin, callback) => {
-      if (!origin || corsOrigins.includes(origin)) {
+      const isMunicipalitySubdomain = (() => {
+        if (!origin) return false;
+        try {
+          const parsedOrigin = new URL(origin);
+          const suffix = '.grafoseducacional.com.br';
+          const hostname = parsedOrigin.hostname.toLowerCase();
+          if (
+            parsedOrigin.protocol !== 'https:' ||
+            parsedOrigin.origin !== origin ||
+            !hostname.endsWith(suffix)
+          ) {
+            return false;
+          }
+
+          const subdomain = hostname.slice(0, -suffix.length);
+          return (
+            /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(subdomain) &&
+            !['www', 'docs', 'api'].includes(subdomain)
+          );
+        } catch {
+          return false;
+        }
+      })();
+
+      if (!origin || corsOrigins.includes(origin) || isMunicipalitySubdomain) {
         callback(null, true);
         return;
       }

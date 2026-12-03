@@ -69,8 +69,12 @@ export default function ReportsPage() {
   const { user } = useAuthStore();
   const role = user?.activeProfile || user?.role;
   const isTeacher = role === UserRole.TEACHER;
+  const isGlobalScope =
+    role === UserRole.SUPER_ADMIN_GLOBAL || role === UserRole.SUPER_ADMIN;
 
   const [tab, setTab] = useState<ReportTab>("grades");
+  const [institutionId, setInstitutionId] = useState("");
+  const [institutionUnitId, setInstitutionUnitId] = useState("");
   const [classId, setClassId] = useState("");
   const [subjectId, setSubjectId] = useState("");
   const [studentId, setStudentId] = useState("");
@@ -97,8 +101,18 @@ export default function ReportsPage() {
   }, [role, router, user]);
 
   const { data: filterOptions, isLoading: loadingFilterOptions } = useQuery({
-    queryKey: ["reports-filter-options", user?.institutionId, isTeacher],
-    queryFn: () => reportsService.getFilterOptions(),
+    queryKey: [
+      "reports-filter-options",
+      user?.institutionId,
+      isTeacher,
+      institutionId,
+      institutionUnitId,
+    ],
+    queryFn: () =>
+      reportsService.getFilterOptions({
+        institutionId: institutionId || undefined,
+        institutionUnitId: institutionUnitId || undefined,
+      }),
     enabled: Boolean(user && allowedRoles.includes(role as UserRole)),
   });
 
@@ -152,6 +166,10 @@ export default function ReportsPage() {
 
   const filters = useMemo<ReportFilters>(
     () => ({
+      institutionId: isGlobalScope ? institutionId || undefined : undefined,
+      institutionUnitId: isGlobalScope
+        ? institutionUnitId || undefined
+        : undefined,
       classId: classId || undefined,
       subjectId: subjectId || undefined,
       studentId: studentId || undefined,
@@ -169,6 +187,9 @@ export default function ReportsPage() {
       academicYearId,
       classId,
       educationLevel,
+      institutionId,
+      institutionUnitId,
+      isGlobalScope,
       isTeacher,
       month,
       periodMode,
@@ -177,6 +198,7 @@ export default function ReportsPage() {
       teacherId,
     ],
   );
+  const reportScopeReady = !isGlobalScope || Boolean(institutionId);
 
   const {
     data: overview,
@@ -185,7 +207,9 @@ export default function ReportsPage() {
   } = useQuery({
     queryKey: ["reports-overview", filters],
     queryFn: () => reportsService.getOverview(filters),
-    enabled: Boolean(user && allowedRoles.includes(role as UserRole)),
+    enabled: Boolean(
+      user && allowedRoles.includes(role as UserRole) && reportScopeReady,
+    ),
   });
 
   const {
@@ -196,7 +220,10 @@ export default function ReportsPage() {
     queryKey: ["reports-grades", filters],
     queryFn: () => reportsService.getGrades(filters),
     enabled: Boolean(
-      user && tab === "grades" && allowedRoles.includes(role as UserRole),
+      user &&
+        tab === "grades" &&
+        allowedRoles.includes(role as UserRole) &&
+        reportScopeReady,
     ),
   });
 
@@ -208,7 +235,10 @@ export default function ReportsPage() {
     queryKey: ["reports-attendance", filters],
     queryFn: () => reportsService.getAttendance(filters),
     enabled: Boolean(
-      user && tab === "attendance" && allowedRoles.includes(role as UserRole),
+      user &&
+        tab === "attendance" &&
+        allowedRoles.includes(role as UserRole) &&
+        reportScopeReady,
     ),
   });
 
@@ -401,6 +431,7 @@ export default function ReportsPage() {
             variant="secondary"
             size="sm"
             onClick={refresh}
+            disabled={!reportScopeReady}
             leftIcon={<ArrowPathIcon className="h-4 w-4" />}
           >
             Atualizar
@@ -409,6 +440,7 @@ export default function ReportsPage() {
             variant="secondary"
             size="sm"
             onClick={openPreview}
+            disabled={!reportScopeReady}
             isLoading={isPreparingPreview}
             leftIcon={<ArrowDownTrayIcon className="h-4 w-4" />}
           >
@@ -459,7 +491,7 @@ export default function ReportsPage() {
               {label}
             </p>
             <p className="mt-1 text-xl font-semibold text-gray-900 dark:text-white">
-              {loadingOverview ? "—" : (value ?? 0)}
+              {loadingOverview || !reportScopeReady ? "—" : (value ?? 0)}
             </p>
           </div>
         ))}
@@ -467,6 +499,60 @@ export default function ReportsPage() {
 
       <section className="rounded-lg border border-[#e3e5e9] bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {isGlobalScope ? (
+            <>
+              <Select
+                label="Município"
+                value={institutionId}
+                onChange={(event) => {
+                  setInstitutionId(event.target.value);
+                  setInstitutionUnitId("");
+                  setAcademicYearId("");
+                  setAcademicPeriodId("");
+                  setClassId("");
+                  setSubjectId("");
+                  setStudentId("");
+                  setTeacherId("");
+                  setEducationLevel("");
+                }}
+                disabled={loadingFilterOptions}
+                options={[
+                  {
+                    value: "",
+                    label: loadingFilterOptions
+                      ? "Carregando municípios..."
+                      : "Selecione um município",
+                  },
+                  ...(filterOptions?.institutions ?? []).map((item) => ({
+                    value: item.id,
+                    label: item.name,
+                  })),
+                ]}
+              />
+              <Select
+                label="Escola ou anexo"
+                value={institutionUnitId}
+                onChange={(event) => {
+                  setInstitutionUnitId(event.target.value);
+                  setAcademicYearId("");
+                  setAcademicPeriodId("");
+                  setClassId("");
+                  setSubjectId("");
+                  setStudentId("");
+                  setTeacherId("");
+                  setEducationLevel("");
+                }}
+                disabled={!institutionId || loadingFilterOptions}
+                options={[
+                  { value: "", label: "Todas as escolas e anexos" },
+                  ...(filterOptions?.institutionUnits ?? []).map((item) => ({
+                    value: item.id,
+                    label: item.displayName || item.name,
+                  })),
+                ]}
+              />
+            </>
+          ) : null}
           <Select
             label="Visão do período"
             value={periodMode}
@@ -475,6 +561,7 @@ export default function ReportsPage() {
               setAcademicPeriodId("");
               setAcademicYearId("");
             }}
+            disabled={!reportScopeReady}
             options={[
               { value: "monthly", label: "Mensal" },
               { value: "bimonthly", label: "Bimestral" },
@@ -493,7 +580,7 @@ export default function ReportsPage() {
                 setStudentId("");
                 setTeacherId("");
               }}
-              disabled={loadingFilterOptions}
+              disabled={loadingFilterOptions || !reportScopeReady}
               options={[
                 { value: "", label: "Todos os anos" },
                 ...(filterOptions?.academicYears ?? []).map((item) => ({
@@ -507,6 +594,7 @@ export default function ReportsPage() {
               label="Mês de referência"
               value={month}
               onChange={setMonth}
+              disabled={!reportScopeReady}
             />
           )}
           {periodMode === "bimonthly" ? (
@@ -514,7 +602,7 @@ export default function ReportsPage() {
               label="Período acadêmico"
               value={academicPeriodId}
               onChange={(event) => setAcademicPeriodId(event.target.value)}
-              disabled={loadingFilterOptions}
+              disabled={loadingFilterOptions || !reportScopeReady}
               options={[
                 { value: "", label: "Todos os períodos" },
                 ...academicPeriods
@@ -537,7 +625,7 @@ export default function ReportsPage() {
             label="Turma"
             value={classId}
             onChange={(event) => handleClassChange(event.target.value)}
-            disabled={loadingFilterOptions}
+            disabled={loadingFilterOptions || !reportScopeReady}
             options={[
               {
                 value: "",
@@ -555,7 +643,9 @@ export default function ReportsPage() {
             label="Disciplina"
             value={subjectId}
             onChange={(event) => setSubjectId(event.target.value)}
-            disabled={loadingClassSubjects || loadingFilterOptions}
+            disabled={
+              loadingClassSubjects || loadingFilterOptions || !reportScopeReady
+            }
             options={[
               { value: "", label: "Todas as disciplinas" },
               ...subjects.map((item) => ({ value: item.id, label: item.name })),
@@ -566,7 +656,7 @@ export default function ReportsPage() {
               label="Professor"
               value={teacherId}
               onChange={(event) => setTeacherId(event.target.value)}
-              disabled={loadingFilterOptions}
+              disabled={loadingFilterOptions || !reportScopeReady}
               options={[
                 { value: "", label: "Todos os professores" },
                 ...teachers.map((item) => ({
@@ -580,7 +670,7 @@ export default function ReportsPage() {
             label="Aluno"
             value={studentId}
             onChange={(event) => setStudentId(event.target.value)}
-            disabled={loadingFilterOptions}
+            disabled={loadingFilterOptions || !reportScopeReady}
             options={[
               { value: "", label: "Todos os alunos" },
               ...students.map((item) => ({
@@ -594,7 +684,7 @@ export default function ReportsPage() {
               label="Nível de ensino"
               value={educationLevel}
               onChange={(event) => setEducationLevel(event.target.value)}
-              disabled={loadingFilterOptions}
+              disabled={loadingFilterOptions || !reportScopeReady}
               options={[
                 { value: "", label: "Todos os níveis" },
                 ...(filterOptions?.educationLevels ?? []).map((item) => ({
@@ -614,6 +704,11 @@ export default function ReportsPage() {
             </div>
           )}
         </div>
+        {isGlobalScope && !institutionId ? (
+          <p className="mt-4 rounded-md border border-primary-200 bg-primary-50 px-3 py-2 text-sm text-primary-800 dark:border-primary-900 dark:bg-primary-950/30 dark:text-primary-200">
+            Selecione um município para carregar os dados do relatório.
+          </p>
+        ) : null}
         <p className="mt-4 text-xs text-gray-500 dark:text-gray-400">
           {periodMode === "monthly"
             ? `Mostrando os lançamentos de ${monthLabel(month)}.`

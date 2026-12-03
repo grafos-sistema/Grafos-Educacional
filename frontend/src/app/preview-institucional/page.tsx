@@ -388,25 +388,25 @@ function PublicHeader() {
 
           <div className="hidden items-center space-x-2 md:flex">
             <Link
-              href="/login/gestao"
+              href="/login"
               className="px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:text-grafos-green"
             >
               Gestão
             </Link>
             <Link
-              href="/login/professor"
+              href="/login"
               className="px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:text-grafos-green"
             >
               Professor
             </Link>
             <Link
-              href="/login/aluno"
+              href="/login"
               className="px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:text-grafos-green"
             >
               Aluno
             </Link>
             <Link
-              href="/login/responsaveis"
+              href="/login"
               className="px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:text-grafos-green"
             >
               Família
@@ -418,7 +418,7 @@ function PublicHeader() {
               Criar Conta
             </Link>
             <Link
-              href="/login/gestao"
+              href="/login"
               className="ml-4 rounded-lg border-2 border-grafos-green-dark bg-gradient-to-r from-grafos-green to-grafos-teal px-5 py-2 text-sm font-semibold text-white shadow-md transition-all hover:from-grafos-green-dark hover:to-grafos-teal-dark"
             >
               Entrar
@@ -433,7 +433,7 @@ function PublicHeader() {
               Criar Conta
             </Link>
             <Link
-              href="/login/gestao"
+              href="/login"
               className="rounded-lg bg-gradient-to-r from-grafos-green to-grafos-teal px-4 py-2 text-sm font-semibold text-white shadow-md transition-all hover:from-grafos-green-dark hover:to-grafos-teal-dark"
             >
               Entrar
@@ -671,8 +671,11 @@ export default function InstitutionalPreviewPage() {
       <InstitutionalCarousel />
 
       <section className={styles.featuresSection} id="funcionalidades">
-        <div className={styles.sectionIntro}>
-          <h2>A rotina escolar, organizada de ponta a ponta.</h2>
+        <div className={styles.showcaseHeader}>
+          <div className={styles.showcaseHeading}>
+            <h2>A rotina escolar, organizada de ponta a ponta.</h2>
+            <p>Do planejamento acadêmico à comunicação com as famílias, organize cada etapa em um só lugar.</p>
+          </div>
         </div>
 
         <div className={styles.featureGrid}>
@@ -704,7 +707,7 @@ export default function InstitutionalPreviewPage() {
               instituição.
             </p>
           </div>
-          <Link href="/login/gestao" className={styles.contactButton}>
+          <Link href="/login" className={styles.contactButton}>
             Acessar o Grafos
           </Link>
         </div>

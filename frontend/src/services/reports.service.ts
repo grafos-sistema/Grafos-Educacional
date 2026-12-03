@@ -1,6 +1,8 @@
 import api from "@/lib/api";
 
 export interface ReportFilters {
+  institutionId?: string;
+  institutionUnitId?: string;
   classId?: string;
   subjectId?: string;
   academicPeriodId?: string;
@@ -63,6 +65,12 @@ export interface ReportsOverview {
 }
 
 export interface ReportFilterOptions {
+  institutions: Array<{ id: string; name: string; slug: string }>;
+  institutionUnits: Array<{
+    id: string;
+    name: string;
+    displayName?: string | null;
+  }>;
   classes: Array<{
     id: string;
     name: string;
@@ -156,9 +164,12 @@ export const reportsService = {
     })) as unknown as ReportsOverview;
   },
 
-  async getFilterOptions(): Promise<ReportFilterOptions> {
+  async getFilterOptions(
+    filters: Pick<ReportFilters, "institutionId" | "institutionUnitId"> = {},
+  ): Promise<ReportFilterOptions> {
     return (await api.get<ReportFilterOptions>(
       "/reports/filter-options",
+      { params: filters },
     )) as unknown as ReportFilterOptions;
   },
 

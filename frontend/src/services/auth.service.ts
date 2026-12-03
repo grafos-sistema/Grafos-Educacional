@@ -17,6 +17,22 @@ export interface UserInstitutionOption {
   isCurrent: boolean;
 }
 
+const getMunicipalitySlugFromHost = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  const hostname = window.location.hostname.toLowerCase();
+  const suffix = '.grafoseducacional.com.br';
+  if (!hostname.endsWith(suffix)) return null;
+
+  const slug = hostname.slice(0, -suffix.length);
+  if (
+    !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(slug) ||
+    ['www', 'docs', 'api'].includes(slug)
+  ) {
+    return null;
+  }
+  return slug;
+};
+
 export const authService = {
   /**
    * Public self-registration
@@ -53,7 +69,45 @@ export const authService = {
       throw new Error(error?.message || 'Falha ao autenticar com o Supabase');
     }
 
-    const user = await fetchCurrentUserProfile();
+    const user = await fetchCurrentUserProfile({ forceRefresh: true });
+    const municipalitySlug = getMunicipalitySlugFromHost();
+
+    if (municipalitySlug) {
+      if (user.role === 'SUPER_ADMIN_GLOBAL') {
+        try {
+          await supabase.auth.signOut();
+        } catch {
+          // The local profile is cleared even if Supabase sign-out is unavailable.
+        }
+        clearCurrentUserProfileCache();
+        throw new Error(
+          'O Super Admin Global deve acessar pelo domínio principal do Grafos.',
+        );
+      }
+
+      try {
+        const institutions = await this.getInstitutions();
+        const hasMunicipalityAccess = institutions.some(
+          (institution) => institution.slug.toLowerCase() === municipalitySlug,
+        );
+        if (!hasMunicipalityAccess) {
+          throw new Error('Sua conta não está vinculada a este município.');
+        }
+      } catch (institutionError) {
+        try {
+          await supabase.auth.signOut();
+        } catch {
+          // Prevent a failed sign-out request from hiding the access error.
+        }
+        clearCurrentUserProfileCache();
+        const status = (institutionError as { response?: { status?: number } })
+          ?.response?.status;
+        if (status === 403) {
+          throw new Error('Sua conta não está vinculada a este município.');
+        }
+        throw institutionError;
+      }
+    }
 
     return {
       accessToken: data.session.access_token,
