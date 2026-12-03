@@ -28,6 +28,7 @@ import {
   FrequentlyAskedQuestions,
   InstitutionalCarousel,
 } from "./InstitutionalSections";
+import RoutineFeatureVisual, { type FeatureVisualType } from "./RoutineFeatureVisual";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = {
@@ -153,14 +154,6 @@ const managementItems = [
   { label: "Anos letivos", detail: "Períodos acadêmicos", icon: CalendarIcon },
 ];
 
-type FeatureVisualType =
-  | "overview"
-  | "attendance"
-  | "structure"
-  | "assessments"
-  | "communications"
-  | "reports";
-
 const featureCards: {
   title: string;
   description: string;
@@ -203,153 +196,6 @@ const featureCards: {
     visual: "reports",
   },
 ];
-
-function FeatureVisual({ type }: { type: FeatureVisualType }) {
-  const headings: Record<FeatureVisualType, string> = {
-    overview: "Visão geral",
-    attendance: "Frequência por turma",
-    structure: "Estrutura acadêmica",
-    assessments: "Avaliações recentes",
-    communications: "Comunicados",
-    reports: "Indicadores da escola",
-  };
-
-  return (
-    <div className={styles.featureVisual} data-visual={type} aria-hidden="true">
-      <div className={styles.featureWindow}>
-        <div className={styles.featureMiniHeader}>
-          <span>{headings[type]}</span>
-          <span className={styles.featureMiniPill}>
-            {type === "overview" ? "2026" : "Este período"}
-          </span>
-        </div>
-
-        {type === "overview" && (
-          <>
-            <div className={styles.featureStatGrid}>
-              <div className={styles.featureStat}>
-                <span>Alunos ativos</span>
-                <strong>1.284</strong>
-              </div>
-              <div className={styles.featureStat}>
-                <span>Professores</span>
-                <strong>86</strong>
-              </div>
-              <div className={styles.featureStat}>
-                <span>Turmas</span>
-                <strong>48</strong>
-              </div>
-              <div className={styles.featureStat}>
-                <span>Cursos</span>
-                <strong>12</strong>
-              </div>
-            </div>
-            <div className={styles.featureMiniFooter}>
-              <span>Resumo da instituição</span>
-              <span className={styles.featureTrend}>Dados organizados</span>
-            </div>
-          </>
-        )}
-
-        {type === "attendance" && (
-          <div className={styles.featureProgressList}>
-            {[
-              ["6º ano A", "92%", "92%"],
-              ["7º ano B", "86%", "86%"],
-              ["8º ano A", "78%", "78%"],
-            ].map(([label, value, width]) => (
-              <div className={styles.featureProgressRow} key={label}>
-                <div>
-                  <span>{label}</span>
-                  <strong>{value}</strong>
-                </div>
-                <span className={styles.featureProgressTrack}>
-                  <span style={{ width }} />
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {type === "structure" && (
-          <div className={styles.featureRoster}>
-            <div className={styles.featureRosterHeader}>
-              <span>Turma</span>
-              <span>Curso</span>
-              <span>Alunos</span>
-            </div>
-            {[
-              ["6º Ano A", "Fundamental II", "32"],
-              ["7º Ano B", "Fundamental II", "29"],
-              ["1ª Série A", "Ensino Médio", "27"],
-            ].map(([className, course, students]) => (
-              <div className={styles.featureRosterRow} key={className}>
-                <strong>{className}</strong>
-                <span>{course}</span>
-                <b>{students}</b>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {type === "assessments" && (
-          <div className={styles.featureTaskList}>
-            {[
-              ["Avaliação diagnóstica", "6º ano A", "Concluída"],
-              ["Atividade de leitura", "7º ano B", "Em andamento"],
-              ["Revisão bimestral", "9º ano A", "Planejada"],
-            ].map(([title, group, status]) => (
-              <div className={styles.featureTaskRow} key={title}>
-                <span>
-                  <strong>{title}</strong>
-                  <small>{group}</small>
-                </span>
-                <b>{status}</b>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {type === "communications" && (
-          <div className={styles.featureNoticeList}>
-            <div className={styles.featureNotice}>
-              <span className={styles.featureNoticeMark} />
-              <span>
-                <strong>Calendário escolar</strong>
-                <small>Compartilhado com a comunidade</small>
-              </span>
-              <b>Publicado</b>
-            </div>
-            <div className={styles.featureNotice}>
-              <span className={styles.featureNoticeMark} />
-              <span>
-                <strong>Reunião de famílias</strong>
-                <small>Comunicado da instituição</small>
-              </span>
-              <b>Publicado</b>
-            </div>
-          </div>
-        )}
-
-        {type === "reports" && (
-          <>
-            <div className={styles.featureChart}>
-              {[36, 52, 45, 67, 58, 76, 64, 88, 73, 96, 81, 100].map(
-                (height, index) => (
-                  <span key={index} style={{ height: `${height}%` }} />
-                ),
-              )}
-            </div>
-            <div className={styles.featureChartFooter}>
-              <span>Frequência</span>
-              <span>Indicadores por período</span>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
 
 function PublicHeader() {
   const municipalityConfig = getMunicipalityConfig();
@@ -664,7 +510,37 @@ export default function InstitutionalPreviewPage() {
             </p>
           </div>
 
-          <DashboardMockup />
+          <div className={styles.dashboardShowcase}>
+            <div
+              className={`${styles.heroMascot} ${styles.heroMascotLeft}`}
+              aria-hidden="true"
+            >
+              <Image
+                className={styles.heroMascotImage}
+                src="/mascotes/diretor-apontando.png"
+                alt=""
+                width={925}
+                height={1700}
+                sizes="(min-width: 1261px) 12vw, 0px"
+                priority
+              />
+            </div>
+            <DashboardMockup />
+            <div
+              className={`${styles.heroMascot} ${styles.heroMascotRight}`}
+              aria-hidden="true"
+            >
+              <Image
+                className={styles.heroMascotImage}
+                src="/mascotes/diretor-positivo.png"
+                alt=""
+                width={925}
+                height={1700}
+                sizes="(min-width: 1261px) 12vw, 0px"
+                priority
+              />
+            </div>
+          </div>
         </div>
       </section>
 
@@ -681,7 +557,7 @@ export default function InstitutionalPreviewPage() {
         <div className={styles.featureGrid}>
           {featureCards.map(({ title, description, visual }) => (
             <article className={styles.featureCard} key={title}>
-              <FeatureVisual type={visual} />
+              <RoutineFeatureVisual type={visual} />
               <div className={styles.featureCardCopy}>
                 <h3>{title}</h3>
                 <p>{description}</p>
