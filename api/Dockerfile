@@ -36,7 +36,7 @@ RUN apk upgrade --no-cache \
   && npm install --prefix /tmp/npm-security --omit=dev --no-save \
       brace-expansion@5.0.11 \
       ip-address@10.5.0 \
-      tar@7.5.24 \
+      tar@8.0.3 \
       undici@6.29.1 \
   && rm -rf \
       /usr/local/lib/node_modules/npm/node_modules/brace-expansion \
