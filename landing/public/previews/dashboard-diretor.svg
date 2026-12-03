@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" fill="none">
+  <rect width="1200" height="700" rx="24" fill="#F4F8F5"/>
+  <rect width="1200" height="66" rx="24" fill="#FFFFFF"/>
+  <path d="M0 66H1200" stroke="#E4ECE7"/>
+  <text x="30" y="42" fill="#31814B" font-family="Arial, sans-serif" font-size="25" font-weight="700">Grafos</text>
+  <text x="1030" y="40" fill="#52635A" font-family="Arial, sans-serif" font-size="15" font-weight="600">Diretor  ·  DR</text>
+  <rect y="66" width="205" height="634" fill="#FFFFFF"/>
+  <path d="M205 66V700" stroke="#E4ECE7"/>
+  <rect x="18" y="100" width="169" height="38" rx="9" fill="#EDF7EF"/>
+  <text x="37" y="124" fill="#2E7845" font-family="Arial, sans-serif" font-size="15" font-weight="700">Dashboard</text>
+  <text x="35" y="173" fill="#85948B" font-family="Arial, sans-serif" font-size="12" font-weight="700">PESSOAS</text>
+  <text x="35" y="205" fill="#5D6E65" font-family="Arial, sans-serif" font-size="15">Alunos e professores</text>
+  <text x="35" y="252" fill="#85948B" font-family="Arial, sans-serif" font-size="12" font-weight="700">ESTRUTURA ACADÊMICA</text>
+  <text x="35" y="284" fill="#5D6E65" font-family="Arial, sans-serif" font-size="15">Cursos e disciplinas</text>
+  <text x="35" y="316" fill="#5D6E65" font-family="Arial, sans-serif" font-size="15">Turmas</text>
+  <text x="35" y="363" fill="#85948B" font-family="Arial, sans-serif" font-size="12" font-weight="700">GESTÃO ESCOLAR</text>
+  <text x="35" y="395" fill="#5D6E65" font-family="Arial, sans-serif" font-size="15">Acompanhamento</text>
+  <text x="35" y="427" fill="#5D6E65" font-family="Arial, sans-serif" font-size="15">Relatórios</text>
+  <text x="245" y="115" fill="#388252" font-family="Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="2">GESTÃO ESCOLAR</text>
+  <text x="245" y="154" fill="#1E342B" font-family="Arial, sans-serif" font-size="29" font-weight="700">Olá, Diretor</text>
+  <text x="245" y="181" fill="#7A8981" font-family="Arial, sans-serif" font-size="15">Visão geral da instituição</text>
+  <g font-family="Arial, sans-serif">
+    <rect x="245" y="207" width="210" height="113" rx="13" fill="#FFFFFF" stroke="#E1EAE4"/>
+    <text x="265" y="239" fill="#75857C" font-size="14">Alunos ativos</text>
+    <text x="265" y="278" fill="#1F352B" font-size="30" font-weight="700">1.284</text>
+    <text x="265" y="302" fill="#51825D" font-size="13">Acesso rápido aos alunos</text>
+    <rect x="470" y="207" width="210" height="113" rx="13" fill="#FFFFFF" stroke="#E1EAE4"/>
+    <text x="490" y="239" fill="#75857C" font-size="14">Professores</text>
+    <text x="490" y="278" fill="#1F352B" font-size="30" font-weight="700">86</text>
+    <text x="490" y="302" fill="#51825D" font-size="13">Equipe pedagógica</text>
+    <rect x="695" y="207" width="210" height="113" rx="13" fill="#FFFFFF" stroke="#E1EAE4"/>
+    <text x="715" y="239" fill="#75857C" font-size="14">Turmas</text>
+    <text x="715" y="278" fill="#1F352B" font-size="30" font-weight="700">48</text>
+    <text x="715" y="302" fill="#51825D" font-size="13">Em acompanhamento</text>
+    <rect x="920" y="207" width="210" height="113" rx="13" fill="#FFFFFF" stroke="#E1EAE4"/>
+    <text x="940" y="239" fill="#75857C" font-size="14">Cursos</text>
+    <text x="940" y="278" fill="#1F352B" font-size="30" font-weight="700">12</text>
+    <text x="940" y="302" fill="#51825D" font-size="13">Estrutura acadêmica</text>
+  </g>
+  <rect x="245" y="343" width="540" height="310" rx="15" fill="#FFFFFF" stroke="#E1EAE4"/>
+  <text x="270" y="380" fill="#31473B" font-family="Arial, sans-serif" font-size="17" font-weight="700">Frequência da rede</text>
+  <text x="270" y="418" fill="#27814A" font-family="Arial, sans-serif" font-size="29" font-weight="700">94,8%</text>
+  <text x="385" y="418" fill="#78877F" font-family="Arial, sans-serif" font-size="13">média no período</text>
+  <path d="M275 588H755M275 536H755M275 484H755" stroke="#EDF2EE"/>
+  <path d="M278 565C315 557 329 542 360 548S405 573 436 537 488 524 514 538 559 527 585 501 630 516 658 481 711 485 750 450" stroke="#33A551" stroke-width="5" stroke-linecap="round"/>
+  <path d="M278 565C315 557 329 542 360 548S405 573 436 537 488 524 514 538 559 527 585 501 630 516 658 481 711 485 750 450V610H278Z" fill="#E8F5EB" fill-opacity=".8"/>
+  <text x="275" y="631" fill="#9AA79F" font-family="Arial, sans-serif" font-size="12">01 NOV</text>
+  <text x="500" y="631" fill="#9AA79F" font-family="Arial, sans-serif" font-size="12">15 NOV</text>
+  <text x="712" y="631" fill="#9AA79F" font-family="Arial, sans-serif" font-size="12">30 NOV</text>
+  <rect x="800" y="343" width="330" height="310" rx="15" fill="#FFFFFF" stroke="#E1EAE4"/>
+  <text x="825" y="380" fill="#31473B" font-family="Arial, sans-serif" font-size="17" font-weight="700">Turmas recentes</text>
+  <text x="825" y="425" fill="#30483A" font-family="Arial, sans-serif" font-size="15" font-weight="700">6º Ano A</text>
+  <text x="825" y="450" fill="#8A9890" font-family="Arial, sans-serif" font-size="13">Ensino Fundamental II</text>
+  <text x="1075" y="438" fill="#597164" font-family="Arial, sans-serif" font-size="13" text-anchor="end">32 alunos</text>
+  <path d="M825 470H1105" stroke="#EDF2EE"/>
+  <text x="825" y="510" fill="#30483A" font-family="Arial, sans-serif" font-size="15" font-weight="700">7º Ano B</text>
+  <text x="825" y="535" fill="#8A9890" font-family="Arial, sans-serif" font-size="13">Ensino Fundamental II</text>
+  <text x="1075" y="523" fill="#597164" font-family="Arial, sans-serif" font-size="13" text-anchor="end">29 alunos</text>
+  <path d="M825 555H1105" stroke="#EDF2EE"/>
+  <text x="825" y="596" fill="#30483A" font-family="Arial, sans-serif" font-size="15" font-weight="700">Ver estrutura acadêmica</text>
+</svg>
