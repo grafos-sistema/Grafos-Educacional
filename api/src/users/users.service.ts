@@ -1429,6 +1429,12 @@ export class UsersService {
       throw new NotFoundException('Usuário não encontrado');
     }
 
+    if (!user.password) {
+      throw new BadRequestException(
+        'Não foi possível validar a senha atual desta conta. Altere a senha pela tela Configurações.',
+      );
+    }
+
     // Verifica senha atual
     const isPasswordValid = await bcrypt.compare(
       changePasswordDto.currentPassword,

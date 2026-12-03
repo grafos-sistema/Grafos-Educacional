@@ -435,8 +435,12 @@ export class AuthService {
    */
   private async validatePassword(
     password: string,
-    hashedPassword: string,
+    hashedPassword: string | null,
   ): Promise<boolean> {
+    if (!hashedPassword) {
+      return false;
+    }
+
     return bcrypt.compare(password, hashedPassword);
   }
 

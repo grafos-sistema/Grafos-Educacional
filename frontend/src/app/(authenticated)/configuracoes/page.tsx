@@ -13,8 +13,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '@/stores/authStore';
 import { useAuth } from '@/contexts/AuthContext';
-import { usersService } from '@/services/users.service';
-import { ChangePasswordData } from '@/types/user.types';
+import { authService } from '@/services/auth.service';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
@@ -43,6 +42,10 @@ const getMutationErrorMessage = (error: unknown) => {
     }
   }
 
+  if (error instanceof Error && error.message.trim()) {
+    return error.message;
+  }
+
   return 'Erro ao alterar senha';
 };
 
@@ -59,9 +62,14 @@ export default function ConfiguracoesPage() {
   });
 
   const changePasswordMutation = useMutation({
-    mutationFn: async (data: ChangePasswordData) => {
-      if (!user?.id) throw new Error('Usuário não encontrado');
-      return await usersService.changePassword(user.id, data);
+    mutationFn: async (data: {
+      currentPassword: string;
+      newPassword: string;
+    }) => {
+      return await authService.changePassword(
+        data.currentPassword,
+        data.newPassword,
+      );
     },
     onSuccess: () => {
       toast.success('Senha alterada com sucesso!');
