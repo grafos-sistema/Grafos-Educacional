@@ -586,8 +586,10 @@ export class ReportsService {
       tab,
       orientation,
       logoUrl:
-        institution?.logo || 'https://grafoseducacional.com.br/logo-grafos.png',
-      semedLogoUrl: institution?.semedLogo || '',
+        institution?.logo ||
+        institution?.semedLogo ||
+        'https://grafoseducacional.com.br/logo-grafos.png',
+      semedLogoUrl: institution?.logo ? institution.semedLogo || '' : '',
       institutionName: institution?.name || 'Grafos',
       filters: labels,
       summary: {

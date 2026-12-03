@@ -37,6 +37,12 @@ function normalizeOptionalText(value?: string) {
   return normalizeText(value) ?? null;
 }
 
+function normalizeStringSet(values?: string[]) {
+  return Array.from(new Set((values ?? []).filter(Boolean))).sort((a, b) =>
+    a.localeCompare(b, 'pt-BR')
+  );
+}
+
 type NormalizedUnitPayload = {
   [key: string]: unknown;
   id: string;
@@ -103,8 +109,8 @@ function normalizeInstitutionPayload(data: CreateInstitutionDto | UpdateInstitut
           zipCode: normalizeOptionalDigits(unit.zipCode),
           phone: normalizeOptionalDigits(unit.phone),
           email: normalizeOptionalText(unit.email),
-          educationLevels: Array.from(new Set(unit.educationLevels ?? [])),
-          shifts: Array.from(new Set(unit.shifts ?? [])),
+          educationLevels: normalizeStringSet(unit.educationLevels),
+          shifts: normalizeStringSet(unit.shifts),
           logo: normalizeOptionalText(unit.logo),
           isActive: unit.isActive ?? true,
         })
@@ -404,6 +410,10 @@ export const institutionsService = {
     }
 
     if (Array.isArray(data.units)) {
+      const expectedAcademicDataByUnitId = new Map<
+        string,
+        { educationLevels: string[]; shifts: string[] }
+      >();
       const { data: existingUnits, error: existingUnitsError } = await supabase
         .from('institution_units')
         .select('id, createdAt')
@@ -421,6 +431,12 @@ export const institutionsService = {
         createdAt: existingById.get(unit.id) ?? now,
         updatedAt: now,
       }));
+      normalizedUnits.forEach((unit) => {
+        expectedAcademicDataByUnitId.set(unit.id, {
+          educationLevels: normalizeStringSet(unit.educationLevels),
+          shifts: normalizeStringSet(unit.shifts),
+        });
+      });
 
       if (normalizedUnits.length > 0) {
         const { data: savedUnits, error: upsertUnitsError } = await supabase
@@ -440,9 +456,10 @@ export const institutionsService = {
           const savedUnit = savedUnitById.get(unit.id);
           return (
             !savedUnit ||
-            JSON.stringify(savedUnit.educationLevels ?? []) !==
-              JSON.stringify(unit.educationLevels ?? []) ||
-            JSON.stringify(savedUnit.shifts ?? []) !== JSON.stringify(unit.shifts ?? [])
+            JSON.stringify(normalizeStringSet(savedUnit.educationLevels)) !==
+              JSON.stringify(normalizeStringSet(unit.educationLevels)) ||
+            JSON.stringify(normalizeStringSet(savedUnit.shifts)) !==
+              JSON.stringify(normalizeStringSet(unit.shifts))
           );
         });
 
@@ -458,17 +475,41 @@ export const institutionsService = {
         .map((unit) => unit.id as string)
         .filter((unitId) => !submittedIds.has(unitId));
 
-      if (removedIds.length === 0) {
-        return fetchInstitutionWithUnits(id);
+      if (removedIds.length > 0) {
+        const { error: deleteUnitsError } = await supabase
+          .from('institution_units')
+          .delete()
+          .eq('institutionId', id)
+          .in('id', removedIds);
+
+        if (deleteUnitsError) throw deleteUnitsError;
       }
 
-      const { error: deleteUnitsError } = await supabase
-        .from('institution_units')
-        .delete()
-        .eq('institutionId', id)
-        .in('id', removedIds);
+      const refreshedInstitution = await fetchInstitutionWithUnits(id);
+      const refreshedUnitsById = new Map(
+        (refreshedInstitution.units ?? []).map((unit) => [unit.id, unit])
+      );
+      const unitWithUnconfirmedAcademicData = Array.from(expectedAcademicDataByUnitId).find(
+        ([unitId, expected]) => {
+          const savedUnit = refreshedUnitsById.get(unitId);
+          return (
+            !savedUnit ||
+            JSON.stringify(normalizeStringSet(savedUnit.educationLevels)) !==
+              JSON.stringify(expected.educationLevels) ||
+            JSON.stringify(normalizeStringSet(savedUnit.shifts)) !==
+              JSON.stringify(expected.shifts)
+          );
+        }
+      );
 
-      if (deleteUnitsError) throw deleteUnitsError;
+      if (unitWithUnconfirmedAcademicData) {
+        const unit = refreshedUnitsById.get(unitWithUnconfirmedAcademicData[0]);
+        throw new Error(
+          `Os níveis de ensino e turnos da unidade "${unit?.name ?? 'escola/anexo'}" não foram confirmados ao recarregar os dados.`
+        );
+      }
+
+      return refreshedInstitution;
     }
 
     return fetchInstitutionWithUnits(id);

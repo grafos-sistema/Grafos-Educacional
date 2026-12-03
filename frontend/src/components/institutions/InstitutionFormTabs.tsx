@@ -14,7 +14,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useFieldArray, type UseFormReturn } from 'react-hook-form';
+import { Controller, useFieldArray, type UseFormReturn } from 'react-hook-form';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
@@ -70,6 +70,64 @@ const DIRECTOR_GENDER_OPTIONS = [
 ];
 type BrandLogoField = 'logo' | 'semedLogo';
 type UploadingLogoField = BrandLogoField | `unit-${number}`;
+
+interface BrandLogoUploadCardProps {
+  label: string;
+  value: string;
+  preview?: string;
+  uploading: boolean;
+  helperText: string;
+  onUpload: (file?: File) => void;
+  onRemove: () => void;
+}
+
+function BrandLogoUploadCard({
+  label,
+  value,
+  preview,
+  uploading,
+  helperText,
+  onUpload,
+  onRemove,
+}: BrandLogoUploadCardProps) {
+  return (
+    <div className="relative min-w-0">
+      <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-gray-300 bg-gray-50 p-3 text-center transition hover:border-primary-400 hover:bg-primary-50/40 dark:border-gray-600 dark:bg-gray-900/40 dark:hover:border-primary-600">
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+          className="sr-only"
+          disabled={uploading}
+          onChange={(event) => {
+            onUpload(event.target.files?.[0]);
+            event.currentTarget.value = '';
+          }}
+        />
+        {preview ? (
+          <img src={preview} alt={label} className="h-14 w-full object-contain" />
+        ) : (
+          <span className="text-sm font-medium text-gray-600 dark:text-gray-300">
+            {value ? 'Imagem inválida · clique para substituir' : 'Clique para adicionar a logo'}
+          </span>
+        )}
+        <span className="text-xs text-gray-500 dark:text-gray-400">
+          {uploading ? 'Enviando…' : helperText}
+        </span>
+      </label>
+      {value ? (
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={`Remover ${label.toLocaleLowerCase('pt-BR')}`}
+          title="Remover logo"
+          className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-500 shadow-sm transition hover:border-red-200 hover:text-red-600 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300"
+        >
+          <TrashIcon className="h-4 w-4" />
+        </button>
+      ) : null}
+    </div>
+  );
+}
 
 export interface InstitutionUnitFormValues extends CreateInstitutionUnitDto {
   id?: string;
@@ -740,8 +798,8 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                           ) : null}
                         </div>
 
-                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                          <div>
+                        <div className="grid grid-cols-1 gap-4 md:col-span-2 md:grid-cols-2 xl:grid-cols-[repeat(20,minmax(0,1fr))]">
+                          <div className="md:col-span-1 xl:col-span-10">
                             <Input
                               label="Nome oficial da escola/anexo *"
                               placeholder="Ex: Escola Municipal Anna Adelaide Bello"
@@ -757,7 +815,24 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                             />
                           </div>
 
-                          <div>
+                          <div className="md:col-span-1 xl:col-start-19 xl:col-span-2">
+                            <Select
+                              label="Status"
+                              value={String(watch(`units.${index}.isActive`) ?? true)}
+                              onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                                setValue(`units.${index}.isActive`, event.target.value === 'true', {
+                                  shouldDirty: true,
+                                  shouldValidate: true,
+                                })
+                              }
+                              options={[
+                                { value: 'true', label: 'Ativa' },
+                                { value: 'false', label: 'Inativa' },
+                              ]}
+                            />
+                          </div>
+
+                          <div className="md:col-span-2 xl:col-span-10">
                             <Input
                               label="Nome de exibição"
                               placeholder="Ex: Escola Anna Adelaide"
@@ -771,7 +846,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                             />
                           </div>
 
-                          <div>
+                          <div className="md:col-span-1 xl:col-span-5">
                             <Input
                               label="Código da escola"
                               placeholder="Ex: EM-001"
@@ -785,7 +860,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                             />
                           </div>
 
-                          <div>
+                          <div className="md:col-span-1 xl:col-span-5">
                             <Input
                               label="Código INEP"
                               placeholder="Ex: 21012345"
@@ -800,6 +875,9 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                             />
                           </div>
 
+                        </div>
+
+                        <div className="mt-4 grid grid-cols-1 gap-4 md:col-span-2 md:grid-cols-2">
                           <div>
                             <Select
                               label="Tipo da unidade"
@@ -842,13 +920,21 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                           </div>
 
                           <div className="md:col-span-2 grid grid-cols-1 gap-4 md:grid-cols-2">
-                            <div>
+                            <Controller
+                              control={control}
+                              name={`units.${index}.educationLevels`}
+                              defaultValue={[]}
+                              render={({ field }) => {
+                                const selectedLevels = field.value ?? [];
+
+                                return (
+                                  <div>
                               <p className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
                                 Níveis de ensino
                               </p>
                               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                 {EDUCATION_LEVEL_OPTIONS.map((level) => {
-                                  const selected = (watch(`units.${index}.educationLevels`) || []).includes(level);
+                                  const selected = selectedLevels.includes(level);
                                   return (
                                     <label
                                       key={level}
@@ -862,13 +948,10 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                                         type="checkbox"
                                         checked={selected}
                                         onChange={(event) => {
-                                          const current = getValues(`units.${index}.educationLevels`) || [];
-                                          setValue(
-                                            `units.${index}.educationLevels`,
+                                          field.onChange(
                                             event.target.checked
-                                              ? Array.from(new Set([...current, level]))
-                                              : current.filter((item) => item !== level),
-                                            { shouldDirty: true, shouldTouch: true, shouldValidate: true }
+                                              ? Array.from(new Set([...selectedLevels, level]))
+                                              : selectedLevels.filter((item) => item !== level)
                                           );
                                         }}
                                         className="h-5 w-5 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-2 focus:ring-primary-500 dark:border-gray-600"
@@ -878,15 +961,26 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                                   );
                                 })}
                               </div>
-                            </div>
+                                  </div>
+                                );
+                              }}
+                            />
 
-                            <div>
+                            <Controller
+                              control={control}
+                              name={`units.${index}.shifts`}
+                              defaultValue={[]}
+                              render={({ field }) => {
+                                const selectedShifts = field.value ?? [];
+
+                                return (
+                                  <div>
                               <p className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
                                 Turnos
                               </p>
                               <div className="grid grid-cols-2 gap-2">
                                 {SHIFT_OPTIONS.map((shift) => {
-                                  const selected = (watch(`units.${index}.shifts`) || []).includes(shift);
+                                  const selected = selectedShifts.includes(shift);
                                   return (
                                     <label
                                       key={shift}
@@ -900,13 +994,10 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                                         type="checkbox"
                                         checked={selected}
                                         onChange={(event) => {
-                                          const current = getValues(`units.${index}.shifts`) || [];
-                                          setValue(
-                                            `units.${index}.shifts`,
+                                          field.onChange(
                                             event.target.checked
-                                              ? Array.from(new Set([...current, shift]))
-                                              : current.filter((item) => item !== shift),
-                                            { shouldDirty: true, shouldTouch: true, shouldValidate: true }
+                                              ? Array.from(new Set([...selectedShifts, shift]))
+                                              : selectedShifts.filter((item) => item !== shift)
                                           );
                                         }}
                                         className="h-5 w-5 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-2 focus:ring-primary-500 dark:border-gray-600"
@@ -916,7 +1007,10 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                                   );
                                 })}
                               </div>
-                            </div>
+                                  </div>
+                                );
+                              }}
+                            />
                           </div>
 
                           <div>
@@ -964,23 +1058,6 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                                 Opcional. PNG, JPG, WEBP ou SVG, até 5 MB.
                               </p>
                             </div>
-                          </div>
-
-                          <div>
-                            <Select
-                              label="Status da unidade"
-                              value={String(watch(`units.${index}.isActive`) ?? true)}
-                              onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                                setValue(`units.${index}.isActive`, event.target.value === 'true', {
-                                  shouldDirty: true,
-                                  shouldValidate: true,
-                                })
-                              }
-                              options={[
-                                { value: 'true', label: 'Ativa' },
-                                { value: 'false', label: 'Inativa' },
-                              ]}
-                            />
                           </div>
 
                           <div className="md:col-span-2">
@@ -1372,8 +1449,8 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
               <div className="animate-in fade-in slide-in-from-bottom-2 space-y-6 duration-300">
                 <TabHeader tab={tabs[3]} />
 
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <div className="md:col-span-2">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-[repeat(20,minmax(0,1fr))]">
+                  <div className="md:col-span-2 xl:col-span-18">
                     <Input
                       label="Slug do município *"
                       placeholder="Ex: cururupu"
@@ -1390,105 +1467,62 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                     />
                   </div>
 
-                  <div>
+                  <div className="md:col-span-2 xl:col-span-2">
+                    <Select
+                      label="Status"
+                      value={String(watch('isActive') ?? 'true')}
+                      onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                        setValue('isActive', event.target.value as 'true' | 'false', {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                      options={[
+                        { value: 'true', label: 'Ativo' },
+                        { value: 'false', label: 'Inativo' },
+                      ]}
+                    />
+                  </div>
+
+                  <div className="md:col-span-1 xl:col-span-5">
                     <div className="space-y-2">
                       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                        Logo principal da Prefeitura
+                        Logo da Prefeitura
                       </label>
-                      <div className="flex flex-wrap items-center gap-3">
-                        {municipalityLogoPreview ? (
-                          <img
-                            src={municipalityLogoPreview}
-                            alt="Prévia da logo da Prefeitura"
-                            className="h-14 w-24 rounded-lg border border-gray-200 bg-white object-contain p-1 dark:border-gray-700"
-                          />
-                        ) : null}
-                        {municipalityLogoValue && !municipalityLogoPreview ? (
-                          <p className="max-w-xs text-xs text-amber-700 dark:text-amber-300">
-                            A logo anterior não tem um endereço de imagem válido. Envie o arquivo novamente.
-                          </p>
-                        ) : null}
-                        <label className="inline-flex cursor-pointer items-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:border-primary-500 hover:text-primary-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200">
-                          {uploadingBrandLogo === 'logo' ? 'Enviando...' : 'Escolher arquivo'}
-                          <input
-                            type="file"
-                            accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                            className="sr-only"
-                            disabled={uploadingBrandLogo !== null}
-                            onChange={(event) => {
-                              void handleBrandLogoUpload('logo', event.target.files?.[0]);
-                              event.currentTarget.value = '';
-                            }}
-                          />
-                        </label>
-                        {municipalityLogoValue ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={() => setValue('logo', '', { shouldDirty: true })}
-                          >
-                            Remover
-                          </Button>
-                        ) : null}
-                      </div>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        PNG, JPG, WEBP ou SVG, até 5 MB. Ela aparecerá no sistema e nos relatórios.
-                      </p>
+                      <BrandLogoUploadCard
+                        label="Logo da Prefeitura"
+                        value={municipalityLogoValue}
+                        preview={municipalityLogoPreview}
+                        uploading={uploadingBrandLogo === 'logo'}
+                        helperText="PNG, JPG, WEBP ou SVG · até 5 MB"
+                        onUpload={(file) => void handleBrandLogoUpload('logo', file)}
+                        onRemove={() => setValue('logo', '', { shouldDirty: true, shouldValidate: true })}
+                      />
                     </div>
                   </div>
 
-                  <div>
+                  <div className="md:col-span-1 xl:col-span-5">
                     <div className="space-y-2">
                       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                        Logo complementar da SEMED
+                        Logo da SEMED
                       </label>
-                      <div className="flex flex-wrap items-center gap-3">
-                        {semedLogoPreview ? (
-                          <img
-                            src={semedLogoPreview}
-                            alt="Prévia da logo da SEMED"
-                            className="h-14 w-24 rounded-lg border border-gray-200 bg-white object-contain p-1 dark:border-gray-700"
-                          />
-                        ) : null}
-                        {semedLogoValue && !semedLogoPreview ? (
-                          <p className="max-w-xs text-xs text-amber-700 dark:text-amber-300">
-                            A logo anterior não tem um endereço de imagem válido. Envie o arquivo novamente.
-                          </p>
-                        ) : null}
-                        <label className="inline-flex cursor-pointer items-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:border-primary-500 hover:text-primary-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200">
-                          {uploadingBrandLogo === 'semedLogo' ? 'Enviando...' : 'Escolher arquivo'}
-                          <input
-                            type="file"
-                            accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                            className="sr-only"
-                            disabled={uploadingBrandLogo !== null}
-                            onChange={(event) => {
-                              void handleBrandLogoUpload('semedLogo', event.target.files?.[0]);
-                              event.currentTarget.value = '';
-                            }}
-                          />
-                        </label>
-                        {semedLogoValue ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={() => setValue('semedLogo', '', { shouldDirty: true })}
-                          >
-                            Remover
-                          </Button>
-                        ) : null}
-                      </div>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        Opcional. PNG, JPG, WEBP ou SVG, até 5 MB. Também será exibida nos relatórios.
-                      </p>
+                      <BrandLogoUploadCard
+                        label="Logo da SEMED"
+                        value={semedLogoValue}
+                        preview={semedLogoPreview}
+                        uploading={uploadingBrandLogo === 'semedLogo'}
+                        helperText="Opcional · PNG, JPG, WEBP ou SVG · até 5 MB"
+                        onUpload={(file) => void handleBrandLogoUpload('semedLogo', file)}
+                        onRemove={() => setValue('semedLogo', '', { shouldDirty: true, shouldValidate: true })}
+                      />
                     </div>
                   </div>
 
                   {brandLogoError ? (
-                    <p className="md:col-span-2 text-sm text-red-600 dark:text-red-400">{brandLogoError}</p>
+                    <p className="md:col-span-2 xl:col-span-20 text-sm text-red-600 dark:text-red-400">{brandLogoError}</p>
                   ) : null}
 
-                  <div>
+                  <div className="md:col-span-1 xl:col-span-5">
                     <Input
                       label="Cor principal"
                       type="color"
@@ -1503,7 +1537,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                     />
                   </div>
 
-                  <div>
+                  <div className="md:col-span-1 xl:col-span-5">
                     <Input
                       label="Cor complementar"
                       type="color"
@@ -1518,7 +1552,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                     />
                   </div>
 
-                  <div className="md:col-span-2 rounded-xl border border-gray-200 bg-gray-50/70 p-4 dark:border-gray-700 dark:bg-gray-950/20">
+                  <div className="md:col-span-2 xl:col-span-20 rounded-xl border border-gray-200 bg-gray-50/70 p-4 dark:border-gray-700 dark:bg-gray-950/20">
                     <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
                       Configurações acadêmicas
                     </h4>
@@ -1569,22 +1603,6 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                     </div>
                   </div>
 
-                  <div>
-                    <Select
-                      label="Status *"
-                      value={String(watch('isActive') ?? 'true')}
-                      onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                        setValue('isActive', event.target.value as 'true' | 'false', {
-                          shouldDirty: true,
-                          shouldValidate: true,
-                        })
-                      }
-                      options={[
-                        { value: 'true', label: 'Ativo' },
-                        { value: 'false', label: 'Inativo' },
-                      ]}
-                    />
-                  </div>
                 </div>
               </div>
             )}

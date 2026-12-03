@@ -2,8 +2,10 @@
 
 import { Fragment } from 'react';
 import { Menu, Transition } from '@headlessui/react';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
+import { fetchUserInstitutions } from '@/lib/auth-profile';
 import {
   Cog6ToothIcon,
   ArrowRightOnRectangleIcon,
@@ -41,34 +43,77 @@ interface HeaderProps {
 export function Header({ title }: HeaderProps) {
   const { user, logout } = useAuth();
   const municipalityConfig = useMunicipalityConfig();
+  const activeRole = user?.activeProfile ?? user?.role;
+  const canShowInstitutionBranding = [
+    UserRole.DIRECTOR,
+    UserRole.COORDINATOR,
+    UserRole.TEACHER,
+    UserRole.STUDENT,
+    UserRole.PARENT,
+  ].includes(activeRole as UserRole);
+  const { data: userInstitutions = [] } = useQuery({
+    queryKey: ['header-user-institutions', user?.id],
+    queryFn: fetchUserInstitutions,
+    enabled: Boolean(user?.id && canShowInstitutionBranding),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const currentInstitution =
+    userInstitutions.find((institution) => institution.isCurrent) ??
+    userInstitutions.find((institution) => institution.isPrimary) ??
+    userInstitutions[0];
+  const institutionLogos = [currentInstitution?.logo, currentInstitution?.semedLogo].filter(
+    (logo): logo is string => Boolean(logo)
+  );
+  const useInstitutionBranding = canShowInstitutionBranding && institutionLogos.length > 0;
   const settingsHref = user?.activeProfile === UserRole.STUDENT
     ? '/aluno/configuracoes'
     : '/configuracoes';
 
   return (
     <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center gap-x-4 border-b border-secondary-200 bg-white px-4 shadow-sm sm:gap-x-6 sm:px-6 lg:px-8">
-      {/* Municipality Logo and Name */}
-      <div className="hidden items-center gap-3 lg:flex">
-        {municipalityConfig.logo && (
-          <Image
-            src={municipalityConfig.logo}
-            alt={`Logo ${municipalityConfig.shortName}`}
-            width={40}
-            height={40}
-            className="rounded-lg object-contain"
-          />
-        )}
-        <div className="hidden md:block">
-          <p className="text-sm font-bold text-secondary-900" style={{ color: 'var(--color-primary)' }}>
-            {municipalityConfig.shortName}
+      {/* Institutional logos replace Grafos branding for school users */}
+      {useInstitutionBranding ? (
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-2">
+            {institutionLogos.map((logo, index) => (
+              <Fragment key={`${logo}-${index}`}>
+                {index > 0 ? <span aria-hidden="true" className="h-8 border-l border-secondary-300" /> : null}
+                <img
+                  src={logo}
+                  alt={index === 0 && currentInstitution?.logo ? 'Logo da Prefeitura' : 'Logo da SEMED'}
+                  className="h-9 w-12 object-contain sm:w-14"
+                />
+              </Fragment>
+            ))}
+          </div>
+          <p className="hidden max-w-40 truncate text-xs font-semibold text-secondary-700 sm:block">
+            {currentInstitution?.name}
           </p>
-          {municipalityConfig.state && (
-            <p className="text-xs text-secondary-500">
-              {municipalityConfig.slogan}
-            </p>
-          )}
         </div>
-      </div>
+      ) : (
+        <div className="hidden items-center gap-3 lg:flex">
+          {municipalityConfig.logo && (
+            <Image
+              src={municipalityConfig.logo}
+              alt={`Logo ${municipalityConfig.shortName}`}
+              width={40}
+              height={40}
+              className="rounded-lg object-contain"
+            />
+          )}
+          <div className="hidden md:block">
+            <p className="text-sm font-bold text-secondary-900" style={{ color: 'var(--color-primary)' }}>
+              {municipalityConfig.shortName}
+            </p>
+            {municipalityConfig.state && (
+              <p className="text-xs text-secondary-500">
+                {municipalityConfig.slogan}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Page Title */}
       {title && (
