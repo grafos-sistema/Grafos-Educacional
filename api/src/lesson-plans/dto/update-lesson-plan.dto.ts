@@ -6,6 +6,7 @@ export class UpdateLessonPlanDto extends PartialType(
   OmitType(CreateLessonPlanDto, [
     'classSubjectId',
     'academicPeriodId',
+    'academicYearId',
     'teacherId',
     'createdById',
   ] as const),

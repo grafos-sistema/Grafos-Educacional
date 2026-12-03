@@ -2,13 +2,56 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
+import { Prisma, type AcademicPeriod } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateLessonPlanDto, UpdateLessonPlanDto } from './dto';
 
 @Injectable()
 export class LessonPlansService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private async validatePeriodPlanSections(
+    academicYearId: string,
+    periodPlans?: CreateLessonPlanDto['periodPlans'],
+  ) {
+    const periods = await this.prisma.academicPeriod.findMany({
+      where: { academicYearId, isActive: true },
+      select: { id: true, name: true },
+      orderBy: { orderNumber: 'asc' },
+    });
+
+    if (periods.length === 0) {
+      throw new BadRequestException(
+        'Cadastre os períodos acadêmicos do ano letivo antes de criar o plano anual',
+      );
+    }
+
+    const sections = periodPlans ?? [];
+    const sectionIds = sections.map((section) => section.academicPeriodId);
+    const expectedIds = periods.map((period) => period.id);
+    const hasDuplicates = new Set(sectionIds).size !== sectionIds.length;
+    const hasAllPeriods =
+      sectionIds.length === expectedIds.length &&
+      expectedIds.every((periodId) => sectionIds.includes(periodId));
+
+    if (hasDuplicates || !hasAllPeriods) {
+      throw new BadRequestException(
+        `Preencha uma seção para cada período acadêmico ativo: ${periods.map((period) => period.name).join(', ')}`,
+      );
+    }
+
+    if (
+      sections.some(
+        (section) => !section.objectives?.trim() || !section.content?.trim(),
+      )
+    ) {
+      throw new BadRequestException(
+        'Informe objetivos e conteúdos para todos os períodos do plano',
+      );
+    }
+  }
 
   /**
    * Cria plano de ensino
@@ -17,14 +60,18 @@ export class LessonPlansService {
     const {
       classSubjectId,
       academicPeriodId,
+      academicYearId,
+      periodPlans,
       teacherId,
       createdById,
       title,
       description,
       objectives,
+      content,
       methodology,
       resources,
       evaluation,
+      observations,
       startDate,
       endDate,
     } = createLessonPlanDto;
@@ -37,6 +84,7 @@ export class LessonPlansService {
           select: {
             id: true,
             name: true,
+            academicYearId: true,
           },
         },
         subject: {
@@ -53,17 +101,72 @@ export class LessonPlansService {
       throw new NotFoundException('Disciplina não encontrada');
     }
 
-    // Valida período letivo
-    const academicPeriod = await this.prisma.academicPeriod.findUnique({
-      where: { id: academicPeriodId },
-    });
+    // Aceita o formato antigo por período, mas cria os novos planos no escopo
+    // anual, com o detalhamento de cada período dentro do mesmo registro.
+    let academicPeriod: AcademicPeriod | null = null;
+    let resolvedAcademicYearId = academicYearId;
 
-    if (!academicPeriod) {
-      throw new NotFoundException('Período letivo não encontrado');
+    if (academicPeriodId) {
+      academicPeriod = await this.prisma.academicPeriod.findUnique({
+        where: { id: academicPeriodId },
+      });
+
+      if (!academicPeriod) {
+        throw new NotFoundException('Período letivo não encontrado');
+      }
+      if (!academicPeriod.isActive) {
+        throw new BadRequestException('Período letivo não está ativo');
+      }
+      if (
+        resolvedAcademicYearId &&
+        resolvedAcademicYearId !== academicPeriod.academicYearId
+      ) {
+        throw new BadRequestException(
+          'O período selecionado não pertence ao ano letivo informado',
+        );
+      }
+      resolvedAcademicYearId = academicPeriod.academicYearId;
     }
 
-    if (!academicPeriod.isActive) {
-      throw new BadRequestException('Período letivo não está ativo');
+    if (!resolvedAcademicYearId) {
+      throw new BadRequestException('Selecione o ano letivo do plano');
+    }
+
+    const academicYear = await this.prisma.academicYear.findUnique({
+      where: { id: resolvedAcademicYearId },
+    });
+    if (!academicYear) {
+      throw new NotFoundException('Ano letivo não encontrado');
+    }
+    if (!academicYear.isActive) {
+      throw new BadRequestException('O ano letivo não está ativo');
+    }
+    if (classSubject.class.academicYearId !== resolvedAcademicYearId) {
+      throw new BadRequestException(
+        'O ano letivo do plano precisa ser o mesmo da turma selecionada',
+      );
+    }
+
+    if (!academicPeriod) {
+      await this.validatePeriodPlanSections(
+        resolvedAcademicYearId,
+        periodPlans,
+      );
+
+      const existingAnnualPlan = await this.prisma.lessonPlan.findFirst({
+        where: {
+          teacherId,
+          classSubjectId,
+          academicYearId: resolvedAcademicYearId,
+          academicPeriodId: null,
+        },
+        select: { id: true },
+      });
+      if (existingAnnualPlan) {
+        throw new ConflictException(
+          'Já existe um plano anual para esta turma e disciplina. Abra-o para editar.',
+        );
+      }
     }
 
     // Valida professor
@@ -105,28 +208,38 @@ export class LessonPlansService {
       );
     }
 
-    // Valida se datas estão dentro do período letivo
+    const allowedDateRange = academicPeriod ?? academicYear;
     if (
-      parsedStartDate < academicPeriod.startDate ||
-      parsedEndDate > academicPeriod.endDate
+      parsedStartDate < allowedDateRange.startDate ||
+      parsedEndDate > allowedDateRange.endDate
     ) {
       throw new BadRequestException(
-        'As datas do plano devem estar dentro do período letivo',
+        academicPeriod
+          ? 'As datas do plano devem estar dentro do período letivo'
+          : 'As datas do plano devem estar dentro do ano letivo',
       );
     }
 
     return this.prisma.lessonPlan.create({
       data: {
         classSubjectId,
-        academicPeriodId,
+        academicPeriodId: academicPeriod?.id ?? null,
+        academicYearId: resolvedAcademicYearId,
         teacherId,
         createdById,
         title,
         description,
         objectives,
+        content: content ?? '',
         methodology,
         resources,
         evaluation,
+        observations,
+        ...(periodPlans
+          ? {
+              periodPlans: periodPlans as unknown as Prisma.InputJsonValue,
+            }
+          : {}),
         startDate: parsedStartDate,
         endDate: parsedEndDate,
       },
@@ -155,6 +268,15 @@ export class LessonPlansService {
             id: true,
             name: true,
             orderNumber: true,
+            startDate: true,
+            endDate: true,
+          },
+        },
+        academicYear: {
+          select: {
+            id: true,
+            year: true,
+            name: true,
             startDate: true,
             endDate: true,
           },
@@ -192,6 +314,7 @@ export class LessonPlansService {
     classSubjectId?: string,
     academicPeriodId?: string,
     teacherId?: string,
+    academicYearId?: string,
   ) {
     const skip = (page - 1) * limit;
     const where: any = {};
@@ -202,6 +325,10 @@ export class LessonPlansService {
 
     if (academicPeriodId) {
       where.academicPeriodId = academicPeriodId;
+    }
+
+    if (academicYearId) {
+      where.academicYearId = academicYearId;
     }
 
     if (teacherId) {
@@ -239,6 +366,15 @@ export class LessonPlansService {
               id: true,
               name: true,
               orderNumber: true,
+              startDate: true,
+              endDate: true,
+            },
+          },
+          academicYear: {
+            select: {
+              id: true,
+              year: true,
+              name: true,
               startDate: true,
               endDate: true,
             },
@@ -317,6 +453,15 @@ export class LessonPlansService {
             endDate: true,
           },
         },
+        academicYear: {
+          select: {
+            id: true,
+            year: true,
+            name: true,
+            startDate: true,
+            endDate: true,
+          },
+        },
         teacher: {
           select: {
             id: true,
@@ -353,7 +498,20 @@ export class LessonPlansService {
   async update(id: string, updateLessonPlanDto: UpdateLessonPlanDto) {
     const lessonPlan = await this.findOne(id);
 
-    const { startDate, endDate, ...data } = updateLessonPlanDto;
+    if (!['DRAFT', 'REJECTED'].includes(lessonPlan.status)) {
+      throw new BadRequestException(
+        'Somente rascunhos ou planos devolvidos podem ser editados',
+      );
+    }
+
+    const { startDate, endDate, periodPlans, ...data } = updateLessonPlanDto;
+
+    if (!lessonPlan.academicPeriodId && periodPlans !== undefined) {
+      await this.validatePeriodPlanSections(
+        lessonPlan.academicYearId,
+        periodPlans,
+      );
+    }
 
     // Se datas foram fornecidas, valida
     if (startDate || endDate) {
@@ -368,32 +526,44 @@ export class LessonPlansService {
         );
       }
 
-      // Busca período letivo para validar datas
-      const academicPeriod = await this.prisma.academicPeriod.findUnique({
-        where: { id: lessonPlan.academicPeriodId },
-      });
+      const dateRange = lessonPlan.academicPeriodId
+        ? await this.prisma.academicPeriod.findUnique({
+            where: { id: lessonPlan.academicPeriodId },
+          })
+        : await this.prisma.academicYear.findUnique({
+            where: { id: lessonPlan.academicYearId },
+          });
 
-      if (!academicPeriod) {
-        throw new NotFoundException('Período letivo não encontrado');
+      if (!dateRange) {
+        throw new NotFoundException('Período acadêmico não encontrado');
       }
 
       if (
-        finalStartDate < academicPeriod.startDate ||
-        finalEndDate > academicPeriod.endDate
+        finalStartDate < dateRange.startDate ||
+        finalEndDate > dateRange.endDate
       ) {
         throw new BadRequestException(
-          'As datas do plano devem estar dentro do período letivo',
+          lessonPlan.academicPeriodId
+            ? 'As datas do plano devem estar dentro do período letivo'
+            : 'As datas do plano devem estar dentro do ano letivo',
         );
       }
     }
 
+    const updateData = {
+      ...data,
+      ...(periodPlans !== undefined
+        ? {
+            periodPlans: periodPlans as unknown as Prisma.InputJsonValue,
+          }
+        : {}),
+      startDate: startDate ? new Date(startDate) : undefined,
+      endDate: endDate ? new Date(endDate) : undefined,
+    };
+
     return this.prisma.lessonPlan.update({
       where: { id },
-      data: {
-        ...data,
-        startDate: startDate ? new Date(startDate) : undefined,
-        endDate: endDate ? new Date(endDate) : undefined,
-      },
+      data: updateData,
       include: {
         classSubject: {
           include: {
@@ -421,6 +591,15 @@ export class LessonPlansService {
             orderNumber: true,
           },
         },
+        academicYear: {
+          select: {
+            id: true,
+            year: true,
+            name: true,
+            startDate: true,
+            endDate: true,
+          },
+        },
         teacher: {
           select: {
             id: true,
@@ -442,9 +621,16 @@ export class LessonPlansService {
   async submit(id: string) {
     const lessonPlan = await this.findOne(id);
 
-    if (lessonPlan.status !== 'DRAFT') {
+    if (!['DRAFT', 'REJECTED'].includes(lessonPlan.status)) {
       throw new BadRequestException(
-        'Apenas planos em rascunho podem ser submetidos',
+        'Apenas rascunhos ou planos devolvidos podem ser enviados para análise',
+      );
+    }
+
+    if (!lessonPlan.academicPeriodId) {
+      await this.validatePeriodPlanSections(
+        lessonPlan.academicYearId,
+        lessonPlan.periodPlans as unknown as CreateLessonPlanDto['periodPlans'],
       );
     }
 
@@ -453,6 +639,9 @@ export class LessonPlansService {
       data: {
         status: 'SUBMITTED',
         submittedAt: new Date(),
+        rejectionReason: null,
+        approvedAt: null,
+        approvedById: null,
       },
       include: {
         classSubject: {
@@ -467,6 +656,7 @@ export class LessonPlansService {
           },
         },
         academicPeriod: true,
+        academicYear: true,
         teacher: {
           include: {
             user: true,
@@ -539,6 +729,7 @@ export class LessonPlansService {
           },
         },
         academicPeriod: true,
+        academicYear: true,
         teacher: {
           include: {
             user: true,
@@ -624,6 +815,7 @@ export class LessonPlansService {
           },
         },
         academicPeriod: true,
+        academicYear: true,
         teacher: {
           include: {
             user: true,

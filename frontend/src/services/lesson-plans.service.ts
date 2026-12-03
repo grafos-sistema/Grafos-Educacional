@@ -15,6 +15,7 @@ export interface LessonPlansFilterParams {
   status?: LessonPlanStatus;
   startDate?: string;
   endDate?: string;
+  academicYearId?: string;
   academicPeriodId?: string;
 }
 
@@ -25,13 +26,21 @@ const normalizeLessonPlan = (plan: any): LessonPlan => ({
 
 const applyLocalFilters = (
   plans: LessonPlan[],
-  params: LessonPlansFilterParams
+  params: LessonPlansFilterParams,
 ): LessonPlan[] => {
   return plans.filter((plan) => {
     if (params.status && plan.status !== params.status) return false;
-    if (params.startDate && new Date(plan.endDate) < new Date(params.startDate)) return false;
-    if (params.endDate && new Date(plan.startDate) > new Date(params.endDate)) return false;
-    if (params.academicPeriodId && plan.academicPeriodId !== params.academicPeriodId) return false;
+    if (params.startDate && new Date(plan.endDate) < new Date(params.startDate))
+      return false;
+    if (params.endDate && new Date(plan.startDate) > new Date(params.endDate))
+      return false;
+    if (
+      params.academicPeriodId &&
+      plan.academicPeriodId !== params.academicPeriodId
+    )
+      return false;
+    if (params.academicYearId && plan.academicYearId !== params.academicYearId)
+      return false;
     return true;
   });
 };
@@ -51,7 +60,9 @@ export const lessonPlansService = {
   /**
    * Listar planos de aula com filtros
    */
-  async findAll(params: LessonPlansFilterParams = {}): Promise<PaginatedResponse<LessonPlan>> {
+  async findAll(
+    params: LessonPlansFilterParams = {},
+  ): Promise<PaginatedResponse<LessonPlan>> {
     const response = (await api.get<PaginatedResponse<any>>('/lesson-plans', {
       params: {
         page: params.page,
@@ -59,6 +70,7 @@ export const lessonPlansService = {
         classSubjectId: params.classSubjectId,
         teacherId: params.teacherId,
         academicPeriodId: params.academicPeriodId,
+        academicYearId: params.academicYearId,
       },
     })) as unknown as PaginatedResponse<any>;
 
@@ -70,7 +82,12 @@ export const lessonPlansService = {
       meta: {
         ...response.meta,
         total: filteredPlans.length,
-        totalPages: Math.max(1, Math.ceil(filteredPlans.length / (response.meta?.limit || params.limit || 20))),
+        totalPages: Math.max(
+          1,
+          Math.ceil(
+            filteredPlans.length / (response.meta?.limit || params.limit || 20),
+          ),
+        ),
         hasNextPage: false,
         hasPreviousPage: false,
       },
@@ -97,7 +114,10 @@ export const lessonPlansService = {
    * Atualizar plano de aula
    */
   async update(id: string, data: UpdateLessonPlanDto): Promise<LessonPlan> {
-    const response = await api.patch<any>(`/lesson-plans/${id}`, buildPayload(data));
+    const response = await api.patch<any>(
+      `/lesson-plans/${id}`,
+      buildPayload(data),
+    );
     return normalizeLessonPlan(response);
   },
 
@@ -128,7 +148,9 @@ export const lessonPlansService = {
    * Rejeitar plano de aula (coordenador)
    */
   async reject(id: string, reason: string): Promise<LessonPlan> {
-    const response = await api.post<any>(`/lesson-plans/${id}/reject`, { reason });
+    const response = await api.post<any>(`/lesson-plans/${id}/reject`, {
+      reason,
+    });
     return normalizeLessonPlan(response);
   },
 

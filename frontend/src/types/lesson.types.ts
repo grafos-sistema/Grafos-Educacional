@@ -75,10 +75,12 @@ export interface LessonPlan {
   methodology: string;
   resources: string;
   assessment: string;
-  academicPeriodId?: string;
+  observations?: string;
+  academicYearId: string;
+  academicPeriodId?: string | null;
+  periodPlans?: LessonPlanPeriodSection[] | null;
   createdById?: string;
   status: LessonPlanStatus;
-  observations?: string;
   rejectionReason?: string;
   classSubjectId: string;
   teacherId: string;
@@ -104,6 +106,13 @@ export interface LessonPlan {
     startDate?: string;
     endDate?: string;
   };
+  academicYear?: {
+    id: string;
+    year: number;
+    name: string;
+    startDate?: string;
+    endDate?: string;
+  };
   teacher?: {
     id: string;
     user: {
@@ -115,6 +124,17 @@ export interface LessonPlan {
     id: string;
     firstName: string;
     lastName: string;
+  };
+}
+
+export interface LessonPlanPeriodSection {
+  academicPeriodId: string;
+  objectives: string;
+  content: string;
+  academicPeriod?: {
+    id: string;
+    name: string;
+    orderNumber: number;
   };
 }
 
@@ -130,7 +150,9 @@ export interface CreateLessonPlanDto {
   assessment: string;
   observations?: string;
   classSubjectId: string;
-  academicPeriodId: string;
+  academicYearId: string;
+  periodPlans?: LessonPlanPeriodSection[];
+  academicPeriodId?: string;
   teacherId: string;
   createdById: string;
 }
@@ -146,6 +168,7 @@ export interface UpdateLessonPlanDto {
   resources?: string;
   assessment?: string;
   observations?: string;
+  periodPlans?: LessonPlanPeriodSection[];
   status?: LessonPlanStatus;
   rejectionReason?: string;
 }

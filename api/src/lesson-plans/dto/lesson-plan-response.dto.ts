@@ -1,5 +1,16 @@
 import { ApiProperty } from '@nestjs/swagger';
 
+export class LessonPlanPeriodSectionResponseDto {
+  @ApiProperty({ example: '123e4567-e89b-12d3-a456-426614174000' })
+  academicPeriodId: string;
+
+  @ApiProperty({ example: 'Resolver problemas envolvendo proporcionalidade.' })
+  objectives: string;
+
+  @ApiProperty({ example: 'Razão, proporção e porcentagem.' })
+  content: string;
+}
+
 export class LessonPlanResponseDto {
   @ApiProperty({ example: '123e4567-e89b-12d3-a456-426614174000' })
   id: string;
@@ -8,7 +19,13 @@ export class LessonPlanResponseDto {
   classSubjectId: string;
 
   @ApiProperty({ example: '123e4567-e89b-12d3-a456-426614174000' })
-  academicPeriodId: string;
+  academicYearId: string;
+
+  @ApiProperty({
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    nullable: true,
+  })
+  academicPeriodId: string | null;
 
   @ApiProperty({ example: '123e4567-e89b-12d3-a456-426614174000' })
   teacherId: string;
@@ -29,6 +46,21 @@ export class LessonPlanResponseDto {
     example: 'Desenvolver raciocínio lógico e compreender equações.',
   })
   objectives: string;
+
+  @ApiProperty({ example: 'Razão, proporção e porcentagem.' })
+  content: string;
+
+  @ApiProperty({
+    type: [LessonPlanPeriodSectionResponseDto],
+    nullable: true,
+  })
+  periodPlans: LessonPlanPeriodSectionResponseDto[] | null;
+
+  @ApiProperty({
+    example: 'Adaptar atividade para estudantes com necessidade específica.',
+    nullable: true,
+  })
+  observations: string | null;
 
   @ApiProperty({
     example: 'Aulas expositivas e resolução de exercícios.',

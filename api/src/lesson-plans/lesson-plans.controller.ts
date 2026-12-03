@@ -112,6 +112,13 @@ export class LessonPlansController {
     description: 'Filtrar por professor',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
+  @ApiQuery({
+    name: 'academicYearId',
+    required: false,
+    type: String,
+    description: 'Filtrar por ano letivo',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
   @ApiResponse({
     status: 200,
     description: 'Lista de planos de ensino retornada com sucesso',
@@ -142,6 +149,7 @@ export class LessonPlansController {
     @Query('classSubjectId') classSubjectId?: string,
     @Query('academicPeriodId') academicPeriodId?: string,
     @Query('teacherId') teacherId?: string,
+    @Query('academicYearId') academicYearId?: string,
   ) {
     return this.lessonPlansService.findAll(
       page,
@@ -149,6 +157,7 @@ export class LessonPlansController {
       classSubjectId,
       academicPeriodId,
       teacherId,
+      academicYearId,
     );
   }
 

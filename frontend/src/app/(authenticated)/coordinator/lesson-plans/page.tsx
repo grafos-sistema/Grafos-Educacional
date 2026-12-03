@@ -17,6 +17,7 @@ import {
 import { useAuthStore } from '@/stores/authStore';
 import { lessonPlansService } from '@/services/lesson-plans.service';
 import { academicPeriodsService } from '@/services/academic-periods.service';
+import { academicYearsService } from '@/services/academic-years.service';
 import { LessonPlan, LessonPlanStatus } from '@/types/lesson.types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -52,10 +53,12 @@ export default function CoordinatorLessonPlansPage() {
 
   const [statusFilter, setStatusFilter] = useState<LessonPlanStatus | ''>('');
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedAcademicPeriodId, setSelectedAcademicPeriodId] = useState('');
+  const [selectedAcademicYearId, setSelectedAcademicYearId] = useState('');
   const [startDateFilter, setStartDateFilter] = useState('');
   const [endDateFilter, setEndDateFilter] = useState('');
-  const [sortBy, setSortBy] = useState<'pendentes' | 'recentes' | 'titulo' | 'inicio'>('pendentes');
+  const [sortBy, setSortBy] = useState<
+    'pendentes' | 'recentes' | 'titulo' | 'inicio'
+  >('pendentes');
   const [showFilters, setShowFilters] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
   const [showApproveDialog, setShowApproveDialog] = useState(false);
@@ -63,31 +66,51 @@ export default function CoordinatorLessonPlansPage() {
   const [selectedPlan, setSelectedPlan] = useState<LessonPlan | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
 
-  const { data: academicPeriodsData } = useQuery({
-    queryKey: ['lesson-plans-academic-periods', user?.institutionId],
+  const { data: academicYearsData } = useQuery({
+    queryKey: ['lesson-plans-academic-years-coordinator', user?.institutionId],
     queryFn: () =>
-      academicPeriodsService.findAll({
+      academicYearsService.findAll({
+        institutionId: user?.institutionId,
         isActive: true,
         limit: 100,
         page: 1,
       }),
     enabled: Boolean(user?.institutionId),
   });
+  const academicYears = academicYearsData?.data ?? [];
 
-  const academicPeriods = academicPeriodsData?.data ?? [];
+  const academicYearIds = academicYears.map((academicYear) => academicYear.id);
+  const { data: academicPeriods = [] } = useQuery({
+    queryKey: ['lesson-plans-academic-periods', user?.institutionId, academicYearIds],
+    queryFn: async () => {
+      const results = await Promise.all(
+        academicYearIds.map((academicYearId) =>
+          academicPeriodsService.findAllFromApi({
+            academicYearId,
+            isActive: true,
+            limit: 100,
+            page: 1,
+          }),
+        ),
+      );
+
+      return results.flatMap((result) => result.data);
+    },
+    enabled: Boolean(user?.institutionId && academicYearIds.length > 0),
+  });
 
   const { data: plansData, isLoading: loadingPlans } = useQuery({
     queryKey: [
       'lesson-plans-coordinator',
       statusFilter,
-      selectedAcademicPeriodId,
+      selectedAcademicYearId,
       startDateFilter,
       endDateFilter,
     ],
     queryFn: async () => {
       const response = await lessonPlansService.findAll({
         status: statusFilter || undefined,
-        academicPeriodId: selectedAcademicPeriodId || undefined,
+        academicYearId: selectedAcademicYearId || undefined,
         startDate: startDateFilter || undefined,
         endDate: endDateFilter || undefined,
         limit: 100,
@@ -127,7 +150,8 @@ export default function CoordinatorLessonPlansPage() {
       setRejectionReason('');
     },
     onError: (error: any) => {
-      const message = error?.response?.data?.message || 'Erro ao rejeitar plano';
+      const message =
+        error?.response?.data?.message || 'Erro ao rejeitar plano';
       toast.error(message);
     },
   });
@@ -161,6 +185,8 @@ export default function CoordinatorLessonPlansPage() {
         plan.teacher?.user?.firstName,
         plan.teacher?.user?.lastName,
         plan.academicPeriod?.name,
+        plan.academicYear?.name,
+        plan.academicYear?.year,
       ]
         .filter(Boolean)
         .join(' ')
@@ -171,9 +197,19 @@ export default function CoordinatorLessonPlansPage() {
 
     return filteredPlans.sort((a, b) => {
       if (sortBy === 'pendentes') {
-        if (a.status === LessonPlanStatus.SUBMITTED && b.status !== LessonPlanStatus.SUBMITTED) return -1;
-        if (a.status !== LessonPlanStatus.SUBMITTED && b.status === LessonPlanStatus.SUBMITTED) return 1;
-        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+        if (
+          a.status === LessonPlanStatus.SUBMITTED &&
+          b.status !== LessonPlanStatus.SUBMITTED
+        )
+          return -1;
+        if (
+          a.status !== LessonPlanStatus.SUBMITTED &&
+          b.status === LessonPlanStatus.SUBMITTED
+        )
+          return 1;
+        return (
+          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+        );
       }
 
       if (sortBy === 'titulo') {
@@ -181,17 +217,27 @@ export default function CoordinatorLessonPlansPage() {
       }
 
       if (sortBy === 'inicio') {
-        return new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
+        return (
+          new Date(a.startDate).getTime() - new Date(b.startDate).getTime()
+        );
       }
 
       return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
     });
   }, [plansData?.data, searchTerm, sortBy]);
 
-  const pendingCount = plans.filter((p) => p.status === LessonPlanStatus.SUBMITTED).length;
-  const approvedCount = plans.filter((p) => p.status === LessonPlanStatus.APPROVED).length;
-  const rejectedCount = plans.filter((p) => p.status === LessonPlanStatus.REJECTED).length;
-  const draftCount = plans.filter((p) => p.status === LessonPlanStatus.DRAFT).length;
+  const pendingCount = plans.filter(
+    (p) => p.status === LessonPlanStatus.SUBMITTED,
+  ).length;
+  const approvedCount = plans.filter(
+    (p) => p.status === LessonPlanStatus.APPROVED,
+  ).length;
+  const rejectedCount = plans.filter(
+    (p) => p.status === LessonPlanStatus.REJECTED,
+  ).length;
+  const draftCount = plans.filter(
+    (p) => p.status === LessonPlanStatus.DRAFT,
+  ).length;
 
   return (
     <div className="p-6">
@@ -275,31 +321,41 @@ export default function CoordinatorLessonPlansPage() {
           <div className="text-2xl font-bold text-gray-900 dark:text-white">
             {plans.length}
           </div>
-          <div className="text-sm text-gray-600 dark:text-gray-400">Total de Planos</div>
+          <div className="text-sm text-gray-600 dark:text-gray-400">
+            Total de Planos
+          </div>
         </div>
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 border-l-4 border-yellow-500">
           <div className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">
             {pendingCount}
           </div>
-          <div className="text-sm text-gray-600 dark:text-gray-400">Aguardando Aprovação</div>
+          <div className="text-sm text-gray-600 dark:text-gray-400">
+            Aguardando Aprovação
+          </div>
         </div>
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 border-l-4 border-green-500">
           <div className="text-2xl font-bold text-green-600 dark:text-green-400">
             {approvedCount}
           </div>
-          <div className="text-sm text-gray-600 dark:text-gray-400">Aprovados</div>
+          <div className="text-sm text-gray-600 dark:text-gray-400">
+            Aprovados
+          </div>
         </div>
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 border-l-4 border-red-500">
           <div className="text-2xl font-bold text-red-600 dark:text-red-400">
             {rejectedCount}
           </div>
-          <div className="text-sm text-gray-600 dark:text-gray-400">Rejeitados</div>
+          <div className="text-sm text-gray-600 dark:text-gray-400">
+            Rejeitados
+          </div>
         </div>
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 border-l-4 border-gray-500">
           <div className="text-2xl font-bold text-gray-700 dark:text-gray-200">
             {draftCount}
           </div>
-          <div className="text-sm text-gray-600 dark:text-gray-400">Rascunhos</div>
+          <div className="text-sm text-gray-600 dark:text-gray-400">
+            Rascunhos
+          </div>
         </div>
       </div>
 
@@ -346,23 +402,28 @@ export default function CoordinatorLessonPlansPage() {
             <Select
               label="Status"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as LessonPlanStatus | '')}
+              onChange={(e) =>
+                setStatusFilter(e.target.value as LessonPlanStatus | '')
+              }
               options={[
                 { value: '', label: 'Todos' },
-                { value: LessonPlanStatus.SUBMITTED, label: 'Aguardando Aprovação' },
+                {
+                  value: LessonPlanStatus.SUBMITTED,
+                  label: 'Aguardando Aprovação',
+                },
                 { value: LessonPlanStatus.APPROVED, label: 'Aprovados' },
                 { value: LessonPlanStatus.REJECTED, label: 'Rejeitados' },
               ]}
             />
             <Select
-              label="Período Letivo"
-              value={selectedAcademicPeriodId}
-              onChange={(e) => setSelectedAcademicPeriodId(e.target.value)}
+              label="Ano letivo"
+              value={selectedAcademicYearId}
+              onChange={(e) => setSelectedAcademicYearId(e.target.value)}
               options={[
-                { value: '', label: 'Todos os períodos' },
-                ...academicPeriods.map((period) => ({
-                  value: period.id,
-                  label: period.name,
+                { value: '', label: 'Todos os anos' },
+                ...academicYears.map((year) => ({
+                  value: year.id,
+                  label: year.name || String(year.year),
                 })),
               ]}
             />
@@ -382,12 +443,14 @@ export default function CoordinatorLessonPlansPage() {
               onClick={() => {
                 setStatusFilter('');
                 setSearchTerm('');
-                setSelectedAcademicPeriodId('');
+                setSelectedAcademicYearId('');
                 setStartDateFilter('');
                 setEndDateFilter('');
                 setSortBy('pendentes');
               }}
-              leftIcon={<BackspaceIcon className="h-5 w-5" aria-hidden="true" />}
+              leftIcon={
+                <BackspaceIcon className="h-5 w-5" aria-hidden="true" />
+              }
             >
               Limpar filtros
             </Button>
@@ -415,94 +478,104 @@ export default function CoordinatorLessonPlansPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {plans.map((plan) => (
-              <div
-                key={plan.id}
-                className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 hover:shadow-md transition-shadow border border-gray-200 dark:border-gray-700"
-              >
-                <div className="flex items-start justify-between mb-3">
-                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex-1 pr-2">
-                    {plan.title}
-                  </h3>
-                  <Badge variant={statusColors[plan.status]} size="sm">
-                    {statusLabels[plan.status]}
-                  </Badge>
+            <div
+              key={plan.id}
+              className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 hover:shadow-md transition-shadow border border-gray-200 dark:border-gray-700"
+            >
+              <div className="flex items-start justify-between mb-3">
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex-1 pr-2">
+                  {plan.title}
+                </h3>
+                <Badge variant={statusColors[plan.status]} size="sm">
+                  {statusLabels[plan.status]}
+                </Badge>
+              </div>
+
+              <p className="text-sm text-gray-600 dark:text-gray-400 mb-4 line-clamp-2">
+                {plan.description}
+              </p>
+
+              <div className="space-y-2 mb-4 text-xs text-gray-500 dark:text-gray-400">
+                <div className="flex items-center gap-2">
+                  <AcademicCapIcon className="h-4 w-4" />
+                  <span>
+                    {plan.teacher?.user?.firstName}{' '}
+                    {plan.teacher?.user?.lastName}
+                  </span>
                 </div>
-
-                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4 line-clamp-2">
-                  {plan.description}
-                </p>
-
-                <div className="space-y-2 mb-4 text-xs text-gray-500 dark:text-gray-400">
-                  <div className="flex items-center gap-2">
-                    <AcademicCapIcon className="h-4 w-4" />
-                    <span>
-                      {plan.teacher?.user?.firstName} {plan.teacher?.user?.lastName}
+                <div className="flex items-center gap-2">
+                  <CalendarIcon className="h-4 w-4" />
+                  <span>
+                    {new Date(plan.startDate).toLocaleDateString('pt-BR')} -{' '}
+                    {new Date(plan.endDate).toLocaleDateString('pt-BR')}
+                  </span>
+                </div>
+                {plan.classSubject && (
+                  <div className="text-xs">
+                    <span className="font-medium">
+                      {plan.classSubject.class?.name} -{' '}
+                      {plan.classSubject.subject?.name}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <CalendarIcon className="h-4 w-4" />
-                    <span>
-                      {new Date(plan.startDate).toLocaleDateString('pt-BR')} -{' '}
-                      {new Date(plan.endDate).toLocaleDateString('pt-BR')}
-                    </span>
-                  </div>
-                  {plan.classSubject && (
-                    <div className="text-xs">
-                      <span className="font-medium">
-                        {plan.classSubject.class?.name} - {plan.classSubject.subject?.name}
-                      </span>
-                    </div>
-                  )}
-                  {plan.academicPeriod?.name && (
-                    <div className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                      {plan.academicPeriod.name}
-                    </div>
-                  )}
+                )}
+                <div className="text-xs font-medium text-gray-700 dark:text-gray-300">
+                  {plan.academicYear?.name ||
+                    plan.academicYear?.year ||
+                    'Ano letivo'}
+                  {plan.academicPeriod?.name
+                    ? ` • ${plan.academicPeriod.name}`
+                    : ''}
+                  {!plan.academicPeriodId && plan.periodPlans?.length
+                    ? ` • ${plan.periodPlans.length} período(s) planejado(s)`
+                    : ''}
                 </div>
+              </div>
 
-                {plan.status === LessonPlanStatus.REJECTED && plan.rejectionReason && (
+              {plan.status === LessonPlanStatus.REJECTED &&
+                plan.rejectionReason && (
                   <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
                     <p className="text-xs text-red-700 dark:text-red-300">
-                      <strong>Motivo da rejeição:</strong> {plan.rejectionReason}
+                      <strong>Motivo da rejeição:</strong>{' '}
+                      {plan.rejectionReason}
                     </p>
                   </div>
                 )}
 
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => handleView(plan)}
-                    className="flex-1 px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors flex items-center justify-center gap-2"
-                  >
-                    <EyeIcon className="h-4 w-4" />
-                    Visualizar
-                  </button>
-                  {plan.status === LessonPlanStatus.SUBMITTED && (
-                    <>
-                      <button
-                        onClick={() => {
-                          setSelectedPlan(plan);
-                          setShowApproveDialog(true);
-                        }}
-                        className="flex-1 px-3 py-2 text-sm text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-lg transition-colors flex items-center justify-center gap-2"
-                      >
-                        <CheckCircleIcon className="h-4 w-4" />
-                        Aprovar
-                      </button>
-                      <button
-                        onClick={() => {
-                          setSelectedPlan(plan);
-                          setShowRejectDialog(true);
-                        }}
-                        className="flex-1 px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors flex items-center justify-center gap-2"
-                      >
-                        <XCircleIcon className="h-4 w-4" />
-                        Rejeitar
-                      </button>
-                    </>
-                  )}
-                </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => handleView(plan)}
+                  className="flex-1 px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors flex items-center justify-center gap-2"
+                >
+                  <EyeIcon className="h-4 w-4" />
+                  Visualizar
+                </button>
+                {plan.status === LessonPlanStatus.SUBMITTED && (
+                  <>
+                    <button
+                      onClick={() => {
+                        setSelectedPlan(plan);
+                        setShowApproveDialog(true);
+                      }}
+                      className="flex-1 px-3 py-2 text-sm text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-lg transition-colors flex items-center justify-center gap-2"
+                    >
+                      <CheckCircleIcon className="h-4 w-4" />
+                      Aprovar
+                    </button>
+                    <button
+                      onClick={() => {
+                        setSelectedPlan(plan);
+                        setShowRejectDialog(true);
+                      }}
+                      className="flex-1 px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors flex items-center justify-center gap-2"
+                    >
+                      <XCircleIcon className="h-4 w-4" />
+                      Rejeitar
+                    </button>
+                  </>
+                )}
               </div>
-            ))}
+            </div>
+          ))}
         </div>
       )}
 
@@ -527,32 +600,53 @@ export default function CoordinatorLessonPlansPage() {
               </Badge>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 py-3 border-y border-gray-200 dark:border-gray-700">
+            <div className="grid grid-cols-1 gap-4 py-3 border-y border-gray-200 dark:border-gray-700 sm:grid-cols-2">
               <div>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Professor</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  Professor
+                </p>
                 <p className="font-medium text-gray-900 dark:text-white">
                   {selectedPlan.teacher?.user?.firstName}{' '}
                   {selectedPlan.teacher?.user?.lastName}
                 </p>
               </div>
               <div>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Turma/Disciplina</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  Turma/Disciplina
+                </p>
                 <p className="font-medium text-gray-900 dark:text-white">
                   {selectedPlan.classSubject?.class?.name} -{' '}
                   {selectedPlan.classSubject?.subject?.name}
                 </p>
               </div>
               <div>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Período</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  Ano letivo
+                </p>
                 <p className="font-medium text-gray-900 dark:text-white">
-                  {new Date(selectedPlan.startDate).toLocaleDateString('pt-BR')} -{' '}
-                  {new Date(selectedPlan.endDate).toLocaleDateString('pt-BR')}
+                  {selectedPlan.academicYear?.name ||
+                    selectedPlan.academicYear?.year ||
+                    'Ano letivo'}
+                  {selectedPlan.academicPeriod?.name
+                    ? ` • ${selectedPlan.academicPeriod.name}`
+                    : ''}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  Vigência
+                </p>
+                <p className="font-medium text-gray-900 dark:text-white">
+                  {new Date(selectedPlan.startDate).toLocaleDateString('pt-BR')}{' '}
+                  - {new Date(selectedPlan.endDate).toLocaleDateString('pt-BR')}
                 </p>
               </div>
             </div>
 
             <div>
-              <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Descrição</h3>
+              <h3 className="font-semibold text-gray-900 dark:text-white mb-2">
+                Descrição
+              </h3>
               <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
                 {selectedPlan.description}
               </p>
@@ -567,6 +661,49 @@ export default function CoordinatorLessonPlansPage() {
               </p>
             </div>
 
+            {!selectedPlan.academicPeriodId &&
+            selectedPlan.periodPlans?.length ? (
+              <section className="space-y-3">
+                <h3 className="font-semibold text-gray-900 dark:text-white">
+                  Planejamento por período
+                </h3>
+                {selectedPlan.periodPlans.map((section, index) => {
+                  const period = academicPeriods.find(
+                    (item) => item.id === section.academicPeriodId,
+                  );
+
+                  return (
+                    <div
+                      key={section.academicPeriodId}
+                      className="rounded-md border border-[#e3e5e9] p-4 dark:border-gray-700"
+                    >
+                      <h4 className="mb-3 font-medium text-gray-900 dark:text-white">
+                        {period?.name || `Período ${index + 1}`}
+                      </h4>
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                            Objetivos de aprendizagem
+                          </p>
+                          <p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-gray-300">
+                            {section.objectives}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                            Conteúdos previstos
+                          </p>
+                          <p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-gray-300">
+                            {section.content}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </section>
+            ) : null}
+
             <div>
               <h3 className="font-semibold text-gray-900 dark:text-white mb-2">
                 Conteúdo Programático
@@ -577,7 +714,9 @@ export default function CoordinatorLessonPlansPage() {
             </div>
 
             <div>
-              <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Metodologia</h3>
+              <h3 className="font-semibold text-gray-900 dark:text-white mb-2">
+                Metodologia
+              </h3>
               <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
                 {selectedPlan.methodology}
               </p>
@@ -593,7 +732,9 @@ export default function CoordinatorLessonPlansPage() {
             </div>
 
             <div>
-              <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Avaliação</h3>
+              <h3 className="font-semibold text-gray-900 dark:text-white mb-2">
+                Avaliação
+              </h3>
               <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
                 {selectedPlan.assessment}
               </p>
@@ -601,7 +742,9 @@ export default function CoordinatorLessonPlansPage() {
 
             {selectedPlan.observations && (
               <div>
-                <h3 className="font-semibold text-gray-900 dark:text-white mb-2">Observações</h3>
+                <h3 className="font-semibold text-gray-900 dark:text-white mb-2">
+                  Observações
+                </h3>
                 <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
                   {selectedPlan.observations}
                 </p>

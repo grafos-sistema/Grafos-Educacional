@@ -6,7 +6,26 @@ import {
   IsString,
   MaxLength,
   IsOptional,
+  IsArray,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+
+export class LessonPlanPeriodSectionDto {
+  @ApiProperty({ description: 'Período acadêmico incluído no plano anual' })
+  @IsUUID('4', { message: 'Período do planejamento inválido' })
+  academicPeriodId: string;
+
+  @ApiProperty({ description: 'Objetivos de aprendizagem do período' })
+  @IsNotEmpty({ message: 'Informe os objetivos deste período' })
+  @IsString()
+  objectives: string;
+
+  @ApiProperty({ description: 'Conteúdos programáticos do período' })
+  @IsNotEmpty({ message: 'Informe os conteúdos deste período' })
+  @IsString()
+  content: string;
+}
 
 export class CreateLessonPlanDto {
   @ApiProperty({
@@ -21,9 +40,28 @@ export class CreateLessonPlanDto {
     description: 'ID do período letivo',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
-  @IsNotEmpty({ message: 'ID do período letivo é obrigatório' })
+  @IsOptional()
   @IsUUID('4', { message: 'ID do período letivo inválido' })
-  academicPeriodId: string;
+  academicPeriodId?: string;
+
+  @ApiProperty({
+    description: 'ID do ano letivo do plano anual',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID('4', { message: 'ID do ano letivo inválido' })
+  academicYearId?: string;
+
+  @ApiProperty({
+    description: 'Planejamento detalhado por período acadêmico',
+    type: [LessonPlanPeriodSectionDto],
+    required: false,
+  })
+  @IsOptional()
+  @IsArray({ message: 'Os detalhes por período devem ser uma lista' })
+  @ValidateNested({ each: true })
+  @Type(() => LessonPlanPeriodSectionDto)
+  periodPlans?: LessonPlanPeriodSectionDto[];
 
   @ApiProperty({
     description: 'ID do professor',
@@ -70,6 +108,15 @@ export class CreateLessonPlanDto {
   objectives: string;
 
   @ApiProperty({
+    description: 'Conteúdo programático geral do plano',
+    required: false,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsString({ message: 'Conteúdo programático deve ser um texto' })
+  content?: string;
+
+  @ApiProperty({
     description: 'Metodologia de ensino',
     example:
       'Aulas expositivas, resolução de exercícios em grupo, uso de recursos audiovisuais.',
@@ -100,6 +147,15 @@ export class CreateLessonPlanDto {
   @IsOptional()
   @IsString({ message: 'Avaliação deve ser um texto' })
   evaluation?: string;
+
+  @ApiProperty({
+    description: 'Observações adicionais do planejamento',
+    required: false,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsString({ message: 'Observações devem ser um texto' })
+  observations?: string;
 
   @ApiProperty({
     description: 'Data de início do plano',

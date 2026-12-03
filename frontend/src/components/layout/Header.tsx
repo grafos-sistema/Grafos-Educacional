@@ -71,7 +71,7 @@ export function Header({ title }: HeaderProps) {
     : '/configuracoes';
 
   return (
-    <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center gap-x-4 border-b border-secondary-200 bg-white px-4 shadow-sm sm:gap-x-6 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center gap-x-4 border-b border-secondary-200 bg-white pl-14 pr-4 shadow-sm sm:gap-x-6 sm:pr-6 lg:px-8">
       {/* Institutional logos replace Grafos branding for school users */}
       {useInstitutionBranding ? (
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
