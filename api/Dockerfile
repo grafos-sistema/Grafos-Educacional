@@ -31,22 +31,26 @@ RUN apk upgrade --no-cache \
       font-noto \
       font-noto-cjk \
       font-noto-emoji \
-  && npm install --global npm@12.0.2 \
+  && npm install --global npm@12.2.3 \
   && mkdir -p /tmp/npm-security \
   && npm install --prefix /tmp/npm-security --omit=dev --no-save \
-      brace-expansion@5.0.9 \
+      brace-expansion@5.0.11 \
       ip-address@10.5.0 \
-      tar@7.5.21 \
+      tar@7.5.24 \
+      undici@6.29.1 \
   && rm -rf \
       /usr/local/lib/node_modules/npm/node_modules/brace-expansion \
       /usr/local/lib/node_modules/npm/node_modules/ip-address \
       /usr/local/lib/node_modules/npm/node_modules/tar \
+      /usr/local/lib/node_modules/npm/node_modules/undici \
   && cp -R /tmp/npm-security/node_modules/brace-expansion \
       /usr/local/lib/node_modules/npm/node_modules/brace-expansion \
   && cp -R /tmp/npm-security/node_modules/ip-address \
       /usr/local/lib/node_modules/npm/node_modules/ip-address \
   && cp -R /tmp/npm-security/node_modules/tar \
       /usr/local/lib/node_modules/npm/node_modules/tar \
+  && cp -R /tmp/npm-security/node_modules/undici \
+      /usr/local/lib/node_modules/npm/node_modules/undici \
   && npm cache clean --force \
   && rm -rf /root/.npm /tmp/*
 

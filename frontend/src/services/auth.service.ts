@@ -133,7 +133,7 @@ export const authService = {
           `/auth/unit-access/${encodeURIComponent(schoolContext.municipalitySlug)}/${encodeURIComponent(schoolContext.unitSlug)}`,
           { headers: { 'x-skip-error-toast': '1' } },
         );
-        selectedUnitId = access.unitId;
+        selectedUnitId = access.data.unitId;
       } catch {
         await clearRejectedLoginSession();
         throw new Error(
