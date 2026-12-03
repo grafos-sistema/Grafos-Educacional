@@ -193,6 +193,7 @@ export class InstitutionsService {
       select: {
         id: true,
         name: true,
+        displayName: true,
         slug: true,
         email: true,
         phone: true,
@@ -218,6 +219,95 @@ export class InstitutionsService {
     }
 
     return institution;
+  }
+
+  async findPublicUnitsByInstitutionSlug(slug: string, search?: string) {
+    const institution = await this.findBySlug(slug);
+    const normalizedSearch = search?.trim().slice(0, 100);
+
+    const units = await this.prisma.institutionUnit.findMany({
+      where: {
+        institutionId: institution.id,
+        isActive: true,
+        slug: { not: null },
+        ...(normalizedSearch
+          ? {
+              OR: [
+                { name: { contains: normalizedSearch, mode: 'insensitive' } },
+                {
+                  displayName: {
+                    contains: normalizedSearch,
+                    mode: 'insensitive',
+                  },
+                },
+                { code: { contains: normalizedSearch, mode: 'insensitive' } },
+                {
+                  inepCode: {
+                    contains: normalizedSearch,
+                    mode: 'insensitive',
+                  },
+                },
+                { city: { contains: normalizedSearch, mode: 'insensitive' } },
+              ],
+            }
+          : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        displayName: true,
+        slug: true,
+        code: true,
+        inepCode: true,
+        type: true,
+        city: true,
+        state: true,
+        logo: true,
+      },
+      orderBy: [{ displayName: 'asc' }, { name: 'asc' }],
+      take: 250,
+    });
+
+    return units.filter((unit) => Boolean(unit.slug?.trim()));
+  }
+
+  async findPublicUnitBySlug(institutionSlug: string, unitSlug: string) {
+    const institution = await this.findBySlug(institutionSlug);
+    const unit = await this.prisma.institutionUnit.findFirst({
+      where: {
+        institutionId: institution.id,
+        slug: unitSlug,
+        isActive: true,
+      },
+      select: {
+        id: true,
+        name: true,
+        displayName: true,
+        slug: true,
+        type: true,
+        city: true,
+        state: true,
+        logo: true,
+      },
+    });
+
+    if (!unit) {
+      throw new NotFoundException('Escola não encontrada ou inativa');
+    }
+
+    return {
+      ...unit,
+      institution: {
+        id: institution.id,
+        name: institution.name,
+        displayName: institution.displayName,
+        slug: institution.slug,
+        city: institution.city,
+        state: institution.state,
+        logo: institution.logo,
+        semedLogo: institution.semedLogo,
+      },
+    };
   }
 
   /**

@@ -2,6 +2,10 @@ import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@supabase/supabase-js';
+import { getApiBaseUrl } from '@/lib/api-url';
+import InstitutionUnitSearch, {
+  type InstitutionUnitSummary,
+} from './InstitutionUnitSearch';
 import {
   AcademicCapIcon,
   ChartBarIcon,
@@ -56,6 +60,24 @@ async function getInstitution(slug: string): Promise<Institution | null> {
   }
 }
 
+async function getInstitutionUnits(slug: string): Promise<InstitutionUnitSummary[]> {
+  const apiBaseUrl = getApiBaseUrl() || process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, '');
+  if (!apiBaseUrl) return [];
+
+  try {
+    const response = await fetch(
+      `${apiBaseUrl}/institutions/slug/${encodeURIComponent(slug)}/units`,
+      { cache: 'no-store' },
+    );
+    if (!response.ok) return [];
+
+    const units = (await response.json()) as InstitutionUnitSummary[];
+    return Array.isArray(units) ? units : [];
+  } catch {
+    return [];
+  }
+}
+
 // Metadata dinâmica por instituição para SEO
 export async function generateMetadata({ params }: { params: Promise<{ institution: string }> }): Promise<Metadata> {
   const { institution: institutionSlug } = await params;
@@ -88,7 +110,7 @@ export async function generateMetadata({ params }: { params: Promise<{ instituti
     openGraph: {
       title,
       description,
-      url: `https://grafoseducacional.com.br/${institutionSlug}`,
+      url: `https://${institutionSlug}.grafoseducacional.com.br`,
       siteName: institutionTitle,
       locale: 'pt_BR',
       type: 'website',
@@ -108,7 +130,7 @@ export async function generateMetadata({ params }: { params: Promise<{ instituti
       images: institution.logo ? [institution.logo] : [],
     },
     alternates: {
-      canonical: `https://grafoseducacional.com.br/${institutionSlug}`,
+      canonical: `https://${institutionSlug}.grafoseducacional.com.br`,
     },
   };
 }
@@ -123,6 +145,7 @@ export default async function InstitutionPage({ params }: { params: Promise<{ in
   }
 
   const institutionTitle = institution.displayName || institution.name;
+  const units = await getInstitutionUnits(institutionSlug);
 
   // Schema.org JSON-LD para SEO
   const organizationSchema = {
@@ -130,7 +153,7 @@ export default async function InstitutionPage({ params }: { params: Promise<{ in
     '@type': 'EducationalOrganization',
     name: institutionTitle,
     description: institution.description,
-    url: `https://grafoseducacional.com.br/${institutionSlug}`,
+    url: `https://${institutionSlug}.grafoseducacional.com.br`,
     logo: institution.logo,
     address: {
       '@type': 'PostalAddress',
@@ -177,14 +200,14 @@ export default async function InstitutionPage({ params }: { params: Promise<{ in
               </p>
               <div className="flex gap-4 justify-center flex-wrap">
                 <Link
-                  href={`/login/${institutionSlug}`}
+                  href="#buscar-escola"
                   className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-blue-700 bg-white hover:bg-blue-50 transition-colors"
                 >
-                  Acessar Portal
+                  Encontrar minha escola
                   <ArrowRightIcon className="ml-2 h-5 w-5" />
                 </Link>
                 <Link
-                  href={`/${institutionSlug}/sobre`}
+                  href="#sobre"
                   className="inline-flex items-center px-6 py-3 border-2 border-white text-base font-medium rounded-md text-white hover:bg-blue-700 transition-colors"
                 >
                   Saiba Mais
@@ -194,8 +217,10 @@ export default async function InstitutionPage({ params }: { params: Promise<{ in
           </div>
         </header>
 
+        <InstitutionUnitSearch municipalityName={institutionTitle} units={units} />
+
         {/* Features Section */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        <section id="sobre" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
           <h2 className="text-3xl font-bold text-gray-900 text-center mb-12">
             Portal do Aluno e Responsáveis
           </h2>

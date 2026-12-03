@@ -6,6 +6,7 @@ import {
 } from '@/lib/auth-profile';
 import { supabase } from '@/lib/supabase';
 import { AuthResponse, LoginCredentials, User, PublicRegisterData } from '@/types/user.types';
+import { useAuthStore } from '@/stores/authStore';
 
 export interface UserInstitutionOption {
   id: string;
@@ -15,6 +16,11 @@ export interface UserInstitutionOption {
   isActive: boolean;
   isPrimary: boolean;
   isCurrent: boolean;
+}
+
+export interface SchoolLoginContext {
+  municipalitySlug: string;
+  unitSlug: string;
 }
 
 const getMunicipalitySlugFromHost = (): string | null => {
@@ -33,6 +39,16 @@ const getMunicipalitySlugFromHost = (): string | null => {
   return slug;
 };
 
+async function clearRejectedLoginSession() {
+  try {
+    await supabase.auth.signOut();
+  } catch {
+    // Limpa o estado local mesmo quando o Supabase não responde ao sign-out.
+  }
+  clearCurrentUserProfileCache();
+  useAuthStore.getState().logout();
+}
+
 export const authService = {
   /**
    * Public self-registration
@@ -49,7 +65,10 @@ export const authService = {
   /**
    * Login user with email and password
    */
-  async login(credentials: LoginCredentials): Promise<AuthResponse> {
+  async login(
+    credentials: LoginCredentials,
+    schoolContext?: SchoolLoginContext,
+  ): Promise<AuthResponse> {
     const { data, error } = await supabase.auth.signInWithPassword({
       email: credentials.email,
       password: credentials.password,
@@ -71,15 +90,11 @@ export const authService = {
 
     const user = await fetchCurrentUserProfile({ forceRefresh: true });
     const municipalitySlug = getMunicipalitySlugFromHost();
+    let selectedUnitId: string | undefined;
 
     if (municipalitySlug) {
       if (user.role === 'SUPER_ADMIN_GLOBAL') {
-        try {
-          await supabase.auth.signOut();
-        } catch {
-          // The local profile is cleared even if Supabase sign-out is unavailable.
-        }
-        clearCurrentUserProfileCache();
+        await clearRejectedLoginSession();
         throw new Error(
           'O Super Admin Global deve acessar pelo domínio principal do Grafos.',
         );
@@ -94,12 +109,7 @@ export const authService = {
           throw new Error('Sua conta não está vinculada a este município.');
         }
       } catch (institutionError) {
-        try {
-          await supabase.auth.signOut();
-        } catch {
-          // Prevent a failed sign-out request from hiding the access error.
-        }
-        clearCurrentUserProfileCache();
+        await clearRejectedLoginSession();
         const status = (institutionError as { response?: { status?: number } })
           ?.response?.status;
         if (status === 403) {
@@ -109,10 +119,34 @@ export const authService = {
       }
     }
 
+    if (schoolContext) {
+      if (
+        !municipalitySlug ||
+        municipalitySlug !== schoolContext.municipalitySlug.toLowerCase()
+      ) {
+        await clearRejectedLoginSession();
+        throw new Error('A escola selecionada não pertence a este portal municipal.');
+      }
+
+      try {
+        const access = await api.get<{ unitId: string }>(
+          `/auth/unit-access/${encodeURIComponent(schoolContext.municipalitySlug)}/${encodeURIComponent(schoolContext.unitSlug)}`,
+          { headers: { 'x-skip-error-toast': '1' } },
+        );
+        selectedUnitId = access.unitId;
+      } catch {
+        await clearRejectedLoginSession();
+        throw new Error(
+          'Sua conta não está vinculada à escola selecionada. Confira a escola escolhida ou fale com a secretaria.',
+        );
+      }
+    }
+
     return {
       accessToken: data.session.access_token,
       refreshToken: data.session.refresh_token,
       user,
+      ...(selectedUnitId ? { selectedUnitId } : {}),
     };
   },
 

@@ -458,6 +458,150 @@ export class AuthService {
     }
   }
 
+  async getUserUnitAccess(
+    userId: string,
+    role: UserRole,
+    municipalitySlug: string,
+    unitSlug: string,
+  ) {
+    const institution = await this.prisma.institution.findFirst({
+      where: { slug: municipalitySlug, isActive: true },
+      select: { id: true },
+    });
+
+    if (!institution) {
+      throw new NotFoundException('Município não encontrado ou inativo');
+    }
+
+    const unit = await this.prisma.institutionUnit.findFirst({
+      where: {
+        institutionId: institution.id,
+        slug: unitSlug,
+        isActive: true,
+      },
+      select: {
+        id: true,
+        name: true,
+        displayName: true,
+        slug: true,
+        directorUserId: true,
+      },
+    });
+
+    if (!unit) {
+      throw new NotFoundException('Escola não encontrada ou inativa');
+    }
+
+    const unitLink = await this.prisma.userUnit.findFirst({
+      where: { userId, unitId: unit.id, isActive: true },
+      select: { id: true },
+    });
+
+    const [studentEnrollment, teacherAssignment, parentEnrollment] =
+      await Promise.all([
+        this.prisma.student.findFirst({
+          where: {
+            userId,
+            isActive: true,
+            classEnrollments: {
+              some: {
+                isActive: true,
+                class: {
+                  isActive: true,
+                  academicYear: { unitId: unit.id, isActive: true },
+                },
+              },
+            },
+          },
+          select: { id: true },
+        }),
+        this.prisma.teacher.findFirst({
+          where: {
+            userId,
+            isActive: true,
+            OR: [
+              {
+                classSubjects: {
+                  some: {
+                    class: {
+                      isActive: true,
+                      academicYear: { unitId: unit.id, isActive: true },
+                    },
+                  },
+                },
+              },
+              {
+                mainClasses: {
+                  some: {
+                    isActive: true,
+                    academicYear: { unitId: unit.id, isActive: true },
+                  },
+                },
+              },
+            ],
+          },
+          select: { id: true },
+        }),
+        this.prisma.parent.findFirst({
+          where: {
+            userId,
+            isActive: true,
+            children: {
+              some: {
+                student: {
+                  isActive: true,
+                  classEnrollments: {
+                    some: {
+                      isActive: true,
+                      class: {
+                        isActive: true,
+                        academicYear: { unitId: unit.id, isActive: true },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          select: { id: true },
+        }),
+      ]);
+
+    const unitLinkCount = await this.prisma.userUnit.count({
+      where: {
+        userId,
+        isActive: true,
+        unit: { institutionId: institution.id },
+      },
+    });
+    const hasInstitutionWideRole =
+      role === UserRole.SUPER_ADMIN || role === UserRole.INSTITUTION_ADMIN;
+    const isInstitutionCoordinator =
+      role === UserRole.COORDINATOR && unitLinkCount === 0;
+    const hasRoleBasedAccess = Boolean(
+      studentEnrollment || teacherAssignment || parentEnrollment,
+    );
+
+    if (
+      !unitLink &&
+      unit.directorUserId !== userId &&
+      !hasInstitutionWideRole &&
+      !isInstitutionCoordinator &&
+      !hasRoleBasedAccess
+    ) {
+      throw new ForbiddenException(
+        'Sua conta não está vinculada à escola selecionada.',
+      );
+    }
+
+    return {
+      unitId: unit.id,
+      institutionId: institution.id,
+      name: unit.displayName || unit.name,
+      slug: unit.slug,
+    };
+  }
+
   /**
    * Obtém o perfil completo do usuário com instituições
    */

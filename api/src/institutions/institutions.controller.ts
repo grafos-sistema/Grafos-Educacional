@@ -74,6 +74,35 @@ Endpoint público para listar apenas instituições ativas.
     return this.institutionsService.findAllActive();
   }
 
+  @Get('slug/:slug/units')
+  @Public()
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Listar unidades ativas de um município (público)',
+  })
+  findPublicUnitsByInstitutionSlug(
+    @Param('slug') slug: string,
+    @Query('search') search?: string,
+  ) {
+    return this.institutionsService.findPublicUnitsByInstitutionSlug(
+      slug,
+      search,
+    );
+  }
+
+  @Get('slug/:slug/units/:unitSlug')
+  @Public()
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Buscar unidade ativa de um município pelo slug (público)',
+  })
+  findPublicUnitBySlug(
+    @Param('slug') slug: string,
+    @Param('unitSlug') unitSlug: string,
+  ) {
+    return this.institutionsService.findPublicUnitBySlug(slug, unitSlug);
+  }
+
   @Post()
   @UseGuards(SuperAdminGuard)
   @Roles(UserRole.SUPER_ADMIN_GLOBAL)

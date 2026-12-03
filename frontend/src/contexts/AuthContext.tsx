@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { authService } from '@/services/auth.service';
+import { authService, type SchoolLoginContext } from '@/services/auth.service';
 import { useAuthStore } from '@/stores/authStore';
 import { User, LoginCredentials } from '@/types/user.types';
 import { clientCookies } from '@/lib/cookies';
@@ -12,7 +12,10 @@ interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (credentials: LoginCredentials) => Promise<void>;
+  login: (
+    credentials: LoginCredentials,
+    schoolContext?: SchoolLoginContext,
+  ) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -133,10 +136,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [isInitialized, storeLogin, storeLogout, setLoading]);
 
-  const login = async (credentials: LoginCredentials) => {
+  const login = async (
+    credentials: LoginCredentials,
+    schoolContext?: SchoolLoginContext,
+  ) => {
     try {
       setLoading(true);
-      const response = await authService.login(credentials);
+      const response = await authService.login(credentials, schoolContext);
       const currentPath = window.location.pathname;
 
       if (response.user.role === 'SUPER_ADMIN_GLOBAL' && currentPath !== '/security') {
@@ -155,6 +161,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       // Store user and tokens
       storeLogin(response.user, response.accessToken, response.refreshToken);
+      if (response.selectedUnitId) {
+        useAuthStore.getState().setInstitutionUnitFilterId(response.selectedUnitId);
+      }
 
       if (response.user.mustChangePassword) {
         router.push('/reset-password');

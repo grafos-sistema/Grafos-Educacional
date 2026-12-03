@@ -170,6 +170,7 @@ export interface AuthResponse {
   accessToken: string;
   refreshToken: string;
   user: User;
+  selectedUnitId?: string;
 }
 
 export interface LoginCredentials {

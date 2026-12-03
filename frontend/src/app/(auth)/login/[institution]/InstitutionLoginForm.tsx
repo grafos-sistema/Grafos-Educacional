@@ -11,20 +11,31 @@ import { useAccessibleForm } from '@/hooks/useAccessibleForm';
 interface Institution {
   id: string;
   name: string;
+  displayName?: string | null;
   slug: string;
-  email?: string;
-  phone?: string;
-  city?: string;
-  state?: string;
-  logo?: string;
-  semedLogo?: string;
+  email?: string | null;
+  phone?: string | null;
+  city?: string | null;
+  state?: string | null;
+  logo?: string | null;
+  semedLogo?: string | null;
+}
+
+interface SelectedUnit {
+  id: string;
+  name: string;
+  slug: string;
 }
 
 interface InstitutionLoginFormProps {
   institution: Institution;
+  selectedUnit?: SelectedUnit;
 }
 
-export default function InstitutionLoginForm({ institution }: InstitutionLoginFormProps) {
+export default function InstitutionLoginForm({
+  institution,
+  selectedUnit,
+}: InstitutionLoginFormProps) {
   const { login } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const { getFieldProps, getInputProps } = useAccessibleForm('login');
@@ -38,7 +49,15 @@ export default function InstitutionLoginForm({ institution }: InstitutionLoginFo
     onSubmitSuccess: async (data) => {
       setIsLoading(true);
       try {
-        await login(data);
+        await login(
+          data,
+          selectedUnit
+            ? {
+                municipalitySlug: institution.slug,
+                unitSlug: selectedUnit.slug,
+              }
+            : undefined,
+        );
       } finally {
         setIsLoading(false);
       }
@@ -52,13 +71,13 @@ export default function InstitutionLoginForm({ institution }: InstitutionLoginFo
         <div className="mx-auto w-full max-w-sm lg:w-96">
           {/* Back to institution home */}
           <Link
-            href={`/${institution.slug}`}
+            href={selectedUnit ? '/' : `/${institution.slug}`}
             className="inline-flex items-center text-sm text-secondary-600 hover:text-primary-600 mb-8 transition-colors"
           >
             <svg className="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
             </svg>
-            Voltar para {institution.name}
+            Voltar para {institution.displayName || institution.name}
           </Link>
 
           {/* Institution Logo/Name */}
@@ -74,9 +93,12 @@ export default function InstitutionLoginForm({ institution }: InstitutionLoginFo
               </div>
             )}
             <div>
-              <h1 className="text-2xl font-bold text-secondary-900">{institution.name}</h1>
+              <h1 className="text-2xl font-bold text-secondary-900">
+                {selectedUnit?.name || institution.displayName || institution.name}
+              </h1>
               {institution.city && institution.state && (
                 <p className="text-sm text-secondary-500">
+                  {selectedUnit ? `${institution.displayName || institution.name} · ` : ''}
                   {institution.city} - {institution.state}
                 </p>
               )}
@@ -256,7 +278,7 @@ export default function InstitutionLoginForm({ institution }: InstitutionLoginFo
               <AcademicCapIcon className="h-24 w-24 text-white/90 mx-auto mb-8" />
             )}
             <h2 className="text-4xl font-bold text-white mb-4">
-              {institution.name}
+              {selectedUnit?.name || institution.displayName || institution.name}
             </h2>
             <p className="text-xl text-primary-100 mb-4">
               Portal Educacional

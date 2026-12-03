@@ -15,6 +15,7 @@ const publicRoutes = [
   '/reset-password',
   '/select-profile', // Allow profile selection after login
   '/institutions', // Public institution selection page for municipality deployments
+  '/escola', // Login da unidade selecionada no portal municipal
   '/register', // Public registration page
   '/pending-approval',
 ];
@@ -89,6 +90,8 @@ export function middleware(request: NextRequest) {
   const tenantSlug = isTenantHost
     ? normalizedHost.slice(0, -(`.${appDomain}`).length)
     : '';
+  const isTenantSchoolLogin =
+    isTenantHost && /^\/escola\/[^/]+\/login\/?$/.test(incomingPathname);
   const isDocumentationPath =
     incomingPathname === '/documentacao' || incomingPathname.startsWith('/documentacao/');
 
@@ -103,10 +106,16 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(docsUrl);
   }
 
-  const tenantPathname = isTenantHost &&
-    (incomingPathname === '/' || incomingPathname === '/login' || incomingPathname === '/login/' || incomingPathname === '/login/gestao')
-    ? incomingPathname === '/' ? `/${tenantSlug}` : `/login/${tenantSlug}`
-    : incomingPathname;
+  // No subdomínio municipal, o acesso ao portal começa pela escolha da escola.
+  // Evita que as antigas rotas de login da instituição ignorem a unidade escolhida.
+  if (isTenantHost && /^\/login(?:\/|$)/.test(incomingPathname)) {
+    return NextResponse.redirect(new URL('/', request.url));
+  }
+
+  const tenantPathname =
+    isTenantHost && incomingPathname === '/'
+      ? `/${tenantSlug}`
+      : incomingPathname;
 
   const pathname = isDocsHost
     ? incomingPathname === '/' || incomingPathname === '/documentacao' || incomingPathname === '/documentacao/login'
@@ -134,14 +143,16 @@ export function middleware(request: NextRequest) {
   const isPublicRoute =
     (isDocsHost && (pathname === '/documentacao' || pathname.startsWith('/documentacao/'))) ||
     isTenantLanding ||
+    isTenantSchoolLogin ||
     (isSecurityRoute && isMainDomain) ||
     publicRoutes.some((route) => pathname === route || pathname.startsWith(route + '/'));
   const isAuthRoute = authRoutes.some((route) => pathname === route || pathname.startsWith(route + '/'));
+  const isEffectiveAuthRoute = isAuthRoute || isTenantSchoolLogin;
 
   const userRole = roleFromCookie;
 
   // If user is authenticated and trying to access auth pages, redirect based on role
-  if (accessToken && userRole && isAuthRoute) {
+  if (accessToken && userRole && isEffectiveAuthRoute) {
     const redirectPath = getRedirectPathByRole(userRole);
     return NextResponse.redirect(new URL(redirectPath, request.url));
   }

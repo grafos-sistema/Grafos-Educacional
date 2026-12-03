@@ -269,6 +269,26 @@ Retorna todas as instituições às quais o usuário tem acesso.
     return this.authService.getUserInstitutions(user.userId);
   }
 
+  @Get('unit-access/:municipalitySlug/:unitSlug')
+  @ApiAuth()
+  @ApiOperation({
+    summary: 'Validar acesso do usuário à escola selecionada',
+  })
+  @ApiOkResponse({ description: 'Acesso à unidade confirmado' })
+  @ApiStandardResponses()
+  async getUnitAccess(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('municipalitySlug') municipalitySlug: string,
+    @Param('unitSlug') unitSlug: string,
+  ) {
+    return this.authService.getUserUnitAccess(
+      user.userId,
+      user.role,
+      municipalitySlug,
+      unitSlug,
+    );
+  }
+
   @Post('switch-institution')
   @HttpCode(HttpStatus.OK)
   @ApiAuth()
