@@ -90,6 +90,17 @@ export function middleware(request: NextRequest) {
   const tenantSlug = isTenantHost
     ? normalizedHost.slice(0, -(`.${appDomain}`).length)
     : '';
+  const tenantSchoolPath =
+    isTenantHost && /^\/escola\/[^/]+\/?$/.test(incomingPathname);
+
+  // O endereço público da unidade deve sempre levar ao login da própria escola.
+  // Mantém os parâmetros da URL, por exemplo para preservar retornos de login.
+  if (tenantSchoolPath) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = `${incomingPathname.replace(/\/$/, '')}/login`;
+    return NextResponse.redirect(loginUrl);
+  }
+
   const isTenantSchoolLogin =
     isTenantHost && /^\/escola\/[^/]+\/login\/?$/.test(incomingPathname);
   const isDocumentationPath =
