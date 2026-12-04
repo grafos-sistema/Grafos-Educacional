@@ -14,6 +14,7 @@ export interface MunicipalityConfig {
   
   // Recursos visuais
   logo: string;
+  semedLogo?: string;
   coatOfArms?: string;
   
   // Cores
@@ -78,6 +79,7 @@ export function getMunicipalityConfig(): MunicipalityConfig {
     state: process.env.NEXT_PUBLIC_MUNICIPALITY_STATE || DEFAULT_CONFIG.state,
     slogan: process.env.NEXT_PUBLIC_MUNICIPALITY_SLOGAN || DEFAULT_CONFIG.slogan,
     logo: process.env.NEXT_PUBLIC_MUNICIPALITY_LOGO || DEFAULT_CONFIG.logo,
+    semedLogo: process.env.NEXT_PUBLIC_MUNICIPALITY_SEMED_LOGO,
     coatOfArms: process.env.NEXT_PUBLIC_MUNICIPALITY_COAT_OF_ARMS,
     colors: {
       primary: process.env.NEXT_PUBLIC_PRIMARY_COLOR || DEFAULT_CONFIG.colors.primary,
