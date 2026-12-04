@@ -8,6 +8,9 @@ interface PublicUnitLoginData {
   name: string;
   displayName?: string | null;
   slug: string;
+  city?: string | null;
+  state?: string | null;
+  bannerImage?: string | null;
   institution: {
     id: string;
     name: string;
@@ -88,6 +91,9 @@ export default async function SchoolLoginPage({
         id: unit.id,
         name: unit.displayName || unit.name,
         slug: unit.slug,
+        city: unit.city || unit.institution.city,
+        state: unit.state || unit.institution.state,
+        bannerImage: unit.bannerImage,
       }}
     />
   );

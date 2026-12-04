@@ -55,6 +55,7 @@ export interface InstitutionUnit {
   educationLevels?: string[];
   shifts?: string[];
   logo?: string;
+  bannerImage?: string;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -81,6 +82,7 @@ export interface CreateInstitutionUnitDto {
   educationLevels?: string[];
   shifts?: string[];
   logo?: string;
+  bannerImage?: string;
   isActive?: boolean;
 }
 

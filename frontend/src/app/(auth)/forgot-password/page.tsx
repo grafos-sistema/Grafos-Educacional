@@ -4,10 +4,10 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { ArrowLeftIcon, EnvelopeIcon } from '@heroicons/react/24/outline';
 import { authService } from '@/services/auth.service';
 import { forgotPasswordSchema, type ForgotPasswordFormData } from '@/lib/validations/auth';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
+import styles from '@/components/auth/PasswordRecovery.module.css';
 
 export default function ForgotPasswordPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -31,58 +31,78 @@ export default function ForgotPasswordPage() {
       await authService.requestPasswordReset(data.email);
 
       setSuccessMessage(
-        'Se o email existir em nossa base, voce recebera um link para redefinir sua senha em alguns minutos.'
+        'Se o e-mail existir em nossa base, você receberá um link para redefinir sua senha em alguns minutos.'
       );
-    } catch (error: any) {
-      setErrorMessage(error?.message || 'Nao foi possivel solicitar a redefinicao de senha.');
+    } catch (error: unknown) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Não foi possível solicitar a redefinição de senha.'
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 to-secondary-50 dark:from-gray-900 dark:to-gray-800 px-4 py-12">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl dark:bg-gray-800">
-        <div className="mb-8 text-center">
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Esqueceu sua senha?</h1>
-          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-            Informe seu email para receber um link de redefinicao.
-          </p>
-        </div>
+    <main className={styles.recoveryPage} id="main-content">
+      <div className={styles.recoveryShell}>
+        <section className={styles.formPanel} aria-labelledby="recovery-title">
+          <div className={styles.topBar}>
+            <Link className={styles.backLink} href="/login">
+              <ArrowLeftIcon aria-hidden="true" />
+              <span>Voltar ao login</span>
+            </Link>
+          </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-          {successMessage && (
-            <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-300">
-              {successMessage}
-            </div>
-          )}
+          <div className={styles.formContent}>
+            <p className={styles.eyebrow}>RECUPERAÇÃO DE ACESSO</p>
+            <h1 id="recovery-title">Esqueceu a senha?</h1>
+            <p className={styles.introCopy}>
+              Informe o e-mail da sua conta. Se ele estiver cadastrado, enviaremos as instruções para criar uma nova senha.
+            </p>
 
-          {errorMessage && (
-            <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
-              {errorMessage}
-            </div>
-          )}
+            {successMessage && (
+              <p className={`${styles.statusMessage} ${styles.successMessage}`} role="status" aria-live="polite">
+                {successMessage}
+              </p>
+            )}
+            {errorMessage && (
+              <p className={`${styles.statusMessage} ${styles.errorMessage}`} role="alert">
+                {errorMessage}
+              </p>
+            )}
 
-          <Input
-            label="Email"
-            type="email"
-            autoComplete="email"
-            {...register('email')}
-            error={errors.email?.message}
-            required
-          />
-
-          <Button type="submit" className="w-full" isLoading={isSubmitting}>
-            Enviar link de redefinicao
-          </Button>
-        </form>
-
-        <div className="mt-6 text-center text-sm">
-          <Link href="/login" className="font-medium text-primary-600 hover:text-primary-500">
-            Voltar para o login
-          </Link>
-        </div>
+            <form className={styles.recoveryForm} onSubmit={handleSubmit(onSubmit)}>
+              <label className={styles.emailField} htmlFor="recovery-email">
+                E-mail
+              </label>
+              <span className={styles.inputShell}>
+                <EnvelopeIcon aria-hidden="true" />
+                <input
+                  id="recovery-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="seu@email.com"
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? 'recovery-email-error' : undefined}
+                  {...register('email')}
+                  required
+                />
+              </span>
+              {errors.email?.message && (
+                <p id="recovery-email-error" className={styles.fieldError} role="alert">
+                  {errors.email.message}
+                </p>
+              )}
+              <button className={styles.submitButton} type="submit" disabled={isSubmitting}>
+                {isSubmitting ? 'Enviando…' : 'Enviar link de recuperação'}
+              </button>
+              <p className={styles.privacyNote}>
+                Por segurança, a confirmação não revela se um e-mail está ou não associado a uma conta.
+              </p>
+            </form>
+          </div>
+        </section>
       </div>
-    </div>
+    </main>
   );
 }

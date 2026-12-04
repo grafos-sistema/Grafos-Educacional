@@ -19,7 +19,7 @@ export interface PublicInstitution {
 const INSTITUTION_COLUMNS =
   'id, name, displayName, slug, cnpj, ibgeCode, email, phone, website, address, numero, complemento, city, state, country, zipCode, logo, semedLogo, academicSettings, brandPrimaryColor, brandSecondaryColor, isActive, createdAt, updatedAt';
 const INSTITUTION_UNIT_COLUMNS =
-  'id, institutionId, name, displayName, code, inepCode, slug, type, managerName, directorUserId, address, numero, complemento, city, state, zipCode, phone, email, educationLevels, shifts, logo, isActive, createdAt, updatedAt';
+  'id, institutionId, name, displayName, code, inepCode, slug, type, managerName, directorUserId, address, numero, complemento, city, state, zipCode, phone, email, educationLevels, shifts, logo, bannerImage, isActive, createdAt, updatedAt';
 const INSTITUTION_BRANDING_BUCKET = 'institution-branding';
 
 function normalizeOptionalDigits(value?: string) {
@@ -112,6 +112,7 @@ function normalizeInstitutionPayload(data: CreateInstitutionDto | UpdateInstitut
           educationLevels: normalizeStringSet(unit.educationLevels),
           shifts: normalizeStringSet(unit.shifts),
           logo: normalizeOptionalText(unit.logo),
+          bannerImage: normalizeOptionalText(unit.bannerImage),
           isActive: unit.isActive ?? true,
         })
       )
@@ -213,7 +214,7 @@ export const institutionsService = {
   async uploadBrandLogo(
     file: File,
     institutionId: string | undefined,
-    kind: 'prefeitura' | 'semed' | 'unidade',
+    kind: 'prefeitura' | 'semed' | 'unidade' | 'banner',
   ): Promise<string> {
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'];
     const maxSize = 5 * 1024 * 1024;
@@ -223,7 +224,7 @@ export const institutionsService = {
     }
 
     if (file.size > maxSize) {
-      throw new Error('A logo deve ter no máximo 5 MB.');
+      throw new Error('A imagem deve ter no máximo 5 MB.');
     }
 
     const extension = file.name.split('.').pop()?.toLowerCase() || 'png';

@@ -263,6 +263,7 @@ export class InstitutionsService {
         city: true,
         state: true,
         logo: true,
+        bannerImage: true,
       },
       orderBy: [{ displayName: 'asc' }, { name: 'asc' }],
       take: 250,
@@ -288,6 +289,7 @@ export class InstitutionsService {
         city: true,
         state: true,
         logo: true,
+        bannerImage: true,
       },
     });
 
