@@ -100,7 +100,9 @@ export default function InstitutionLoginForm({
               <ArrowLeftIcon aria-hidden="true" />
               <span>Voltar ao portal municipal</span>
             </Link>
+          </header>
 
+          <div className={styles.loginMain}>
             <div className={styles.municipalIdentity}>
               {municipalityLogos.length > 0 ? (
                 <div
@@ -117,77 +119,77 @@ export default function InstitutionLoginForm({
                 <div className={styles.brandFallback}>{municipalityName}</div>
               )}
             </div>
-          </header>
 
-          <div className={styles.loginContent}>
-            <h1 id="login-title">Acesse sua conta</h1>
-            <p className={styles.loginDescription}>
-              Informe seu e-mail e sua senha para entrar.
-            </p>
+            <div className={styles.loginContent}>
+              <h1 id="login-title">Acesse sua conta</h1>
+              <p className={styles.loginDescription}>
+                Informe seu e-mail e sua senha para entrar.
+              </p>
 
-            <form onSubmit={onSubmit} className={styles.loginFields}>
-              <label className={styles.field} htmlFor={emailField.id}>
-                <span>E-mail</span>
-                <span className={styles.inputShell}>
-                  <EnvelopeIcon aria-hidden="true" />
-                  <input
-                    {...register('email')}
-                    {...getInputProps('email', errors.email?.message)}
-                    id={emailField.id}
-                    type="email"
-                    autoComplete="email"
-                    placeholder="seu@email.com"
-                    required
-                    disabled={isLoading}
-                  />
-                </span>
-                {errors.email?.message ? (
-                  <span className={styles.fieldError} id={emailField.errorId} role="alert">
-                    {errors.email.message}
+              <form onSubmit={onSubmit} className={styles.loginFields}>
+                <label className={styles.field} htmlFor={emailField.id}>
+                  <span>E-mail</span>
+                  <span className={styles.inputShell}>
+                    <EnvelopeIcon aria-hidden="true" />
+                    <input
+                      {...register('email')}
+                      {...getInputProps('email', errors.email?.message)}
+                      id={emailField.id}
+                      type="email"
+                      autoComplete="email"
+                      placeholder="seu@email.com"
+                      required
+                      disabled={isLoading}
+                    />
                   </span>
-                ) : null}
-              </label>
-
-              <label className={styles.field} htmlFor={passwordField.id}>
-                <span>Senha</span>
-                <span className={styles.inputShell}>
-                  <LockClosedIcon aria-hidden="true" />
-                  <input
-                    {...register('password')}
-                    {...getInputProps('password', errors.password?.message)}
-                    id={passwordField.id}
-                    type="password"
-                    autoComplete="current-password"
-                    placeholder="Digite sua senha"
-                    required
-                    disabled={isLoading}
-                  />
-                </span>
-                {errors.password?.message ? (
-                  <span className={styles.fieldError} id={passwordField.errorId} role="alert">
-                    {errors.password.message}
-                  </span>
-                ) : null}
-              </label>
-
-              <div className={styles.loginOptions}>
-                <label className={styles.rememberOption}>
-                  <input id="remember-me" name="remember-me" type="checkbox" disabled={isLoading} />
-                  <span>Lembrar de mim</span>
+                  {errors.email?.message ? (
+                    <span className={styles.fieldError} id={emailField.errorId} role="alert">
+                      {errors.email.message}
+                    </span>
+                  ) : null}
                 </label>
-                <Link href="/forgot-password" className={styles.forgotButton}>
-                  Esqueceu a senha?
-                </Link>
+
+                <label className={styles.field} htmlFor={passwordField.id}>
+                  <span>Senha</span>
+                  <span className={styles.inputShell}>
+                    <LockClosedIcon aria-hidden="true" />
+                    <input
+                      {...register('password')}
+                      {...getInputProps('password', errors.password?.message)}
+                      id={passwordField.id}
+                      type="password"
+                      autoComplete="current-password"
+                      placeholder="Digite sua senha"
+                      required
+                      disabled={isLoading}
+                    />
+                  </span>
+                  {errors.password?.message ? (
+                    <span className={styles.fieldError} id={passwordField.errorId} role="alert">
+                      {errors.password.message}
+                    </span>
+                  ) : null}
+                </label>
+
+                <div className={styles.loginOptions}>
+                  <label className={styles.rememberOption}>
+                    <input id="remember-me" name="remember-me" type="checkbox" disabled={isLoading} />
+                    <span>Lembrar de mim</span>
+                  </label>
+                  <Link href="/forgot-password" className={styles.forgotButton}>
+                    Esqueceu a senha?
+                  </Link>
+                </div>
+
+                <button type="submit" className={styles.submitButton} disabled={isLoading}>
+                  {isLoading ? 'Entrando…' : 'Entrar no portal'}
+                </button>
+              </form>
+
+              <div className={styles.accessHelp}>
+                <span>Primeiro acesso?</span>
+                <p>Solicite seus dados à secretaria da escola.</p>
               </div>
-
-              <button type="submit" className={styles.submitButton} disabled={isLoading}>
-                {isLoading ? 'Entrando…' : 'Entrar no portal'}
-              </button>
-            </form>
-
-            <div className={styles.accessHelp}>
-              <span>Primeiro acesso?</span>
-              <p>Solicite seus dados à secretaria da escola.</p>
             </div>
           </div>
 
