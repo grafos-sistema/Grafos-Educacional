@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  ArrowUpTrayIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
   BuildingOffice2Icon,
@@ -79,6 +78,8 @@ interface BrandLogoUploadCardProps {
   preview?: string;
   uploading: boolean;
   helperText: string;
+  emptyText?: string;
+  imageFit?: 'contain' | 'cover';
   onUpload: (file?: File) => void;
   onRemove: () => void;
 }
@@ -89,12 +90,14 @@ function BrandLogoUploadCard({
   preview,
   uploading,
   helperText,
+  emptyText = 'Clique para adicionar a logo',
+  imageFit = 'contain',
   onUpload,
   onRemove,
 }: BrandLogoUploadCardProps) {
   return (
-    <div className="relative min-w-0">
-      <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-gray-300 bg-gray-50 p-3 text-center transition hover:border-primary-400 hover:bg-primary-50/40 dark:border-gray-600 dark:bg-gray-900/40 dark:hover:border-primary-600">
+    <div className="relative flex min-w-0 flex-1">
+      <label className="relative flex h-full min-h-[150px] w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed border-gray-300 bg-gray-50 text-center transition hover:border-primary-400 hover:bg-primary-50/40 dark:border-gray-600 dark:bg-gray-900/40 dark:hover:border-primary-600">
         <input
           type="file"
           accept="image/png,image/jpeg,image/webp,image/svg+xml"
@@ -106,23 +109,37 @@ function BrandLogoUploadCard({
           }}
         />
         {preview ? (
-          <img src={preview} alt={label} className="h-14 w-full object-contain" />
+          <img
+            src={preview}
+            alt={label}
+            className={`h-full min-h-[150px] w-full ${imageFit === 'cover' ? 'object-cover' : 'object-contain px-4 py-3'}`}
+          />
         ) : (
-          <span className="text-sm font-medium text-gray-600 dark:text-gray-300">
-            {value ? 'Imagem inválida · clique para substituir' : 'Clique para adicionar a logo'}
+          <span className="flex flex-col items-center gap-2 p-4">
+            <PhotoIcon aria-hidden="true" className="h-8 w-8 text-primary-400" />
+            <span className="text-sm font-medium text-gray-600 dark:text-gray-300">
+              {uploading
+                ? 'Enviando imagem…'
+                : value
+                  ? 'Imagem indisponível · clique para substituir'
+                  : emptyText}
+            </span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">{helperText}</span>
           </span>
         )}
-        <span className="text-xs text-gray-500 dark:text-gray-400">
-          {uploading ? 'Enviando…' : helperText}
-        </span>
+        {preview && uploading ? (
+          <span className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-md bg-black/60 px-2 py-1 text-xs text-white">
+            Enviando imagem…
+          </span>
+        ) : null}
       </label>
       {value ? (
         <button
           type="button"
           onClick={onRemove}
           aria-label={`Remover ${label.toLocaleLowerCase('pt-BR')}`}
-          title="Remover logo"
-          className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-500 shadow-sm transition hover:border-red-200 hover:text-red-600 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300"
+          title={`Remover ${label.toLocaleLowerCase('pt-BR')}`}
+          className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-md border border-gray-200 bg-white/95 text-gray-500 shadow-sm transition hover:border-red-200 hover:text-red-600 dark:border-gray-600 dark:bg-gray-800/95 dark:text-gray-300"
         >
           <TrashIcon className="h-4 w-4" />
         </button>
@@ -778,6 +795,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                     const unitDirectorGender = watch(`units.${index}.directorGender`) || Gender.NOT_INFORMED;
                     const linkedDirectorId = watch(`units.${index}.directorUserId`) || '';
                     const directorSearch = watch(`units.${index}.managerName`) || '';
+                    const unitSlugValue = watch(`units.${index}.slug`) || '';
                     const unitLogoValue = watch(`units.${index}.logo`) || '';
                     const unitLogoPreview = getSafeImageUrl(unitLogoValue);
                     const unitBannerValue = watch(`units.${index}.bannerImage`) || '';
@@ -922,14 +940,18 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                             <Input
                               label="Slug da escola/anexo"
                               placeholder="Ex: escola-anna-adelaide"
-                              value={watch(`units.${index}.slug`) || ''}
+                              value={unitSlugValue}
                               onChange={(event) =>
                                 setValue(`units.${index}.slug`, slugify(event.target.value), {
                                   shouldDirty: true,
                                   shouldValidate: true,
                                 })
                               }
-                              helperText="Identificador opcional para a unidade."
+                              helperText={
+                                slugValue && unitSlugValue
+                                  ? `Acesso: https://${slugValue}.grafoseducacional.com.br/escola/${unitSlugValue}/login`
+                                  : 'Preencha os slugs do município e da unidade para gerar o endereço de acesso.'
+                              }
                             />
                           </div>
 
@@ -1037,128 +1059,44 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                           </div>
 
                           <div className="md:col-span-2">
-                            <div className="grid grid-cols-1 gap-3 md:h-[20vh] md:min-h-[150px] md:grid-cols-2">
-                              <section className="relative flex h-full min-h-[150px] flex-col justify-between overflow-hidden rounded-2xl border border-primary-100 bg-gradient-to-br from-primary-50/80 via-white to-white p-3 shadow-sm md:min-h-0 dark:border-primary-900/60 dark:from-primary-950/30 dark:via-gray-900 dark:to-gray-900">
-                                <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary-400 to-primary-600" />
-                                <div className="flex items-start justify-between gap-3">
-                                  <div>
-                                    <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
-                                      Logo própria da unidade
-                                    </h4>
-                                    <p className="mt-1 text-xs leading-4 text-gray-500 dark:text-gray-400">
-                                      Identidade visual da escola.
-                                    </p>
-                                  </div>
-                                  <span className="rounded-full bg-primary-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-primary-800 dark:bg-primary-900/60 dark:text-primary-200">
-                                    Logo
-                                  </span>
-                                </div>
+                            <div className="grid grid-cols-1 gap-4 md:h-[20vh] md:min-h-[150px] md:grid-cols-2">
+                              <div className="flex min-w-0 flex-col">
+                                <p className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                                  Logo própria da unidade
+                                </p>
+                                <BrandLogoUploadCard
+                                  label={`logo da unidade ${watch(`units.${index}.name`) || ''}`.trim()}
+                                  value={unitLogoValue}
+                                  preview={unitLogoPreview}
+                                  uploading={uploadingBrandLogo === `unit-${index}`}
+                                  helperText="PNG, JPG, WEBP ou SVG · até 5 MB"
+                                  emptyText="Clique para adicionar a logo da escola"
+                                  imageFit="contain"
+                                  onUpload={(file) => void handleUnitLogoUpload(index, file)}
+                                  onRemove={() =>
+                                    setValue(`units.${index}.logo`, '', { shouldDirty: true })
+                                  }
+                                />
+                              </div>
 
-                                <div className="flex min-w-0 items-center gap-3 pt-2">
-                                  <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl border border-primary-100 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
-                                    {unitLogoPreview ? (
-                                      <img
-                                        src={unitLogoPreview}
-                                        alt={`Prévia da logo de ${watch(`units.${index}.name`) || 'unidade'}`}
-                                        className="h-full w-full object-contain p-1.5"
-                                      />
-                                    ) : (
-                                      <PhotoIcon aria-hidden="true" className="h-7 w-7 text-primary-300" />
-                                    )}
-                                  </div>
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primary-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-primary-800 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-900">
-                                        <ArrowUpTrayIcon aria-hidden="true" className="h-4 w-4" />
-                                        {uploadingBrandLogo === `unit-${index}` ? 'Enviando...' : 'Enviar logo'}
-                                        <input
-                                          type="file"
-                                          accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                                          className="sr-only"
-                                          disabled={uploadingBrandLogo !== null}
-                                          onChange={(event) => {
-                                            void handleUnitLogoUpload(index, event.target.files?.[0]);
-                                            event.currentTarget.value = '';
-                                          }}
-                                        />
-                                      </label>
-                                      {unitLogoValue ? (
-                                        <button
-                                          type="button"
-                                          onClick={() => setValue(`units.${index}.logo`, '', { shouldDirty: true })}
-                                          className="rounded-md px-2 py-1 text-xs font-medium text-gray-500 transition hover:bg-red-50 hover:text-red-700 dark:text-gray-400 dark:hover:bg-red-950/30 dark:hover:text-red-300"
-                                        >
-                                          Remover
-                                        </button>
-                                      ) : null}
-                                    </div>
-                                    <p className="mt-2 text-[11px] leading-4 text-gray-500 dark:text-gray-400">
-                                      PNG, JPG, WEBP ou SVG · até 5 MB
-                                    </p>
-                                  </div>
-                                </div>
-                              </section>
-
-                              <section className="relative flex h-full min-h-[150px] flex-col justify-between overflow-hidden rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50/80 via-white to-white p-3 shadow-sm md:min-h-0 dark:border-emerald-900/50 dark:from-emerald-950/25 dark:via-gray-900 dark:to-gray-900">
-                                <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 to-emerald-600" />
-                                <div className="flex items-start justify-between gap-3">
-                                  <div>
-                                    <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
-                                      Banner da escola
-                                    </h4>
-                                    <p className="mt-1 text-xs leading-4 text-gray-500 dark:text-gray-400">
-                                      Imagem exibida na lateral do login.
-                                    </p>
-                                  </div>
-                                  <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">
-                                    Login
-                                  </span>
-                                </div>
-
-                                <div className="flex min-w-0 items-center gap-3 pt-2">
-                                  <div className="grid h-16 w-[52px] shrink-0 place-items-center overflow-hidden rounded-xl border border-emerald-100 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
-                                    {unitBannerPreview ? (
-                                      <img
-                                        src={unitBannerPreview}
-                                        alt={`Prévia do banner de ${watch(`units.${index}.name`) || 'unidade'}`}
-                                        className="h-full w-full object-cover"
-                                      />
-                                    ) : (
-                                      <PhotoIcon aria-hidden="true" className="h-6 w-6 text-emerald-300" />
-                                    )}
-                                  </div>
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-gray-900">
-                                        <ArrowUpTrayIcon aria-hidden="true" className="h-4 w-4" />
-                                        {uploadingBrandLogo === `unit-banner-${index}` ? 'Enviando...' : 'Enviar banner'}
-                                        <input
-                                          type="file"
-                                          accept="image/png,image/jpeg,image/webp"
-                                          className="sr-only"
-                                          disabled={uploadingBrandLogo !== null}
-                                          onChange={(event) => {
-                                            void handleUnitBannerUpload(index, event.target.files?.[0]);
-                                            event.currentTarget.value = '';
-                                          }}
-                                        />
-                                      </label>
-                                      {unitBannerValue ? (
-                                        <button
-                                          type="button"
-                                          onClick={() => setValue(`units.${index}.bannerImage`, '', { shouldDirty: true })}
-                                          className="rounded-md px-2 py-1 text-xs font-medium text-gray-500 transition hover:bg-red-50 hover:text-red-700 dark:text-gray-400 dark:hover:bg-red-950/30 dark:hover:text-red-300"
-                                        >
-                                          Remover
-                                        </button>
-                                      ) : null}
-                                    </div>
-                                    <p className="mt-2 text-[11px] leading-4 text-gray-500 dark:text-gray-400">
-                                      Proporção 4:5 · recomendado 1600 × 2000 px · até 5 MB
-                                    </p>
-                                  </div>
-                                </div>
-                              </section>
+                              <div className="flex min-w-0 flex-col">
+                                <p className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                                  Banner da escola
+                                </p>
+                                <BrandLogoUploadCard
+                                  label={`banner da escola ${watch(`units.${index}.name`) || ''}`.trim()}
+                                  value={unitBannerValue}
+                                  preview={unitBannerPreview}
+                                  uploading={uploadingBrandLogo === `unit-banner-${index}`}
+                                  helperText="PNG, JPG, WEBP ou SVG · até 5 MB · proporção recomendada 4:5"
+                                  emptyText="Clique para adicionar o banner da escola"
+                                  imageFit="cover"
+                                  onUpload={(file) => void handleUnitBannerUpload(index, file)}
+                                  onRemove={() =>
+                                    setValue(`units.${index}.bannerImage`, '', { shouldDirty: true })
+                                  }
+                                />
+                              </div>
                             </div>
                           </div>
 
@@ -1566,7 +1504,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                         });
                       }}
                       error={slugError}
-                      helperText="Será usado no acesso: https://seu-slug.grafoseducacional.com.br"
+                      helperText={`Acesso ao portal: https://${slugValue || 'seu-slug'}.grafoseducacional.com.br`}
                     />
                     </div>
 
