@@ -5,9 +5,6 @@ import { serverCookies } from './src/lib/cookies';
 // Public routes that don't require authentication
 const publicRoutes = [
   '/',
-  '/preview-municipio', // Prévia pública do portal institucional municipal
-  '/preview-login-escola', // Prévia visual sem autenticação do login de unidade
-  '/preview-forgot-password', // Prévia visual sem autenticação da recuperação de senha
   '/login',
   '/login/super-admin',
   '/login/admin',

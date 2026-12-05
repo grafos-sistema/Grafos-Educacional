@@ -13,10 +13,6 @@
   color: var(--ink);
 }
 
-:global(nextjs-portal) {
-  display: none;
-}
-
 .hero {
   position: relative;
   isolation: isolate;

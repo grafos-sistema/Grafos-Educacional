@@ -1,1 +1,1 @@
-export { default, metadata } from "./preview-institucional/page";
+export { default, metadata } from "@/components/marketing/institutional-home/InstitutionalHome";
