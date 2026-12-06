@@ -17,6 +17,7 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { AnnouncementComposerModal } from '@/components/communication/AnnouncementComposerModal';
 import { EventCalendar } from '@/components/communication/EventCalendar';
 import { EventComposerModal } from '@/components/communication/EventComposerModal';
+import StudentCommunication from '../aluno/StudentCommunication';
 
 const priorityLabels: Record<string, string> = {
   low: 'Baixa',
@@ -66,7 +67,7 @@ function announcementBelongsToAudience(announcement: { targetRoles?: string[] },
   return staffRoles.filter((role) => roles.includes(role)).length >= 2 && !hasStudent && !hasParent;
 }
 
-export default function CommunicationPage() {
+function CommunicationManagementPage() {
   const [activeTab, setActiveTab] = useState<'announcements' | 'events'>('announcements');
   const [isComposerOpen, setIsComposerOpen] = useState(false);
   const [isEventComposerOpen, setIsEventComposerOpen] = useState(false);
@@ -438,4 +439,11 @@ export default function CommunicationPage() {
       />
     </div>
   );
+}
+
+export default function CommunicationPage() {
+  const { user } = useAuthStore();
+  const currentRole = user?.activeProfile || user?.role;
+  if (currentRole === UserRole.STUDENT) return <StudentCommunication />;
+  return <CommunicationManagementPage />;
 }

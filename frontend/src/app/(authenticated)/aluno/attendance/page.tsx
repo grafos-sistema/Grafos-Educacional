@@ -1,453 +1,168 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { UserRole } from '@/types/user.types';
-import {
-  ArrowLeftIcon,
-  CheckCircleIcon,
-  XCircleIcon,
-  ClockIcon,
-  DocumentCheckIcon,
-  CalendarIcon,
-} from '@heroicons/react/24/outline';
-import { useAuthStore } from '@/stores/authStore';
-import { classesService } from '@/services/classes.service';
-import { enrollmentsService } from '@/services/enrollments.service';
-import { attendancesService } from '@/services/attendances.service';
-import { AttendanceStatus } from '@/types/attendance.types';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
+import { ChevronDownIcon } from '@heroicons/react/24/outline';
+import { DatePickerInput } from '@/components/ui/DatePickerInput';
 import { Select } from '@/components/ui/Select';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { useAuthStore } from '@/stores/authStore';
+import { attendancesService } from '@/services/attendances.service';
+import { enrollmentsService } from '@/services/enrollments.service';
+import { classesService } from '@/services/classes.service';
+import { academicPeriodsService } from '@/services/academic-periods.service';
+import { AttendanceStatus } from '@/types/attendance.types';
+import styles from '../student-portal.module.css';
+
+const todayValue = () => {
+  const today = new Date();
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+};
+const dateLabel = (value: string) => new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
 
 export default function StudentAttendancePage() {
-  const router = useRouter();
   const { user } = useAuthStore();
-  const [selectedSubjectId, setSelectedSubjectId] = useState<string>('all');
+  const studentId = user?.studentProfile?.id;
+  const [selectedPeriodId, setSelectedPeriodId] = useState('all');
+  const [selectedSubjectId, setSelectedSubjectId] = useState('all');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [expandedSubjectId, setExpandedSubjectId] = useState<string | null>(null);
 
-  // Buscar matrículas do aluno
-  const {
-    data: enrollments,
-    isLoading: loadingEnrollments,
-    isError: enrollmentsError,
-  } = useQuery({
-    queryKey: ['student-enrollments-attendance', user?.studentProfile?.id],
+  const { data: enrollments = [], isLoading: loadingEnrollments, isError: enrollmentsError } = useQuery({
+    queryKey: ['student-attendance-enrollments', studentId],
     queryFn: async () => {
-      if (!user?.studentProfile?.id) return [];
-
-      const response = await enrollmentsService.findAll({
-        studentId: user.studentProfile.id,
-        isActive: true,
-        limit: 1000,
-      });
-      return response.data.filter((enrollment) => enrollment.class);
+      if (!studentId) return [];
+      const response = await enrollmentsService.findAll({ studentId, isActive: true, limit: 1000 });
+      return response.data.filter((item) => item.class);
     },
-    enabled: !!user?.studentProfile?.id && user?.role === UserRole.STUDENT,
+    enabled: Boolean(studentId),
   });
-
-  // Buscar disciplinas das turmas matriculadas
-  const {
-    data: classSubjects,
-    isLoading: loadingClassSubjects,
-    isError: classSubjectsError,
-  } = useQuery({
-    queryKey: ['student-class-subjects-attendance', enrollments],
+  const classes = useMemo(() => Array.from(new Map(enrollments.flatMap((item) => item.class ? [[item.classId, item.class] as const] : [])).values()), [enrollments]);
+  const { data: classSubjects = [], isLoading: loadingSubjects, isError: subjectsError } = useQuery({
+    queryKey: ['student-attendance-subjects', classes.map((item) => item.id)],
     queryFn: async () => {
-      if (!enrollments || enrollments.length === 0) return [];
-
-      const allSubjects = await Promise.all(
-        enrollments.map(async (enrollment) => {
-          const classItem = enrollment.class!;
-          const subjects = await classesService.getClassSubjects(classItem.id);
-          return subjects.map((s) => ({
-            ...s,
-            class: classItem,
-          }));
-        })
-      );
-
-      return allSubjects.flat();
+      const results = await Promise.all(classes.map(async (classItem) => {
+        const subjects = await classesService.getClassSubjects(classItem.id);
+        return subjects.map((subject) => ({ ...subject, class: classItem }));
+      }));
+      return results.flat();
     },
-    enabled: !!enrollments && enrollments.length > 0,
+    enabled: classes.length > 0,
+  });
+  const { data: attendances = [], isLoading: loadingAttendances, isError: attendancesError } = useQuery({
+    queryKey: ['student-attendance-records', studentId],
+    queryFn: () => studentId ? attendancesService.getStudentAttendances(studentId) : Promise.resolve([]),
+    enabled: Boolean(studentId),
+  });
+  const { data: periodPage } = useQuery({
+    queryKey: ['student-attendance-periods', user?.institutionId],
+    queryFn: () => academicPeriodsService.findAllFromApi({ page: 1, limit: 100 }),
+    enabled: Boolean(user?.institutionId),
+  });
+  const periods = periodPage?.data ?? [];
+
+  const filteredAttendances = attendances.filter((record) => {
+    if (selectedSubjectId !== 'all' && record.classSubjectId !== selectedSubjectId) return false;
+    if (startDate && record.date.slice(0, 10) < startDate) return false;
+    if (endDate && record.date.slice(0, 10) > endDate) return false;
+    if (selectedPeriodId !== 'all') {
+      const period = periods.find((item) => item.id === selectedPeriodId);
+      const belongsById = record.academicPeriodId === selectedPeriodId;
+      const belongsByDate = period && record.date.slice(0, 10) >= period.startDate.slice(0, 10) && record.date.slice(0, 10) <= period.endDate.slice(0, 10);
+      if (!belongsById && !belongsByDate) return false;
+    }
+    return true;
   });
 
-  // Buscar frequências do aluno
-  const {
-    data: attendances,
-    isLoading: loadingAttendances,
-    isError: attendancesError,
-  } = useQuery({
-    queryKey: ['student-attendances', user?.studentProfile?.id, selectedSubjectId],
-    queryFn: async () => {
-      if (!user?.studentProfile?.id) return [];
-
-      const classSubjectId = selectedSubjectId !== 'all' ? selectedSubjectId : undefined;
-      return await attendancesService.getStudentAttendances(
-        user.studentProfile.id,
-        classSubjectId
-      );
-    },
-    enabled: !!user?.studentProfile?.id,
+  const countsFor = (records: typeof attendances) => ({
+    total: records.length,
+    present: records.filter((item) => item.status === AttendanceStatus.PRESENT).length,
+    absent: records.filter((item) => item.status === AttendanceStatus.ABSENT).length,
+    late: records.filter((item) => item.status === AttendanceStatus.LATE).length,
+    excused: records.filter((item) => item.status === AttendanceStatus.EXCUSED).length,
   });
+  const totalCounts = countsFor(filteredAttendances);
+  const countedPresent = totalCounts.present + totalCounts.late + totalCounts.excused;
+  const totalRate = totalCounts.total ? (countedPresent / totalCounts.total) * 100 : null;
+  const groups = classSubjects.map((subject) => {
+    const records = filteredAttendances.filter((record) => record.classSubjectId === subject.id)
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const counts = countsFor(records);
+    return { subject, records, counts, rate: counts.total ? ((counts.present + counts.late + counts.excused) / counts.total) * 100 : 0 };
+  }).filter((group) => group.records.length > 0);
 
-  // Agrupar frequências por disciplina
-  const groupedAttendances = attendances?.reduce((acc, attendance) => {
-    const subjectId = attendance.classSubjectId;
-
-    if (!acc[subjectId]) {
-      acc[subjectId] = {
-        subject: attendance.classSubject?.subject,
-        attendances: [],
-        stats: {
-          present: 0,
-          absent: 0,
-          late: 0,
-          excused: 0,
-          total: 0,
-          rate: 0,
-        },
-      };
-    }
-
-    acc[subjectId].attendances.push(attendance);
-    acc[subjectId].stats.total++;
-
-    switch (attendance.status) {
-      case AttendanceStatus.PRESENT:
-        acc[subjectId].stats.present++;
-        break;
-      case AttendanceStatus.ABSENT:
-        acc[subjectId].stats.absent++;
-        break;
-      case AttendanceStatus.LATE:
-        acc[subjectId].stats.late++;
-        break;
-      case AttendanceStatus.EXCUSED:
-        acc[subjectId].stats.excused++;
-        break;
-    }
-
-    return acc;
-  }, {} as Record<string, any>);
-
-  // Calcular taxa de presença
-  Object.keys(groupedAttendances || {}).forEach((key) => {
-    const group = groupedAttendances![key];
-    const effectivePresent = group.stats.present + group.stats.late + group.stats.excused;
-    group.stats.rate =
-      group.stats.total > 0 ? (effectivePresent / group.stats.total) * 100 : 0;
-  });
-
-  const getStatusBadge = (status: AttendanceStatus) => {
-    switch (status) {
-      case AttendanceStatus.PRESENT:
-        return (
-          <Badge variant="success" size="sm">
-            Presente
-          </Badge>
-        );
-      case AttendanceStatus.ABSENT:
-        return (
-          <Badge variant="error" size="sm">
-            Ausente
-          </Badge>
-        );
-      case AttendanceStatus.LATE:
-        return (
-          <Badge variant="warning" size="sm">
-            Atrasado
-          </Badge>
-        );
-      case AttendanceStatus.EXCUSED:
-        return (
-          <Badge variant="info" size="sm">
-            Justificado
-          </Badge>
-        );
-      default:
-        return null;
-    }
-  };
-
-  const getStatusIcon = (status: AttendanceStatus) => {
-    switch (status) {
-      case AttendanceStatus.PRESENT:
-        return <CheckCircleIcon className="h-5 w-5 text-green-600" />;
-      case AttendanceStatus.ABSENT:
-        return <XCircleIcon className="h-5 w-5 text-red-600" />;
-      case AttendanceStatus.LATE:
-        return <ClockIcon className="h-5 w-5 text-yellow-600" />;
-      case AttendanceStatus.EXCUSED:
-        return <DocumentCheckIcon className="h-5 w-5 text-blue-600" />;
-      default:
-        return null;
-    }
-  };
-
-  const getRateColor = (rate: number) => {
-    if (rate >= 90) return 'text-green-600 dark:text-green-400';
-    if (rate >= 75) return 'text-blue-600 dark:text-blue-400';
-    if (rate >= 60) return 'text-yellow-600 dark:text-yellow-400';
-    return 'text-red-600 dark:text-red-400';
-  };
-
-  const totalStats = {
-    present: attendances?.filter((a) => a.status === AttendanceStatus.PRESENT).length || 0,
-    absent: attendances?.filter((a) => a.status === AttendanceStatus.ABSENT).length || 0,
-    late: attendances?.filter((a) => a.status === AttendanceStatus.LATE).length || 0,
-    excused: attendances?.filter((a) => a.status === AttendanceStatus.EXCUSED).length || 0,
-    total: attendances?.length || 0,
-  };
-
-  const effectivePresent = totalStats.present + totalStats.late + totalStats.excused;
-  const totalRate = totalStats.total > 0 ? (effectivePresent / totalStats.total) * 100 : 0;
+  const isLoading = loadingEnrollments || loadingSubjects || loadingAttendances;
+  const hasError = enrollmentsError || subjectsError || attendancesError;
 
   return (
-    <div className="p-6">
-      {/* Header */}
-      <div className="mb-6">
-        <Button
-          variant="ghost"
-          onClick={() => router.push('/aluno/dashboard')}
-          leftIcon={<ArrowLeftIcon className="h-5 w-5" />}
-          className="mb-4"
-        >
-          Voltar
-        </Button>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-          Minha Frequência
-        </h1>
-        <p className="text-gray-600 dark:text-gray-400">
-          Acompanhe sua presença nas aulas
-        </p>
+    <main className={`${styles.portal} ${styles.main}`}>
+      <div className={styles.pageHeading}>
+        <div><div className={styles.overline}>ROTINA ESCOLAR</div><h1>Minha frequência</h1><p>Consulte as presenças e ocorrências registradas em cada aula.</p></div>
       </div>
 
-      {!user?.studentProfile?.id && (
-        <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-          Seu usuário não tem um perfil de aluno vinculado. Peça à secretaria para conferir seu cadastro antes de consultar frequências.
+      <section className={styles.panel}>
+        <div className={styles.attendanceFilters}>
+          <div className={styles.attendanceSelect}>
+            <Select className={styles.compactSelect} label="Período letivo" value={selectedPeriodId} options={[{ value: 'all', label: 'Todos os períodos' }, ...periods.map((period) => ({ value: period.id, label: period.name }))]} onChange={(event) => setSelectedPeriodId(event.target.value)} />
+          </div>
+          <div className={styles.attendanceSelect}>
+            <Select className={styles.compactSelect} label="Disciplina" value={selectedSubjectId} options={[{ value: 'all', label: 'Todas as disciplinas' }, ...classSubjects.map((subject) => ({ value: subject.id, label: subject.subject?.name || 'Disciplina' }))]} onChange={(event) => setSelectedSubjectId(event.target.value)} />
+          </div>
+          <label><span>De</span><DatePickerInput leftIcon={null} className={styles.compactDatePicker} value={startDate} onChange={(event) => setStartDate(event.target.value)} max={endDate || undefined} /></label>
+          <label><span>Até</span><DatePickerInput leftIcon={null} className={styles.compactDatePicker} value={endDate} onChange={(event) => setEndDate(event.target.value)} min={startDate || undefined} max={todayValue()} /></label>
         </div>
-      )}
+        <div className={styles.filterCaption}>O resumo considera apenas as aulas registradas no período e intervalo selecionados.</div>
+      </section>
 
-      {/* Filter */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 mb-6">
-        <Select
-          label="Disciplina"
-          value={selectedSubjectId}
-          onChange={(e) => setSelectedSubjectId(e.target.value)}
-          options={[
-            { value: 'all', label: 'Todas as Disciplinas' },
-            ...(classSubjects?.map((cs) => ({
-              value: cs.id,
-              label: cs.subject?.name || '',
-            })) || []),
-          ]}
-        />
+      <div className={styles.attendanceKpis}>
+        <div><span>Aulas registradas</span><strong>{isLoading ? '—' : totalCounts.total}</strong></div>
+        <div><span>Presenças</span><strong className={styles.metricOkay}>{isLoading ? '—' : totalCounts.present}</strong></div>
+        <div><span>Ausências</span><strong className={styles.metricAttention}>{isLoading ? '—' : totalCounts.absent}</strong></div>
+        <div><span>Atrasos</span><strong className={styles.metricLate}>{isLoading ? '—' : totalCounts.late}</strong></div>
+        <div><span>Justificadas</span><strong className={styles.metricInfo}>{isLoading ? '—' : totalCounts.excused}</strong></div>
+        <div><span>Taxa de presença</span><strong className={totalRate === null || totalRate >= 75 ? styles.metricOkay : styles.metricAttention}>{isLoading || totalRate === null ? '—' : `${totalRate.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`}</strong></div>
       </div>
 
-      {/* Global Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4">
-          <div className="flex items-center gap-2 mb-2">
-            <CheckCircleIcon className="h-5 w-5 text-green-600" />
-            <span className="text-sm text-gray-600 dark:text-gray-400">Presentes</span>
-          </div>
-          <div className="text-2xl font-bold text-gray-900 dark:text-white">
-            {!user?.studentProfile?.id ? '—' : totalStats.present}
-          </div>
-        </div>
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4">
-          <div className="flex items-center gap-2 mb-2">
-            <XCircleIcon className="h-5 w-5 text-red-600" />
-            <span className="text-sm text-gray-600 dark:text-gray-400">Ausentes</span>
-          </div>
-          <div className="text-2xl font-bold text-gray-900 dark:text-white">
-            {!user?.studentProfile?.id ? '—' : totalStats.absent}
-          </div>
-        </div>
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4">
-          <div className="flex items-center gap-2 mb-2">
-            <ClockIcon className="h-5 w-5 text-yellow-600" />
-            <span className="text-sm text-gray-600 dark:text-gray-400">Atrasados</span>
-          </div>
-          <div className="text-2xl font-bold text-gray-900 dark:text-white">
-            {!user?.studentProfile?.id ? '—' : totalStats.late}
-          </div>
-        </div>
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4">
-          <div className="flex items-center gap-2 mb-2">
-            <DocumentCheckIcon className="h-5 w-5 text-blue-600" />
-            <span className="text-sm text-gray-600 dark:text-gray-400">Justificados</span>
-          </div>
-          <div className="text-2xl font-bold text-gray-900 dark:text-white">
-            {!user?.studentProfile?.id ? '—' : totalStats.excused}
-          </div>
-        </div>
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4">
-          <div className="flex items-center gap-2 mb-2">
-            <CalendarIcon className="h-5 w-5 text-purple-600" />
-            <span className="text-sm text-gray-600 dark:text-gray-400">Taxa</span>
-          </div>
-          <div className={`text-2xl font-bold ${getRateColor(totalRate)}`}>
-            {!user?.studentProfile?.id ? '—' : `${totalRate.toFixed(1)}%`}
-          </div>
-        </div>
-      </div>
-
-      {/* Attendance List */}
-      {loadingAttendances || loadingEnrollments || loadingClassSubjects ? (
-        <div className="flex justify-center py-12">
-          <LoadingSpinner size="lg" text="Carregando frequências..." />
-        </div>
-      ) : !user?.studentProfile?.id ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-          Sem perfil de aluno vinculado. A secretaria precisa associar seu usuário ao cadastro do aluno.
-        </div>
-      ) : enrollmentsError || classSubjectsError || attendancesError ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
-          Não foi possível carregar as frequências ou disciplinas. Atualize a página; se o problema continuar, peça à secretaria para conferir seus vínculos.
-        </div>
-      ) : groupedAttendances && Object.keys(groupedAttendances).length > 0 ? (
-        <div className="space-y-6">
-          {Object.values(groupedAttendances).map((group: any) => (
-            <div
-              key={group.subject.id}
-              className="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden"
-            >
-              {/* Subject Header */}
-              <div className="p-6 border-b border-gray-200 dark:border-gray-700">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="p-2 rounded-lg"
-                      style={{
-                        backgroundColor: group.subject?.color
-                          ? `${group.subject.color}20`
-                          : '#E5E7EB',
-                      }}
-                    >
-                      <CalendarIcon
-                        className="h-6 w-6"
-                        style={{ color: group.subject?.color || '#6B7280' }}
-                      />
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                        {group.subject?.name}
-                      </h3>
-                      <p className="text-sm text-gray-500 dark:text-gray-400">
-                        {group.stats.total} aulas registradas
-                      </p>
-                    </div>
+      <div className={styles.sectionHeading}><h2>Resumo por disciplina</h2><span>{groups.length} disciplina(s) com aulas no filtro</span></div>
+      {isLoading ? (
+        <section className={`${styles.panel} ${styles.emptySchedule}`}><LoadingSpinner size="lg" text="Carregando frequências..." /></section>
+      ) : hasError ? (
+        <section className={`${styles.panel} ${styles.emptyList}`} role="alert">Não foi possível carregar as frequências. Atualize a página para tentar novamente.</section>
+      ) : groups.length ? (
+        <div className={styles.attendanceGroups}>
+          {groups.map(({ subject, records, counts, rate }) => {
+            const expanded = expandedSubjectId === subject.id;
+            return (
+              <section className={styles.attendanceGroup} key={subject.id}>
+                <button className={styles.attendanceSummary} type="button" aria-expanded={expanded} onClick={() => setExpandedSubjectId(expanded ? null : subject.id)}>
+                  <span className={styles.attendanceSubject}><strong>{subject.subject?.name || 'Disciplina'}</strong><small>{counts.total} aulas no intervalo</small></span>
+                  <span className={styles.attendanceCounts}>
+                    <span><small>Pres.</small><strong className={styles.metricOkay}>{counts.present}</strong></span>
+                    <span><small>Aus.</small><strong className={styles.metricAttention}>{counts.absent}</strong></span>
+                    <span><small>Atras.</small><strong className={styles.metricLate}>{counts.late}</strong></span>
+                    <span><small>Just.</small><strong className={styles.metricInfo}>{counts.excused}</strong></span>
+                  </span>
+                  <span className={styles.attendanceRate}><small>Presença</small><strong className={rate >= 75 ? styles.metricOkay : styles.metricAttention}>{rate.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</strong></span>
+                  <ChevronDownIcon className={`${styles.groupChevron} ${expanded ? styles.groupChevronOpen : ''}`} aria-hidden="true" />
+                </button>
+                {expanded && (
+                  <div className={styles.attendanceRecordList}>
+                    <div className={styles.attendanceRecordHead}><span>DATA DA AULA</span><span>STATUS</span><span>OBSERVAÇÃO</span></div>
+                    {records.map((record) => {
+                      const statusLabel = record.status === AttendanceStatus.PRESENT ? 'Presente' : record.status === AttendanceStatus.ABSENT ? 'Ausente' : record.status === AttendanceStatus.LATE ? 'Atrasado' : 'Justificado';
+                      const statusStyle = record.status === AttendanceStatus.PRESENT ? styles.statusPresent : record.status === AttendanceStatus.ABSENT ? styles.statusAbsent : record.status === AttendanceStatus.LATE ? styles.statusLate : styles.statusExcused;
+                      return <div className={styles.attendanceRecord} key={record.id}><span>{dateLabel(record.date)}</span><span className={`${styles.attendanceStatus} ${statusStyle}`}>{statusLabel}</span><span>{record.notes || record.authorizationReason || '—'}</span></div>;
+                    })}
                   </div>
-                  <div className="text-right">
-                    <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">
-                      Taxa de Presença
-                    </div>
-                    <div className={`text-3xl font-bold ${getRateColor(group.stats.rate)}`}>
-                      {group.stats.rate.toFixed(1)}%
-                    </div>
-                  </div>
-                </div>
-
-                {/* Mini Stats */}
-                <div className="grid grid-cols-4 gap-4 mt-4">
-                  <div className="text-center">
-                    <div className="text-2xl font-bold text-green-600 dark:text-green-400">
-                      {group.stats.present}
-                    </div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">Presente</div>
-                  </div>
-                  <div className="text-center">
-                    <div className="text-2xl font-bold text-red-600 dark:text-red-400">
-                      {group.stats.absent}
-                    </div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">Ausente</div>
-                  </div>
-                  <div className="text-center">
-                    <div className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">
-                      {group.stats.late}
-                    </div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">Atrasado</div>
-                  </div>
-                  <div className="text-center">
-                    <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-                      {group.stats.excused}
-                    </div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">Justificado</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Attendance Records */}
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="bg-gray-50 dark:bg-gray-700/50">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Data
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Status
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Observações
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                    {group.attendances
-                      .sort(
-                        (a: any, b: any) =>
-                          new Date(b.date).getTime() - new Date(a.date).getTime()
-                      )
-                      .map((attendance: any) => (
-                        <tr
-                          key={attendance.id}
-                          className="hover:bg-gray-50 dark:hover:bg-gray-700/30"
-                        >
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="flex items-center gap-2">
-                              <CalendarIcon className="h-5 w-5 text-gray-400" />
-                              <span className="text-gray-900 dark:text-white">
-                                {new Date(attendance.date).toLocaleDateString('pt-BR', {
-                                  weekday: 'short',
-                                  day: '2-digit',
-                                  month: '2-digit',
-                                  year: 'numeric',
-                                })}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="px-6 py-4">
-                            <div className="flex items-center gap-2">
-                              {getStatusIcon(attendance.status)}
-                              {getStatusBadge(attendance.status)}
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 text-gray-700 dark:text-gray-300">
-                            {attendance.notes || '-'}
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          ))}
+                )}
+              </section>
+            );
+          })}
         </div>
       ) : (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-12 text-center">
-          <CalendarIcon className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-            Nenhuma frequência registrada
-          </h3>
-          <p className="text-gray-500 dark:text-gray-400">
-            Sua frequência aparecerá aqui quando o professor lançar as presenças
-          </p>
-        </div>
+        <section className={`${styles.panel} ${styles.emptyList}`}>{studentId ? 'Nenhuma aula encontrada nesse período e intervalo de datas.' : 'Seu usuário não tem um perfil de aluno vinculado.'}</section>
       )}
-    </div>
+    </main>
   );
 }

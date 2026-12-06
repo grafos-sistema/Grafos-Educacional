@@ -1,407 +1,163 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { UserRole } from '@/types/user.types';
-import {
-  ArrowLeftIcon,
-  AcademicCapIcon,
-  ChartBarIcon,
-  EyeIcon,
-  EyeSlashIcon,
-} from '@heroicons/react/24/outline';
+import { ChevronDownIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
+import { Select } from '@/components/ui/Select';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { useAuthStore } from '@/stores/authStore';
-import { classesService } from '@/services/classes.service';
-import { enrollmentsService } from '@/services/enrollments.service';
 import { gradesService } from '@/services/grades.service';
 import { academicPeriodsService } from '@/services/academic-periods.service';
-import { GradeStatus } from '@/types/grade.types';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
-import { Select } from '@/components/ui/Select';
+import { Grade, GradeStatus } from '@/types/grade.types';
 import { calculateGradeAverage } from '@/lib/grade-average';
+import { getStudentAssessmentLabel, getStudentAssessmentOrder } from '@/lib/student-assessment-display';
+import styles from '../student-portal.module.css';
+
+function formatDate(value?: string) {
+  if (!value) return '—';
+  const date = new Date(`${value.slice(0, 10)}T12:00:00`);
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('pt-BR');
+}
 
 export default function StudentGradesPage() {
   const router = useRouter();
   const { user } = useAuthStore();
-  const activeRole = user?.activeProfile || user?.role;
-  const [selectedPeriodId, setSelectedPeriodId] = useState<string>('all');
-  const [selectedSubjectId, setSelectedSubjectId] = useState<string>('all');
+  const studentId = user?.studentProfile?.id;
+  const [selectedPeriodId, setSelectedPeriodId] = useState('all');
+  const [selectedSubjectId, setSelectedSubjectId] = useState('all');
+  const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
 
-  // Buscar matrículas do aluno pelo ID do perfil de aluno (e não pelo ID do
-  // usuário de autenticação). São IDs diferentes no modelo de dados.
-  const { data: enrollments, isLoading: loadingEnrollments } = useQuery({
-    queryKey: ['student-enrollments-grades', user?.id],
-    queryFn: async () => {
-      if (!user?.studentProfile?.id) return [];
-      const response = await enrollmentsService.findAll({
-        studentId: user.studentProfile.id,
-        isActive: true,
-        limit: 1000,
-      });
-      return response.data.filter((enrollment) => enrollment.class);
-    },
-    enabled: !!user?.studentProfile?.id && activeRole === UserRole.STUDENT,
+  const { data: grades = [], isLoading, isError } = useQuery({
+    queryKey: ['student-grades-portal', studentId],
+    queryFn: () => studentId ? gradesService.getStudentGrades(studentId) : Promise.resolve([]),
+    enabled: Boolean(studentId),
+  });
+  const { data: periodsPage } = useQuery({
+    queryKey: ['student-grade-periods', user?.institutionId],
+    queryFn: () => academicPeriodsService.findAllFromApi({ page: 1, limit: 100 }),
+    enabled: Boolean(user?.institutionId),
   });
 
-  // Buscar disciplinas das turmas matriculadas
-  const { data: classSubjects } = useQuery({
-    queryKey: ['student-class-subjects-grades', enrollments],
-    queryFn: async () => {
-      if (!enrollments || enrollments.length === 0) return [];
-
-      const allSubjects = await Promise.all(
-        enrollments.map(async (enrollment) => {
-          try {
-            const subjects = await classesService.getClassSubjects(enrollment.class!.id);
-            return subjects.map((s) => ({
-              ...s,
-              class: enrollment.class,
-            }));
-          } catch {
-            return [];
-          }
-        })
-      );
-
-      return allSubjects.flat();
-    },
-    enabled: !!enrollments && enrollments.length > 0,
-  });
-
-  // Buscar períodos acadêmicos
-  const { data: periods } = useQuery({
-    queryKey: ['academic-periods-student', user?.institutionId],
-    queryFn: async () => {
-      const response = await academicPeriodsService.findAll({
-        limit: 100,
-      });
-      return response.data;
-    },
-    enabled: !!user?.institutionId,
-  });
-
-  // Buscar notas do aluno
-  const { data: grades, isLoading: loadingGrades } = useQuery({
-    queryKey: ['student-grades', user?.studentProfile?.id, selectedPeriodId, selectedSubjectId],
-    queryFn: async () => {
-      if (!user?.studentProfile?.id) return [];
-
-      const filters: any = { studentId: user.studentProfile.id, limit: 1000 };
-      if (selectedPeriodId !== 'all') filters.academicPeriodId = selectedPeriodId;
-      if (selectedSubjectId !== 'all') filters.classSubjectId = selectedSubjectId;
-
-      return await gradesService.getStudentGrades(user.studentProfile.id, filters);
-    },
-    enabled: !!user?.studentProfile?.id,
-  });
-
-  // Agrupar notas por disciplina e período
-  const groupedGrades = grades?.reduce((acc, grade) => {
-    const subjectId = grade.classSubjectId;
-    const periodId = grade.academicPeriodId;
-    const key = `${subjectId}-${periodId}`;
-
-    const fallbackSubject = classSubjects?.find((item) => item.id === grade.classSubjectId)?.subject;
-    const fallbackPeriod = periods?.find((item) => item.id === grade.academicPeriodId);
-
-    if (!acc[key]) {
-      acc[key] = {
-        subject: grade.classSubject?.subject || fallbackSubject,
-        period: grade.academicPeriod || fallbackPeriod,
-        grades: [],
-        average: 0,
-        totalWeight: 0,
-      };
-    }
-
-    acc[key].grades.push(grade);
-    return acc;
-  }, {} as Record<string, any>);
-
-  // Calcular médias
-  Object.keys(groupedGrades || {}).forEach((key) => {
-    const group = groupedGrades![key];
-    const publishedGrades = group.grades.filter(
-      (g: any) => g.status === GradeStatus.PUBLISHED || g.status === GradeStatus.FINAL
+  const periods = useMemo(() => {
+    const byId = new Map<string, { id: string; name: string; orderNumber: number }>(
+      (periodsPage?.data ?? []).map((period) => [period.id, {
+        id: period.id,
+        name: period.name,
+        orderNumber: period.orderNumber,
+      }] as const),
     );
+    grades.forEach((grade) => {
+      if (grade.academicPeriod) byId.set(grade.academicPeriod.id, {
+        id: grade.academicPeriod.id,
+        name: grade.academicPeriod.name,
+        orderNumber: grade.academicPeriod.orderNumber,
+      });
+    });
+    return Array.from(byId.values()).sort((a, b) => a.orderNumber - b.orderNumber || a.name.localeCompare(b.name, 'pt-BR'));
+  }, [grades, periodsPage?.data]);
 
-    if (publishedGrades.length > 0) {
-      const totalWeight = publishedGrades.reduce((sum: number, g: any) => sum + g.weight, 0);
-      group.average = calculateGradeAverage(publishedGrades) ?? 0;
-      group.totalWeight = totalWeight;
-    }
-  });
+  const allGroups = useMemo(() => {
+    const groups = new Map<string, { subjectId: string; subject: string; periodId: string; period: string; periodOrder: number; grades: Grade[] }>();
+    grades.forEach((grade) => {
+      const key = `${grade.classSubjectId}:${grade.academicPeriodId}`;
+      const subject = grade.classSubject?.subject?.name || 'Disciplina';
+      const period = grade.academicPeriod?.name || periods.find((item) => item.id === grade.academicPeriodId)?.name || 'Período não informado';
+      const periodOrder = grade.academicPeriod?.orderNumber || periods.find((item) => item.id === grade.academicPeriodId)?.orderNumber || 0;
+      const group = groups.get(key) ?? { subjectId: grade.classSubjectId, subject, periodId: grade.academicPeriodId, period, periodOrder, grades: [] };
+      group.grades.push(grade);
+      groups.set(key, group);
+    });
+    return Array.from(groups.entries()).map(([key, group]) => {
+      const published = group.grades.filter((grade) => grade.status === GradeStatus.PUBLISHED || grade.status === GradeStatus.FINAL);
+      return { key, ...group, average: calculateGradeAverage(published) };
+    }).sort((a, b) => b.periodOrder - a.periodOrder || a.subject.localeCompare(b.subject, 'pt-BR'));
+  }, [grades, periods]);
 
-  const getStatusBadge = (status: GradeStatus) => {
-    switch (status) {
-      case GradeStatus.PUBLISHED:
-        return <Badge variant="success">Publicada</Badge>;
-      case GradeStatus.FINAL:
-        return <Badge variant="info">Final</Badge>;
-      case GradeStatus.PENDING:
-        return <Badge variant="warning">Pendente</Badge>;
-      default:
-        return null;
-    }
-  };
-
-  const getAverageColor = (average: number) => {
-    if (average >= 7) return 'text-green-600 dark:text-green-400';
-    if (average >= 6) return 'text-blue-600 dark:text-blue-400';
-    if (average >= 4) return 'text-yellow-600 dark:text-yellow-400';
-    return 'text-red-600 dark:text-red-400';
-  };
-
-  const getAverageStatus = (average: number) => {
-    if (average >= 6) return 'Aprovado';
-    if (average >= 4) return 'Recuperação';
-    return 'Reprovado';
-  };
-
-  const globalAverage =
-    groupedGrades && Object.keys(groupedGrades).length > 0
-      ? Object.values(groupedGrades).reduce((sum, g) => sum + g.average, 0) /
-        Object.keys(groupedGrades).length
-      : 0;
+  const subjectOptions = useMemo(() => {
+    const items = new Map<string, string>();
+    grades.forEach((grade) => items.set(grade.classSubjectId, grade.classSubject?.subject?.name || 'Disciplina'));
+    return Array.from(items.entries()).map(([value, label]) => ({ value, label }));
+  }, [grades]);
+  const filteredGroups = allGroups.filter((group) =>
+    (selectedPeriodId === 'all' || group.periodId === selectedPeriodId) &&
+    (selectedSubjectId === 'all' || group.subjectId === selectedSubjectId),
+  );
+  const averages = filteredGroups.map((group) => group.average).filter((value): value is number => value !== null);
+  const globalAverage = averages.length ? averages.reduce((sum, value) => sum + value, 0) / averages.length : null;
+  const publishedCount = grades.filter((grade) => grade.status === GradeStatus.PUBLISHED || grade.status === GradeStatus.FINAL).length;
 
   return (
-    <div className="p-6">
-      {/* Header */}
-      <div className="mb-6">
-        <Button
-          variant="ghost"
-          onClick={() => router.push('/aluno/dashboard')}
-          leftIcon={<ArrowLeftIcon className="h-5 w-5" />}
-          className="mb-4"
-        >
-          Voltar
-        </Button>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Minhas Notas</h1>
-        <p className="text-gray-600 dark:text-gray-400">
-          Acompanhe seu desempenho acadêmico
-        </p>
+    <main className={`${styles.portal} ${styles.main}`}>
+      <div className={styles.pageHeading}>
+        <div><div className={styles.overline}>VIDA ACADÊMICA</div><h1>Minhas notas</h1><p>Consulte o resultado de cada avaliação por disciplina e bimestre.</p></div>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 mb-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Select
-            label="Período Acadêmico"
-            value={selectedPeriodId}
-            onChange={(e) => setSelectedPeriodId(e.target.value)}
-            options={[
-              { value: 'all', label: 'Todos os Períodos' },
-              ...(periods?.map((period) => ({
-                value: period.id,
-                label: period.name,
-              })) || []),
-            ]}
-          />
-
-          <Select
-            label="Disciplina"
-            value={selectedSubjectId}
-            onChange={(e) => setSelectedSubjectId(e.target.value)}
-            options={[
-              { value: 'all', label: 'Todas as Disciplinas' },
-              ...(classSubjects?.map((cs) => ({
-                value: cs.id,
-                label: cs.subject?.name || '',
-              })) || []),
-            ]}
-          />
+      <section className={`${styles.panel} ${styles.gradesPanel}`}>
+        <div className={styles.gradeFilters}>
+          <div className={styles.gradeSelect}>
+            <Select className={styles.compactSelect} label="Disciplina" value={selectedSubjectId} options={[{ value: 'all', label: 'Todas as disciplinas' }, ...subjectOptions]} onChange={(event) => { setSelectedSubjectId(event.target.value); setExpandedGroup(null); }} />
+          </div>
+          <div className={styles.gradeSelect}>
+            <Select className={styles.compactSelect} label="Período letivo" value={selectedPeriodId} options={[{ value: 'all', label: 'Todos os períodos' }, ...periods.map((period) => ({ value: period.id, label: period.name }))]} onChange={(event) => { setSelectedPeriodId(event.target.value); setExpandedGroup(null); }} />
+          </div>
+          <div className={styles.gradeCount}>{filteredGroups.length} resultados</div>
         </div>
-      </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-              <ChartBarIcon className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+        {isLoading ? (
+          <div className={styles.emptySchedule}><LoadingSpinner size="lg" text="Carregando suas notas..." /></div>
+        ) : isError ? (
+          <div className={styles.emptyList} role="alert">Não foi possível carregar suas notas. Atualize a página para tentar novamente.</div>
+        ) : !studentId ? (
+          <div className={styles.emptyList}>Seu usuário ainda não tem um perfil de aluno vinculado. Peça à secretaria para conferir seu cadastro.</div>
+        ) : filteredGroups.length ? (
+          <>
+            <div className={styles.gradeOverview}>
+              <div><span>Média dos períodos exibidos</span><strong>{globalAverage === null ? '—' : globalAverage.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</strong></div>
+              <div><span>Avaliações publicadas</span><strong>{publishedCount}</strong></div>
             </div>
-            <div className="text-sm text-gray-600 dark:text-gray-400">Média Geral</div>
-          </div>
-          <div className={`text-3xl font-bold ${getAverageColor(globalAverage)}`}>
-            {globalAverage.toFixed(2)}
-          </div>
-          <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            {getAverageStatus(globalAverage)}
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
-              <AcademicCapIcon className="h-6 w-6 text-green-600 dark:text-green-400" />
-            </div>
-            <div className="text-sm text-gray-600 dark:text-gray-400">Disciplinas</div>
-          </div>
-          <div className="text-3xl font-bold text-gray-900 dark:text-white">
-            {classSubjects?.length || 0}
-          </div>
-          <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">Total</div>
-        </div>
-
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-              <ChartBarIcon className="h-6 w-6 text-purple-600 dark:text-purple-400" />
-            </div>
-            <div className="text-sm text-gray-600 dark:text-gray-400">Avaliações</div>
-          </div>
-          <div className="text-3xl font-bold text-gray-900 dark:text-white">
-            {grades?.filter((g) => g.status !== GradeStatus.PENDING).length || 0}
-          </div>
-          <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">Publicadas</div>
-        </div>
-      </div>
-
-      {/* Grades List */}
-      {loadingGrades || loadingEnrollments ? (
-        <div className="flex justify-center py-12">
-          <LoadingSpinner size="lg" text="Carregando notas..." />
-        </div>
-      ) : groupedGrades && Object.keys(groupedGrades).length > 0 ? (
-        <div className="space-y-6">
-          {Object.values(groupedGrades).map((group: any) => (
-            <div
-              key={`${group.subject?.id || 'disciplina'}-${group.period?.id || 'periodo'}`}
-              className="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden"
-            >
-              {/* Subject Header */}
-              <div className="p-6 border-b border-gray-200 dark:border-gray-700">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="p-2 rounded-lg"
-                      style={{
-                        backgroundColor: group.subject?.color
-                          ? `${group.subject.color}20`
-                          : '#E5E7EB',
-                      }}
-                    >
-                      <AcademicCapIcon
-                        className="h-6 w-6"
-                        style={{ color: group.subject?.color || '#6B7280' }}
-                      />
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                        {group.subject?.name}
-                      </h3>
-                      <p className="text-sm text-gray-500 dark:text-gray-400">
-                        {group.period?.name}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">Média</div>
-                    <div className={`text-3xl font-bold ${getAverageColor(group.average)}`}>
-                      {group.average.toFixed(2)}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Grades Table */}
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="bg-gray-50 dark:bg-gray-700/50">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Avaliação
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Data
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Nota
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Peso
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Status
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                    {group.grades.map((grade: any) => (
-                      <tr key={grade.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/30">
-                        <td className="px-6 py-4">
-                          <div>
-                            <div className="font-medium text-gray-900 dark:text-white">
-                              {grade.examType}
+            <div className={styles.gradeGroups}>
+              {filteredGroups.map((group) => {
+                const expanded = expandedGroup === group.key;
+                const passing = group.average !== null && group.average >= 6;
+                const averageLabel = group.average === null ? '—' : group.average.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+                return (
+                  <section className={`${styles.gradeGroup} ${expanded ? styles.gradeGroupExpanded : ''}`} key={group.key}>
+                    <button className={styles.gradeGroupHeader} type="button" aria-expanded={expanded} onClick={() => setExpandedGroup(expanded ? null : group.key)}>
+                      <span className={styles.gradeSubjectTitle}><strong>{group.subject}</strong><small>{group.period}</small></span>
+                      <span className={styles.averageDisplay}><small>Média</small><strong className={group.average === null ? '' : passing ? styles.metricOkay : styles.metricAttention}>{averageLabel}</strong></span>
+                      <span className={`${styles.resultStatus} ${passing ? styles.approvedStatus : styles.recoveryStatus}`}>{group.average === null ? 'Sem média' : passing ? 'Aprovado' : 'Abaixo da média'}</span>
+                      <ChevronDownIcon className={`${styles.groupChevron} ${expanded ? styles.groupChevronOpen : ''}`} aria-hidden="true" />
+                    </button>
+                    {expanded && (
+                      <div className={styles.assessmentList}>
+                        <div className={`${styles.assessmentRow} ${styles.assessmentHead}`}><span>AVALIAÇÃO</span><span>DATA</span><span>NOTA</span><span>PESO</span><span>SITUAÇÃO</span></div>
+                        {[...group.grades].sort((a, b) => getStudentAssessmentOrder(a) - getStudentAssessmentOrder(b) || (a.examDate || a.createdAt).localeCompare(b.examDate || b.createdAt)).map((grade) => {
+                          const label = getStudentAssessmentLabel(grade);
+                          const statusLabel = grade.status === GradeStatus.PENDING ? 'Aguardando lançamento' : grade.status === GradeStatus.FINAL ? 'Nota final' : 'Publicada';
+                          const visibleGrade = grade.status !== GradeStatus.PENDING && grade.isVisibleToStudents !== false;
+                          return (
+                            <div className={styles.assessmentRow} key={grade.id}>
+                              <span className={styles.assessmentTitle}><strong>{label}</strong><small>{grade.description || grade.examType}</small><button className={styles.inlineLink} type="button" onClick={() => router.push(`/aluno/grades/${grade.id}`)}>Ver detalhes <ChevronRightIcon aria-hidden="true" /></button></span>
+                              <span className={styles.assessmentDate}><small>Data</small>{formatDate(grade.examDate)}</span>
+                              <span className={styles.assessmentGrade}><small>Nota</small><strong>{visibleGrade ? grade.value.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '—'}</strong></span>
+                              <span className={styles.assessmentWeight}><small>Peso</small>{grade.weight}%</span>
+                              <span className={styles.assessmentStatus}><small>Situação</small><span className={grade.status === GradeStatus.PENDING ? styles.pending : styles.published}>{statusLabel}</span></span>
                             </div>
-                            {grade.description && (
-                              <div className="text-sm text-gray-500 dark:text-gray-400">
-                                {grade.description}
-                              </div>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 text-gray-700 dark:text-gray-300">
-                          {grade.examDate
-                            ? new Date(grade.examDate).toLocaleDateString('pt-BR')
-                            : '-'}
-                        </td>
-                        <td className="px-6 py-4">
-                          {grade.status === GradeStatus.PENDING ? (
-                            <div className="flex items-center gap-2 text-gray-400">
-                              <EyeSlashIcon className="h-5 w-5" />
-                              <span>-</span>
-                            </div>
-                          ) : (
-                            <div className={`text-2xl font-bold ${getAverageColor(grade.value)}`}>
-                              {grade.value.toFixed(1)}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-6 py-4 text-gray-700 dark:text-gray-300">
-                          {grade.weight.toFixed(1)}
-                        </td>
-                        <td className="px-6 py-4">{getStatusBadge(grade.status)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Observations */}
-              {group.grades.some((g: any) => g.observations) && (
-                <div className="p-6 bg-gray-50 dark:bg-gray-700/50">
-                  <h4 className="text-sm font-medium text-gray-900 dark:text-white mb-2">
-                    Observações do Professor
-                  </h4>
-                  <div className="space-y-2">
-                    {group.grades
-                      .filter((g: any) => g.observations)
-                      .map((grade: any) => (
-                        <div key={grade.id} className="text-sm text-gray-700 dark:text-gray-300">
-                          <span className="font-medium">{grade.examType}:</span> {grade.observations}
-                        </div>
-                      ))}
-                  </div>
-                </div>
-              )}
+                          );
+                        })}
+                        <div className={styles.groupFootnote}>A média considera somente as notas publicadas deste período.</div>
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
             </div>
-          ))}
-        </div>
-      ) : (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-12 text-center">
-          <AcademicCapIcon className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-            Nenhuma nota disponível
-          </h3>
-          <p className="text-gray-500 dark:text-gray-400">
-            Suas notas aparecerão aqui quando forem publicadas pelos professores
-          </p>
-        </div>
-      )}
-    </div>
+          </>
+        ) : (
+          <div className={styles.emptyList}>Ainda não há notas para os filtros selecionados.</div>
+        )}
+      </section>
+    </main>
   );
 }
