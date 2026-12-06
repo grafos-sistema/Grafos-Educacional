@@ -128,18 +128,44 @@ export const authService = {
         throw new Error('A escola selecionada não pertence a este portal municipal.');
       }
 
+      let unitAccess: { unitId: string } | undefined;
       try {
-        const access = await api.get<{ unitId: string }>(
+        // The shared API response interceptor returns response.data directly,
+        // so this endpoint resolves to { unitId, institutionId, ... } at runtime.
+        unitAccess = (await api.get<{ unitId: string }>(
           `/auth/unit-access/${encodeURIComponent(schoolContext.municipalitySlug)}/${encodeURIComponent(schoolContext.unitSlug)}`,
           { headers: { 'x-skip-error-toast': '1' } },
-        );
-        selectedUnitId = access.data.unitId;
-      } catch {
+        )) as unknown as { unitId: string };
+      } catch (error) {
         await clearRejectedLoginSession();
+
+        const apiError = error as {
+          response?: { status?: number };
+          statusCode?: number;
+          status?: number;
+        };
+        const status =
+          apiError?.response?.status ?? apiError?.statusCode ?? apiError?.status;
+        if (status === 403) {
+          throw new Error(
+            'Sua conta não tem acesso a esta escola. Se você trabalha em mais de uma unidade, confirme se selecionou uma escola em que seu vínculo está ativo.',
+          );
+        }
+        if (status === 404) {
+          throw new Error('A escola não foi encontrada ou está inativa neste município.');
+        }
+
         throw new Error(
-          'Sua conta não está vinculada à escola selecionada. Confira a escola escolhida ou fale com a secretaria.',
+          'Não foi possível confirmar seu acesso à escola agora. Tente novamente em instantes.',
         );
       }
+
+      if (!unitAccess?.unitId) {
+        await clearRejectedLoginSession();
+        throw new Error('Não foi possível identificar a escola selecionada. Tente novamente.');
+      }
+
+      selectedUnitId = unitAccess.unitId;
     }
 
     return {
