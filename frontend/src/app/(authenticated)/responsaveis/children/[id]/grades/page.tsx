@@ -1,10 +1,9 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeftIcon,
   AcademicCapIcon,
   ChartBarIcon,
   EyeSlashIcon,
@@ -15,13 +14,12 @@ import { gradesService } from '@/services/grades.service';
 import { academicPeriodsService } from '@/services/academic-periods.service';
 import { GradeStatus } from '@/types/grade.types';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Select } from '@/components/ui/Select';
 import { calculateGradeAverage } from '@/lib/grade-average';
+import { ResponsibleChildContext } from '@/components/parents/ResponsibleChildContext';
 
 export default function ChildGradesPage() {
-  const router = useRouter();
   const params = useParams();
   const childId = params.id as string;
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>('all');
@@ -197,24 +195,12 @@ export default function ChildGradesPage() {
       : 0;
 
   return (
-    <div className="p-6">
-      {/* Header */}
-      <div className="mb-6">
-        <Button
-          variant="ghost"
-          onClick={() => router.push(`/responsaveis/children/${childId}`)}
-          leftIcon={<ArrowLeftIcon className="h-5 w-5" />}
-          className="mb-4"
-        >
-          Voltar
-        </Button>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-          Notas de {child?.firstName}
-        </h1>
-        <p className="text-gray-600 dark:text-gray-400">
-          Acompanhe o desempenho acadêmico do seu filho
-        </p>
-      </div>
+    <div className="p-4 sm:p-6">
+      <header className="mb-5">
+        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Notas</h1>
+        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">Acompanhe as médias e avaliações publicadas.</p>
+      </header>
+      <ResponsibleChildContext childId={childId} />
 
       {/* Filters */}
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 mb-6">

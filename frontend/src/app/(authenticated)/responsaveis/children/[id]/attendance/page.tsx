@@ -1,10 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeftIcon,
   CheckCircleIcon,
   XCircleIcon,
   ClockIcon,
@@ -16,12 +15,11 @@ import { classesService } from '@/services/classes.service';
 import { attendancesService } from '@/services/attendances.service';
 import { AttendanceStatus } from '@/types/attendance.types';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Select } from '@/components/ui/Select';
+import { ResponsibleChildContext } from '@/components/parents/ResponsibleChildContext';
 
 export default function ChildAttendancePage() {
-  const router = useRouter();
   const params = useParams();
   const childId = params.id as string;
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('all');
@@ -33,46 +31,22 @@ export default function ChildAttendancePage() {
     enabled: !!childId,
   });
 
-  // Buscar matrículas
-  const { data: enrollments } = useQuery({
-    queryKey: ['child-enrollments-attendance', childId, child?.institutionId],
-    queryFn: async () => {
-      const response = await classesService.findAll({
-        institutionId: child?.institutionId,
-        limit: 100,
-      });
-
-      const allEnrollments = await Promise.all(
-        response.data.map(async (classItem) => {
-          try {
-            const enrollments = await classesService.getEnrollments(classItem.id);
-            return enrollments
-              .filter((e) => e.studentId === child?.studentProfile?.id)
-              .map((e) => ({
-                ...e,
-                class: classItem,
-              }));
-          } catch {
-            return [];
-          }
-        })
-      );
-
-      return allEnrollments.flat();
-    },
-    enabled: !!child?.studentProfile?.id && !!child?.institutionId,
-  });
+  // A API já traz as matrículas do aluno no perfil. Reconsultar turmas e
+  // matrículas separadamente pode ser bloqueado pelas permissões do responsável.
+  const enrollments = child?.studentProfile?.classEnrollments ?? [];
 
   // Buscar disciplinas
   const { data: classSubjects } = useQuery({
-    queryKey: ['child-subjects-attendance', enrollments],
+    queryKey: ['child-subjects-attendance', enrollments.map((enrollment) => enrollment.classId)],
     queryFn: async () => {
       if (!enrollments || enrollments.length === 0) return [];
 
       const allSubjects = await Promise.all(
         enrollments.map(async (enrollment) => {
           try {
-            const subjects = await classesService.getClassSubjects(enrollment.class.id);
+            const classId = enrollment.class?.id ?? enrollment.classId;
+            if (!classId) return [];
+            const subjects = await classesService.getClassSubjects(classId);
             return subjects.map((s) => ({
               ...s,
               class: enrollment.class,
@@ -85,7 +59,7 @@ export default function ChildAttendancePage() {
 
       return allSubjects.flat();
     },
-    enabled: !!enrollments && enrollments.length > 0,
+    enabled: enrollments.length > 0,
   });
 
   // Buscar frequências
@@ -222,22 +196,11 @@ export default function ChildAttendancePage() {
   return (
     <div className="p-6">
       {/* Header */}
-      <div className="mb-6">
-        <Button
-          variant="ghost"
-          onClick={() => router.push(`/responsaveis/children/${childId}`)}
-          leftIcon={<ArrowLeftIcon className="h-5 w-5" />}
-          className="mb-4"
-        >
-          Voltar
-        </Button>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-          Frequência de {child?.firstName}
-        </h1>
-        <p className="text-gray-600 dark:text-gray-400">
-          Acompanhe a presença do seu filho nas aulas
-        </p>
-      </div>
+      <header className="mb-5">
+        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Frequência</h1>
+        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">Consulte presenças e ocorrências por disciplina.</p>
+      </header>
+      <ResponsibleChildContext childId={childId} />
 
       {/* Filter */}
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 mb-6">

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -12,6 +12,7 @@ import {
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import { UserRole } from '@/types/user.types';
+import { RESPONSIBLE_SELECTED_CHILD_KEY } from '@/components/parents/ResponsibleChildContext';
 import { useAuthStore } from '@/stores/authStore';
 import { usersService } from '@/services/users.service';
 import { parentsService, ParentStudent } from '@/services/parents.service';
@@ -43,6 +44,15 @@ export default function PaisDashboard() {
     enabled: !!parentProfile?.parentProfile?.id,
   });
 
+  useEffect(() => {
+    if (!children?.length) return;
+    const storedChildId = localStorage.getItem(RESPONSIBLE_SELECTED_CHILD_KEY);
+    const storedChild = children.find((child) => child.student.userId === storedChildId || child.student.id === storedChildId);
+    const nextChild = storedChild ?? children[0];
+    setSelectedChildId(nextChild.student.id);
+    localStorage.setItem(RESPONSIBLE_SELECTED_CHILD_KEY, nextChild.student.userId);
+  }, [children]);
+
   if (!user) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -57,9 +67,10 @@ export default function PaisDashboard() {
   const openChildSection = (section: 'grades' | 'attendance' | 'schedule' | 'subjects') => {
     const childId = selectedChild?.student.userId;
     if (!childId) return;
+    localStorage.setItem(RESPONSIBLE_SELECTED_CHILD_KEY, childId);
 
     const destination = section === 'subjects'
-      ? `/responsaveis/children/${childId}`
+      ? `/responsaveis/children/${childId}/subjects`
       : `/responsaveis/children/${childId}/${section}`;
     router.push(destination);
   };
@@ -102,7 +113,10 @@ export default function PaisDashboard() {
                     <button
                       key={child.student.id}
                       type="button"
-                      onClick={() => setSelectedChildId(child.student.id)}
+                      onClick={() => {
+                        setSelectedChildId(child.student.id);
+                        localStorage.setItem(RESPONSIBLE_SELECTED_CHILD_KEY, child.student.userId);
+                      }}
                       className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left transition ${isSelected ? 'border-primary-500 bg-primary-50 text-primary-800 dark:border-primary-400 dark:bg-primary-950/40 dark:text-primary-200' : 'border-slate-200 text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-600'}`}
                     >
                       <DashboardAvatar src={child.student.avatar} firstName={child.student.firstName} lastName={child.student.lastName} size="sm" />
@@ -190,7 +204,10 @@ export default function PaisDashboard() {
                   <button
                     key={child.student.id}
                     type="button"
-                    onClick={() => setSelectedChildId(child.student.id)}
+                    onClick={() => {
+                      setSelectedChildId(child.student.id);
+                      localStorage.setItem(RESPONSIBLE_SELECTED_CHILD_KEY, child.student.userId);
+                    }}
                     className="flex w-full items-center gap-3 py-3 text-left first:pt-0 last:pb-0"
                   >
                     <DashboardAvatar src={child.student.avatar} firstName={child.student.firstName} lastName={child.student.lastName} size="sm" />

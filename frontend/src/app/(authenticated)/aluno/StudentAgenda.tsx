@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -40,11 +40,9 @@ export default function StudentAgenda({ view }: StudentAgendaProps) {
   const router = useRouter();
   const { user } = useAuthStore();
   const studentId = user?.studentProfile?.id;
-  const [selectedDate, setSelectedDate] = useState('');
-
-  useEffect(() => {
-    setSelectedDate(dateValue(new Date()));
-  }, []);
+  const [selectedDate, setSelectedDate] = useState(() => dateValue(new Date()));
+  const userSelectedDate = useRef(false);
+  const initialDateAdjusted = useRef(false);
 
   const { data: enrollment, isLoading: loadingEnrollment, isError: enrollmentError } = useQuery({
     queryKey: ['student-agenda-enrollment', studentId],
@@ -62,6 +60,21 @@ export default function StudentAgenda({ view }: StudentAgendaProps) {
     queryFn: () => classId ? classSchedulesService.getClassSchedulesFromApi(classId) : Promise.resolve([]),
     enabled: Boolean(classId),
   });
+
+  useEffect(() => {
+    if (loadingEnrollment || loadingSchedules || !classId || initialDateAdjusted.current) return;
+    initialDateAdjusted.current = true;
+    if (userSelectedDate.current || schedules.length === 0) return;
+
+    const today = new Date();
+    const nextClassDay = Array.from({ length: 7 }, (_, offset) => {
+      const date = new Date(today);
+      date.setDate(today.getDate() + offset);
+      return date;
+    }).find((date) => schedules.some((schedule) => schedule.dayOfWeek === DAYS[date.getDay()]));
+
+    if (nextClassDay) setSelectedDate(dateValue(nextClassDay));
+  }, [classId, loadingEnrollment, loadingSchedules, schedules]);
 
   const agendaDate = selectedDate || '2000-01-03';
   const weekdays = useMemo(() => weekDays(agendaDate), [agendaDate]);
@@ -82,7 +95,13 @@ export default function StudentAgenda({ view }: StudentAgendaProps) {
   const moveDay = (offset: number) => {
     const next = readDate(selectedDate);
     next.setDate(next.getDate() + offset);
+    userSelectedDate.current = true;
     setSelectedDate(dateValue(next));
+  };
+
+  const chooseDate = (value: string) => {
+    userSelectedDate.current = true;
+    setSelectedDate(value);
   };
 
   const isLoading = loadingEnrollment || loadingSchedules || !selectedDate;
@@ -124,12 +143,12 @@ export default function StudentAgenda({ view }: StudentAgendaProps) {
                 <p className={styles.dateTitle}>{headingDate}</p>
               </div>
               <div className={styles.dateActions}>
-                <button className={styles.todayButton} type="button" onClick={() => setSelectedDate(dateValue(new Date()))}>Hoje</button>
+                <button className={styles.todayButton} type="button" onClick={() => chooseDate(dateValue(new Date()))}>Hoje</button>
                 <button className={styles.dateArrow} type="button" aria-label="Dia anterior" onClick={() => moveDay(-1)}><ChevronLeftIcon /></button>
                 <button className={styles.dateArrow} type="button" aria-label="Próximo dia" onClick={() => moveDay(1)}><ChevronRightIcon /></button>
                 <label className={styles.agendaDateFilter}>
                   <span className={styles.visuallyHidden}>Filtrar agenda por data</span>
-                  <DatePickerInput leftIcon={null} className={styles.agendaDatePicker} value={selectedDate} onChange={(event) => setSelectedDate(event.target.value)} />
+                  <DatePickerInput leftIcon={null} className={styles.agendaDatePicker} value={selectedDate} onChange={(event) => chooseDate(event.target.value)} />
                 </label>
               </div>
             </div>
@@ -139,7 +158,7 @@ export default function StudentAgenda({ view }: StudentAgendaProps) {
                 const value = dateValue(day);
                 const active = value === selectedDate;
                 return (
-                  <button key={value} className={`${styles.weekDay} ${active ? styles.weekDayActive : ''}`} type="button" aria-pressed={active} onClick={() => setSelectedDate(value)}>
+                  <button key={value} className={`${styles.weekDay} ${active ? styles.weekDayActive : ''}`} type="button" aria-pressed={active} onClick={() => chooseDate(value)}>
                     <span>{day.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</span>
                     <strong>{day.getDate()}</strong>
                   </button>
@@ -160,7 +179,7 @@ export default function StudentAgenda({ view }: StudentAgendaProps) {
                         <strong>{schedule.classSubject?.subject?.name || 'Disciplina'}</strong>
                         <span>{teacherName}</span>
                       </div>
-                      <div className={styles.room}>{schedule.room || 'Local não informado'}</div>
+                      {schedule.room && <div className={styles.room}>{schedule.room}</div>}
                     </article>
                   );
                 })}

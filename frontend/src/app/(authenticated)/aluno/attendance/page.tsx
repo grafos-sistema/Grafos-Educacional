@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDownIcon } from '@heroicons/react/24/outline';
 import { DatePickerInput } from '@/components/ui/DatePickerInput';
@@ -19,15 +19,17 @@ const todayValue = () => {
   return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 };
 const dateLabel = (value: string) => new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+const periodKeyOf = (name: string) => name.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[º°]/g, '').toLocaleLowerCase('pt-BR');
 
 export default function StudentAttendancePage() {
   const { user } = useAuthStore();
   const studentId = user?.studentProfile?.id;
-  const [selectedPeriodId, setSelectedPeriodId] = useState('all');
+  const [selectedPeriodKey, setSelectedPeriodKey] = useState('all');
   const [selectedSubjectId, setSelectedSubjectId] = useState('all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [expandedSubjectId, setExpandedSubjectId] = useState<string | null>(null);
+  const [visibleRecordCounts, setVisibleRecordCounts] = useState<Record<string, number>>({});
 
   const { data: enrollments = [], isLoading: loadingEnrollments, isError: enrollmentsError } = useQuery({
     queryKey: ['student-attendance-enrollments', studentId],
@@ -61,15 +63,29 @@ export default function StudentAttendancePage() {
     enabled: Boolean(user?.institutionId),
   });
   const periods = periodPage?.data ?? [];
+  const periodOptions = useMemo(() => {
+    const unique = new Map<string, { key: string; name: string; periods: typeof periods }>();
+    periods.forEach((period) => {
+      const key = periodKeyOf(period.name);
+      const option = unique.get(key) ?? { key, name: period.name, periods: [] };
+      option.periods.push(period);
+      unique.set(key, option);
+    });
+    return Array.from(unique.values());
+  }, [periods]);
+
+  useEffect(() => {
+    setVisibleRecordCounts({});
+  }, [selectedPeriodKey, selectedSubjectId, startDate, endDate]);
 
   const filteredAttendances = attendances.filter((record) => {
     if (selectedSubjectId !== 'all' && record.classSubjectId !== selectedSubjectId) return false;
     if (startDate && record.date.slice(0, 10) < startDate) return false;
     if (endDate && record.date.slice(0, 10) > endDate) return false;
-    if (selectedPeriodId !== 'all') {
-      const period = periods.find((item) => item.id === selectedPeriodId);
-      const belongsById = record.academicPeriodId === selectedPeriodId;
-      const belongsByDate = period && record.date.slice(0, 10) >= period.startDate.slice(0, 10) && record.date.slice(0, 10) <= period.endDate.slice(0, 10);
+    if (selectedPeriodKey !== 'all') {
+      const option = periodOptions.find((item) => item.key === selectedPeriodKey);
+      const belongsById = option?.periods.some((period) => period.id === record.academicPeriodId) ?? false;
+      const belongsByDate = option?.periods.some((period) => record.date.slice(0, 10) >= period.startDate.slice(0, 10) && record.date.slice(0, 10) <= period.endDate.slice(0, 10)) ?? false;
       if (!belongsById && !belongsByDate) return false;
     }
     return true;
@@ -104,7 +120,7 @@ export default function StudentAttendancePage() {
       <section className={styles.panel}>
         <div className={styles.attendanceFilters}>
           <div className={styles.attendanceSelect}>
-            <Select className={styles.compactSelect} label="Período letivo" value={selectedPeriodId} options={[{ value: 'all', label: 'Todos os períodos' }, ...periods.map((period) => ({ value: period.id, label: period.name }))]} onChange={(event) => setSelectedPeriodId(event.target.value)} />
+            <Select className={styles.compactSelect} label="Período letivo" value={selectedPeriodKey} options={[{ value: 'all', label: 'Todos os períodos' }, ...periodOptions.map((period) => ({ value: period.key, label: period.name }))]} onChange={(event) => setSelectedPeriodKey(event.target.value)} />
           </div>
           <div className={styles.attendanceSelect}>
             <Select className={styles.compactSelect} label="Disciplina" value={selectedSubjectId} options={[{ value: 'all', label: 'Todas as disciplinas' }, ...classSubjects.map((subject) => ({ value: subject.id, label: subject.subject?.name || 'Disciplina' }))]} onChange={(event) => setSelectedSubjectId(event.target.value)} />
@@ -133,6 +149,7 @@ export default function StudentAttendancePage() {
         <div className={styles.attendanceGroups}>
           {groups.map(({ subject, records, counts, rate }) => {
             const expanded = expandedSubjectId === subject.id;
+            const visibleRecords = records.slice(0, visibleRecordCounts[subject.id] ?? 5);
             return (
               <section className={styles.attendanceGroup} key={subject.id}>
                 <button className={styles.attendanceSummary} type="button" aria-expanded={expanded} onClick={() => setExpandedSubjectId(expanded ? null : subject.id)}>
@@ -149,11 +166,16 @@ export default function StudentAttendancePage() {
                 {expanded && (
                   <div className={styles.attendanceRecordList}>
                     <div className={styles.attendanceRecordHead}><span>DATA DA AULA</span><span>STATUS</span><span>OBSERVAÇÃO</span></div>
-                    {records.map((record) => {
+                    {visibleRecords.map((record) => {
                       const statusLabel = record.status === AttendanceStatus.PRESENT ? 'Presente' : record.status === AttendanceStatus.ABSENT ? 'Ausente' : record.status === AttendanceStatus.LATE ? 'Atrasado' : 'Justificado';
                       const statusStyle = record.status === AttendanceStatus.PRESENT ? styles.statusPresent : record.status === AttendanceStatus.ABSENT ? styles.statusAbsent : record.status === AttendanceStatus.LATE ? styles.statusLate : styles.statusExcused;
                       return <div className={styles.attendanceRecord} key={record.id}><span>{dateLabel(record.date)}</span><span className={`${styles.attendanceStatus} ${statusStyle}`}>{statusLabel}</span><span>{record.notes || record.authorizationReason || '—'}</span></div>;
                     })}
+                    {visibleRecords.length < records.length && (
+                      <button className={styles.attendanceShowMore} type="button" onClick={() => setVisibleRecordCounts((current) => ({ ...current, [subject.id]: (current[subject.id] ?? 5) + 5 }))}>
+                        Ver mais frequências
+                      </button>
+                    )}
                   </div>
                 )}
               </section>

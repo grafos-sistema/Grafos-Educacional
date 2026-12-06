@@ -49,12 +49,49 @@ function EventItem({ event }: { event: Event }) {
   );
 }
 
+function CalendarMonth({
+  year,
+  month,
+  eventDays,
+  selectedDate,
+  onSelectDate,
+}: {
+  year: number;
+  month: number;
+  eventDays: Set<string>;
+  selectedDate: string | null;
+  onSelectDate: (date: string) => void;
+}) {
+  const monthDate = new Date(year, month, 1);
+  return (
+    <section className={styles.calendarMonth} aria-label={monthDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}>
+      <h3>{monthDate.toLocaleDateString('pt-BR', { month: 'long' })}</h3>
+      <div className={styles.calendarDaysGrid}>
+        {weekdays.map((day, index) => <span className={styles.calendarWeekday} key={`${day}-${index}`}>{day}</span>)}
+        {getMonthDays(year, month).map((day) => {
+          const dayValue = valueOfDate(day);
+          const currentMonth = day.getMonth() === month;
+          const today = dayValue === valueOfDate(new Date());
+          const selected = dayValue === selectedDate;
+          const hasEvent = eventDays.has(dayValue);
+          return (
+            <button key={dayValue} className={`${styles.calendarDay} ${!currentMonth ? styles.calendarDayOutside : ''} ${today ? styles.calendarDayToday : ''} ${selected ? styles.calendarDaySelected : ''}`} type="button" disabled={!currentMonth} aria-label={`${day.toLocaleDateString('pt-BR')}${hasEvent ? ', há evento' : ''}`} aria-current={today ? 'date' : undefined} onClick={() => onSelectDate(dayValue)}>
+              <span>{day.getDate()}</span>{hasEvent && <i aria-hidden="true" />}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export default function StudentCommunication() {
   const { user } = useAuthStore();
   const [activeTab, setActiveTab] = useState<Tab>('announcements');
   const [search, setSearch] = useState('');
   const [expandedAnnouncement, setExpandedAnnouncement] = useState<string | null>(null);
   const [calendarYear, setCalendarYear] = useState(() => new Date().getFullYear());
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date().getMonth());
   const [selectedEventDate, setSelectedEventDate] = useState<string | null>(null);
 
   const { data: announcements = [], isLoading: loadingAnnouncements, isError: announcementsError } = useQuery({
@@ -90,6 +127,20 @@ export default function StudentCommunication() {
   const changeYear = (offset: number) => {
     setCalendarYear((year) => year + offset);
     setSelectedEventDate(null);
+  };
+
+  const changeMonth = (offset: number) => {
+    const next = new Date(calendarYear, calendarMonth + offset, 1);
+    setCalendarYear(next.getFullYear());
+    setCalendarMonth(next.getMonth());
+    setSelectedEventDate(null);
+  };
+
+  const selectToday = () => {
+    const today = new Date();
+    setCalendarYear(today.getFullYear());
+    setCalendarMonth(today.getMonth());
+    setSelectedEventDate(valueOfDate(today));
   };
 
   return (
@@ -141,39 +192,30 @@ export default function StudentCommunication() {
             <section className={`${styles.panel} ${styles.annualCalendarPanel}`}>
               <div className={styles.calendarToolbar}>
                 <div className={styles.calendarYearControls}>
-                  <button className={styles.calendarTodayButton} type="button" onClick={() => { const today = new Date(); setCalendarYear(today.getFullYear()); setSelectedEventDate(valueOfDate(today)); }}>Hoje</button>
+                  <button className={styles.calendarTodayButton} type="button" onClick={selectToday}>Hoje</button>
                   <button className={styles.calendarArrowButton} type="button" aria-label="Ano anterior" onClick={() => changeYear(-1)}><ChevronLeftIcon aria-hidden="true" /></button>
                   <strong>{calendarYear}</strong>
                   <button className={styles.calendarArrowButton} type="button" aria-label="Próximo ano" onClick={() => changeYear(1)}><ChevronRightIcon aria-hidden="true" /></button>
                 </div>
+                <div className={styles.singleCalendarControls}>
+                  <button className={styles.calendarArrowButton} type="button" aria-label="Mês anterior" onClick={() => changeMonth(-1)}><ChevronLeftIcon aria-hidden="true" /></button>
+                  <strong>{new Date(calendarYear, calendarMonth, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</strong>
+                  <button className={styles.calendarArrowButton} type="button" aria-label="Próximo mês" onClick={() => changeMonth(1)}><ChevronRightIcon aria-hidden="true" /></button>
+                  <button className={styles.calendarTodayButton} type="button" onClick={selectToday}>Hoje</button>
+                </div>
                 <span className={styles.calendarEventCount}><CalendarDaysIcon aria-hidden="true" />{yearEvents.length} evento(s)</span>
               </div>
               {loadingYearEvents ? <div className={styles.emptySchedule}><LoadingSpinner size="md" text="Carregando calendário..." /></div> : calendarError ? <div className={styles.emptyList}>Não foi possível carregar o calendário.</div> : (
+                <>
                 <div className={styles.annualCalendarMonths}>
-                  {Array.from({ length: 12 }, (_, month) => {
-                    const monthDate = new Date(calendarYear, month, 1);
-                    return (
-                      <section className={styles.calendarMonth} key={`${calendarYear}-${month}`}>
-                        <h3>{monthDate.toLocaleDateString('pt-BR', { month: 'long' })}</h3>
-                        <div className={styles.calendarDaysGrid}>
-                          {weekdays.map((day, index) => <span className={styles.calendarWeekday} key={`${day}-${index}`}>{day}</span>)}
-                          {getMonthDays(calendarYear, month).map((day) => {
-                            const dayValue = valueOfDate(day);
-                            const currentMonth = day.getMonth() === month;
-                            const today = dayValue === valueOfDate(new Date());
-                            const selected = dayValue === selectedEventDate;
-                            const hasEvent = calendarEventDays.has(dayValue);
-                            return (
-                              <button key={dayValue} className={`${styles.calendarDay} ${!currentMonth ? styles.calendarDayOutside : ''} ${today ? styles.calendarDayToday : ''} ${selected ? styles.calendarDaySelected : ''}`} type="button" disabled={!currentMonth} aria-label={`${day.toLocaleDateString('pt-BR')}${hasEvent ? ', há evento' : ''}`} aria-current={today ? 'date' : undefined} onClick={() => setSelectedEventDate(dayValue)}>
-                                <span>{day.getDate()}</span>{hasEvent && <i aria-hidden="true" />}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </section>
-                    );
-                  })}
+                  {Array.from({ length: 12 }, (_, month) => (
+                    <CalendarMonth key={`${calendarYear}-${month}`} year={calendarYear} month={month} eventDays={calendarEventDays} selectedDate={selectedEventDate} onSelectDate={setSelectedEventDate} />
+                  ))}
                 </div>
+                <div className={styles.singleCalendarView}>
+                  <CalendarMonth year={calendarYear} month={calendarMonth} eventDays={calendarEventDays} selectedDate={selectedEventDate} onSelectDate={setSelectedEventDate} />
+                </div>
+                </>
               )}
             </section>
 

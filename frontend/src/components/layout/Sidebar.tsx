@@ -159,6 +159,25 @@ const coordinatorSectionConfig: Array<{
   },
 ];
 
+const studentSectionConfig: Array<{
+  title: string;
+  itemNames: string[];
+}> = [
+  { title: 'Visão Geral', itemNames: ['Dashboard'] },
+  { title: 'Rotina Escolar', itemNames: ['Horários', 'Frequência', 'Comunicados'] },
+  { title: 'Vida Acadêmica', itemNames: ['Disciplinas', 'Notas', 'Rankings'] },
+  { title: 'Conta', itemNames: ['Configurações'] },
+];
+
+const parentSectionConfig: Array<{
+  title: string;
+  itemNames: string[];
+}> = [
+  { title: 'Visão Geral', itemNames: ['Dashboard'] },
+  { title: 'Acompanhamento', itemNames: ['Meus Filhos', 'Notas', 'Frequência', 'Horários', 'Disciplinas', 'Comunicados'] },
+  { title: 'Conta', itemNames: ['Configurações'] },
+];
+
 const navigation: NavItem[] = [
   {
     name: 'Dashboard',
@@ -289,23 +308,25 @@ const navigation: NavItem[] = [
     name: 'Disciplinas',
     baseRoute: '/subjects',
     icon: BookOpenIcon,
-    roles: [UserRole.SUPER_ADMIN, UserRole.DIRECTOR, UserRole.INSTITUTION_ADMIN, UserRole.COORDINATOR, UserRole.STUDENT],
+    roles: [UserRole.SUPER_ADMIN, UserRole.DIRECTOR, UserRole.INSTITUTION_ADMIN, UserRole.COORDINATOR, UserRole.STUDENT, UserRole.PARENT],
     pathMapping: {
       [UserRole.SUPER_ADMIN]: '/admin/subjects',
       [UserRole.DIRECTOR]: '/admin/subjects',
       [UserRole.INSTITUTION_ADMIN]: '/admin/subjects',
       [UserRole.COORDINATOR]: '/admin/subjects',
       [UserRole.STUDENT]: '/aluno/subjects',
+      [UserRole.PARENT]: '/responsaveis/subjects',
     },
   },
   {
     name: 'Notas',
     baseRoute: '/grades',
     icon: ClipboardDocumentListIcon,
-    roles: [UserRole.TEACHER, UserRole.STUDENT],
+    roles: [UserRole.TEACHER, UserRole.STUDENT, UserRole.PARENT],
     pathMapping: {
       [UserRole.TEACHER]: '/professor/grades',
       [UserRole.STUDENT]: '/aluno/grades',
+      [UserRole.PARENT]: '/responsaveis/grades',
     },
   },
   {
@@ -346,10 +367,11 @@ const navigation: NavItem[] = [
     name: 'Frequência',
     baseRoute: '/attendance',
     icon: CalendarIcon,
-    roles: [UserRole.TEACHER, UserRole.STUDENT],
+    roles: [UserRole.TEACHER, UserRole.STUDENT, UserRole.PARENT],
     pathMapping: {
       [UserRole.TEACHER]: '/professor/attendance',
       [UserRole.STUDENT]: '/aluno/attendance',
+      [UserRole.PARENT]: '/responsaveis/attendance',
     },
   },
   {
@@ -459,9 +481,10 @@ const navigation: NavItem[] = [
     name: 'Horários',
     baseRoute: '/schedule',
     icon: CalendarIcon,
-    roles: [UserRole.STUDENT],
+    roles: [UserRole.STUDENT, UserRole.PARENT],
     pathMapping: {
       [UserRole.STUDENT]: '/aluno/schedule',
+      [UserRole.PARENT]: '/responsaveis/schedule',
     },
   },
   {
@@ -471,6 +494,9 @@ const navigation: NavItem[] = [
     roles: [UserRole.PARENT],
     pathMapping: {
       [UserRole.PARENT]: '/responsaveis/children',
+    },
+    displayNameMapping: {
+      [UserRole.PARENT]: 'Meus filhos',
     },
   },
   {
@@ -577,6 +603,40 @@ export function Sidebar({
       navigationRole === UserRole.INSTITUTION_ADMIN ||
       navigationRole === UserRole.SUPER_ADMIN ||
       navigationRole === UserRole.DIRECTOR;
+
+    if (navigationRole === UserRole.STUDENT) {
+      const itemMap = new Map(filteredNavigation.map((item) => [item.name, item]));
+      const usedItemNames = new Set<string>();
+      const sections = studentSectionConfig
+        .map((section) => {
+          const items = section.itemNames
+            .map((itemName) => itemMap.get(itemName))
+            .filter((item): item is NavItem => Boolean(item));
+          items.forEach((item) => usedItemNames.add(item.name));
+          return { title: section.title, items };
+        })
+        .filter((section) => section.items.length > 0);
+      const remainingItems = filteredNavigation.filter((item) => !usedItemNames.has(item.name));
+      if (remainingItems.length > 0) sections.push({ title: 'Outros', items: remainingItems });
+      return sections;
+    }
+
+    if (navigationRole === UserRole.PARENT) {
+      const itemMap = new Map(filteredNavigation.map((item) => [item.name, item]));
+      const usedItemNames = new Set<string>();
+      const sections = parentSectionConfig
+        .map((section) => {
+          const items = section.itemNames
+            .map((itemName) => itemMap.get(itemName))
+            .filter((item): item is NavItem => Boolean(item));
+          items.forEach((item) => usedItemNames.add(item.name));
+          return { title: section.title, items };
+        })
+        .filter((section) => section.items.length > 0);
+      const remainingItems = filteredNavigation.filter((item) => !usedItemNames.has(item.name));
+      if (remainingItems.length > 0) sections.push({ title: 'Outros', items: remainingItems });
+      return sections;
+    }
 
     if (navigationRole === UserRole.TEACHER) {
       const itemMap = new Map(filteredNavigation.map((item) => [item.name, item]));
@@ -798,7 +858,16 @@ export function Sidebar({
             ) : null}
             {section.items.map((item) => {
               const href = navigationRole ? getRouteForRole(item, navigationRole) : item.baseRoute;
-              const isActive = pathname === href || pathname?.startsWith(href + '/');
+              const isParentSectionActive = navigationRole === UserRole.PARENT && (
+                (item.name === 'Notas' && pathname?.includes('/grades')) ||
+                (item.name === 'Frequência' && pathname?.includes('/attendance')) ||
+                (item.name === 'Horários' && pathname?.includes('/schedule')) ||
+                (item.name === 'Disciplinas' && pathname?.includes('/subjects'))
+              );
+              const isActive =
+                isParentSectionActive ||
+                pathname === href ||
+                (item.name !== 'Meus Filhos' && pathname?.startsWith(href + '/'));
               const itemLabel = navigationRole ? getLabelForRole(item, navigationRole) : item.name;
               return (
                 <Link

@@ -20,11 +20,13 @@ function formatDate(value?: string) {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('pt-BR');
 }
 
+const periodKeyOf = (name: string) => name.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[º°]/g, '').toLocaleLowerCase('pt-BR');
+
 export default function StudentGradesPage() {
   const router = useRouter();
   const { user } = useAuthStore();
   const studentId = user?.studentProfile?.id;
-  const [selectedPeriodId, setSelectedPeriodId] = useState('all');
+  const [selectedPeriodKey, setSelectedPeriodKey] = useState('all');
   const [selectedSubjectId, setSelectedSubjectId] = useState('all');
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
 
@@ -57,14 +59,27 @@ export default function StudentGradesPage() {
     return Array.from(byId.values()).sort((a, b) => a.orderNumber - b.orderNumber || a.name.localeCompare(b.name, 'pt-BR'));
   }, [grades, periodsPage?.data]);
 
+  const periodOptions = useMemo(() => {
+    const unique = new Map<string, { key: string; name: string; orderNumber: number }>();
+    periods.forEach((period) => {
+      const key = periodKeyOf(period.name);
+      const current = unique.get(key);
+      if (!current || period.orderNumber < current.orderNumber) {
+        unique.set(key, { key, name: period.name, orderNumber: period.orderNumber });
+      }
+    });
+    return Array.from(unique.values()).sort((a, b) => a.orderNumber - b.orderNumber || a.name.localeCompare(b.name, 'pt-BR'));
+  }, [periods]);
+
   const allGroups = useMemo(() => {
-    const groups = new Map<string, { subjectId: string; subject: string; periodId: string; period: string; periodOrder: number; grades: Grade[] }>();
+    const groups = new Map<string, { subjectId: string; subject: string; periodId: string; period: string; periodKey: string; periodOrder: number; grades: Grade[] }>();
     grades.forEach((grade) => {
       const key = `${grade.classSubjectId}:${grade.academicPeriodId}`;
       const subject = grade.classSubject?.subject?.name || 'Disciplina';
       const period = grade.academicPeriod?.name || periods.find((item) => item.id === grade.academicPeriodId)?.name || 'Período não informado';
       const periodOrder = grade.academicPeriod?.orderNumber || periods.find((item) => item.id === grade.academicPeriodId)?.orderNumber || 0;
-      const group = groups.get(key) ?? { subjectId: grade.classSubjectId, subject, periodId: grade.academicPeriodId, period, periodOrder, grades: [] };
+      const periodKey = periodKeyOf(period);
+      const group = groups.get(key) ?? { subjectId: grade.classSubjectId, subject, periodId: grade.academicPeriodId, period, periodKey, periodOrder, grades: [] };
       group.grades.push(grade);
       groups.set(key, group);
     });
@@ -80,7 +95,7 @@ export default function StudentGradesPage() {
     return Array.from(items.entries()).map(([value, label]) => ({ value, label }));
   }, [grades]);
   const filteredGroups = allGroups.filter((group) =>
-    (selectedPeriodId === 'all' || group.periodId === selectedPeriodId) &&
+    (selectedPeriodKey === 'all' || group.periodKey === selectedPeriodKey) &&
     (selectedSubjectId === 'all' || group.subjectId === selectedSubjectId),
   );
   const averages = filteredGroups.map((group) => group.average).filter((value): value is number => value !== null);
@@ -99,7 +114,7 @@ export default function StudentGradesPage() {
             <Select className={styles.compactSelect} label="Disciplina" value={selectedSubjectId} options={[{ value: 'all', label: 'Todas as disciplinas' }, ...subjectOptions]} onChange={(event) => { setSelectedSubjectId(event.target.value); setExpandedGroup(null); }} />
           </div>
           <div className={styles.gradeSelect}>
-            <Select className={styles.compactSelect} label="Período letivo" value={selectedPeriodId} options={[{ value: 'all', label: 'Todos os períodos' }, ...periods.map((period) => ({ value: period.id, label: period.name }))]} onChange={(event) => { setSelectedPeriodId(event.target.value); setExpandedGroup(null); }} />
+            <Select className={styles.compactSelect} label="Período letivo" value={selectedPeriodKey} options={[{ value: 'all', label: 'Todos os períodos' }, ...periodOptions.map((period) => ({ value: period.key, label: period.name }))]} onChange={(event) => { setSelectedPeriodKey(event.target.value); setExpandedGroup(null); }} />
           </div>
           <div className={styles.gradeCount}>{filteredGroups.length} resultados</div>
         </div>

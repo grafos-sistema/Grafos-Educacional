@@ -1,9 +1,8 @@
 'use client';
 
-import { useRouter, useParams } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeftIcon,
   CalendarIcon,
   ClockIcon,
   BookOpenIcon,
@@ -12,12 +11,11 @@ import {
 import { classSchedulesService } from '@/services/class-schedules.service';
 import { usersService } from '@/services/users.service';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { Button } from '@/components/ui/Button';
+import { ResponsibleChildContext } from '@/components/parents/ResponsibleChildContext';
 
 const DAYS_ORDER = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
 
 export default function ParentChildSchedulePage() {
-  const router = useRouter();
   const params = useParams();
   const childId = params?.id as string;
 
@@ -30,7 +28,6 @@ export default function ParentChildSchedulePage() {
 
   // Pegar a turma do filho
   const classId = child?.studentProfile?.classEnrollments?.[0]?.classId;
-  const className = child?.studentProfile?.classEnrollments?.[0]?.class?.name;
 
   // Buscar grade de horários da turma
   const { data: schedules = [], isLoading: loadingSchedules } = useQuery({
@@ -48,35 +45,15 @@ export default function ParentChildSchedulePage() {
 
   // Agrupar e ordenar horários
   const groupedSchedules = classSchedulesService.getFormattedSchedules(schedules);
-  const totalWeeklyHours = schedules.reduce((acc, s) => {
-    const start = s.startTime.split(':').map(Number);
-    const end = s.endTime.split(':').map(Number);
-    const hours = end[0] - start[0] + (end[1] - start[1]) / 60;
-    return acc + hours;
-  }, 0);
-
-  const uniqueSubjects = new Set(schedules.map(s => s.classSubject?.subject?.name)).size;
-
   const isLoading = loadingChild || loadingSchedules;
 
   return (
     <div className="p-4 sm:p-6">
-      <div className="mb-4 sm:mb-6">
-        <Button
-          variant="ghost"
-          onClick={() => router.push('/responsaveis/children')}
-          leftIcon={<ArrowLeftIcon className="h-5 w-5" />}
-          className="mb-3 sm:mb-4"
-        >
-          Voltar
-        </Button>
-        <h1 className="mb-1 text-2xl font-bold text-gray-900 dark:text-white sm:mb-2">
-          Grade de Horários
-        </h1>
-        <p className="text-gray-600 dark:text-gray-400">
-          Horários das aulas de {child?.firstName}
-        </p>
-      </div>
+      <header className="mb-5">
+        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Horários</h1>
+        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">Veja a grade de aulas do aluno selecionado.</p>
+      </header>
+      <ResponsibleChildContext childId={childId} />
 
       {isLoading ? (
         <div className="flex justify-center py-12">
@@ -104,45 +81,6 @@ export default function ParentChildSchedulePage() {
         </div>
       ) : (
         <>
-          {/* Header com informações */}
-          <div className="bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg shadow-sm p-6 mb-6 text-white">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-16 h-16 overflow-hidden rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center">
-                {child?.avatar ? (
-                  <img
-                    src={child.avatar}
-                    alt={`Foto de ${child.firstName} ${child.lastName}`}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <span className="text-3xl font-bold">
-                    {child?.firstName?.[0]}{child?.lastName?.[0]}
-                  </span>
-                )}
-              </div>
-              <div>
-                <h2 className="text-2xl font-bold">
-                  {child?.firstName} {child?.lastName}
-                </h2>
-                <p className="text-blue-100">{className}</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
-              <div className="bg-white/10 backdrop-blur-sm rounded-lg p-3">
-                <div className="text-sm text-blue-100">Disciplinas</div>
-                <div className="text-2xl font-bold">{uniqueSubjects}</div>
-              </div>
-              <div className="bg-white/10 backdrop-blur-sm rounded-lg p-3">
-                <div className="text-sm text-blue-100">Aulas/Semana</div>
-                <div className="text-2xl font-bold">{schedules.length}</div>
-              </div>
-              <div className="bg-white/10 backdrop-blur-sm rounded-lg p-3">
-                <div className="text-sm text-blue-100">Horas/Semana</div>
-                <div className="text-2xl font-bold">{totalWeeklyHours.toFixed(1)}h</div>
-              </div>
-            </div>
-          </div>
-
           {/* Grade de Horários */}
           <div className="space-y-4">
             {DAYS_ORDER.map((day) => {
@@ -151,10 +89,10 @@ export default function ParentChildSchedulePage() {
 
               return (
                 <div key={day} className="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden">
-                  <div className="bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-900/20 dark:to-purple-900/20 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                  <div className="border-b border-gray-200 bg-gray-50 px-4 py-3 dark:border-gray-700 dark:bg-gray-700/30 sm:px-5">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center">
-                        <span className="text-white font-bold text-sm">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-[5px] bg-primary-50 dark:bg-primary-950/40">
+                        <span className="text-xs font-semibold text-primary-700 dark:text-primary-300">
                           {classSchedulesService.getDayAbbreviation(day)}
                         </span>
                       </div>
@@ -213,23 +151,6 @@ export default function ParentChildSchedulePage() {
             })}
           </div>
 
-          {/* Ações adicionais */}
-          <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Button
-              variant="secondary"
-              onClick={() => router.push(`/responsaveis/children/${childId}/attendance`)}
-              leftIcon={<CalendarIcon className="h-5 w-5" />}
-            >
-              Ver Frequências
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => router.push(`/responsaveis/children/${childId}/grades`)}
-              leftIcon={<BookOpenIcon className="h-5 w-5" />}
-            >
-              Ver Notas
-            </Button>
-          </div>
         </>
       )}
     </div>
