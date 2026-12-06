@@ -567,17 +567,21 @@ export class AuthService {
         }),
       ]);
 
-    const unitLinkCount = await this.prisma.userUnit.count({
-      where: {
-        userId,
-        isActive: true,
-        unit: { institutionId: institution.id },
-      },
-    });
+    const coordinatorInstitutionLink =
+      role === UserRole.COORDINATOR
+        ? await this.prisma.userInstitution.findFirst({
+            where: {
+              userId,
+              institutionId: institution.id,
+              isActive: true,
+              managesAllUnits: true,
+            },
+            select: { id: true },
+          })
+        : null;
     const hasInstitutionWideRole =
       role === UserRole.SUPER_ADMIN || role === UserRole.INSTITUTION_ADMIN;
-    const isInstitutionCoordinator =
-      role === UserRole.COORDINATOR && unitLinkCount === 0;
+    const coordinatorManagesInstitution = Boolean(coordinatorInstitutionLink);
     const hasRoleBasedAccess = Boolean(
       studentEnrollment || teacherAssignment || parentEnrollment,
     );
@@ -586,7 +590,7 @@ export class AuthService {
       !unitLink &&
       unit.directorUserId !== userId &&
       !hasInstitutionWideRole &&
-      !isInstitutionCoordinator &&
+      !coordinatorManagesInstitution &&
       !hasRoleBasedAccess
     ) {
       throw new ForbiddenException(

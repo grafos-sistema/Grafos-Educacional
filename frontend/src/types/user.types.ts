@@ -144,6 +144,13 @@ export interface User {
     isPrimary: boolean;
     unit?: { id: string; name: string; institutionId?: string };
   }>;
+  userInstitutions?: Array<{
+    id: string;
+    institutionId: string;
+    isActive: boolean;
+    isPrimary: boolean;
+    managesAllUnits: boolean;
+  }>;
   createdAt: string;
   updatedAt: string;
 
@@ -203,6 +210,7 @@ export interface CreateUserDto {
   institutionIds?: string[];
   unitId?: string;
   unitIds?: string[];
+  managesAllUnitInstitutionIds?: string[];
   managesInstitutionGlobally?: boolean;
   
   // Health Info
@@ -342,6 +350,7 @@ export interface UpdateUserData {
   institutionIds?: string[];
   unitId?: string;
   unitIds?: string[];
+  managesAllUnitInstitutionIds?: string[];
   managesInstitutionGlobally?: boolean;
   password?: string;
   specialization?: string;

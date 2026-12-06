@@ -346,11 +346,15 @@ export function EditUserPageContent({
             .filter((link: any) => link.isActive !== false)
             .map((link: any) => link.unitId)
             .filter(Boolean),
-          managesInstitutionGlobally:
-            user.role === UserRole.COORDINATOR &&
-            ((user as any).userUnits ?? []).filter(
-              (link: any) => link.isActive !== false,
-            ).length === 0,
+          managesAllUnitInstitutionIds:
+            user.role === UserRole.COORDINATOR
+              ? ((user as any).userInstitutions ?? [])
+                  .filter(
+                    (link: any) =>
+                      link.isActive !== false && link.managesAllUnits === true,
+                  )
+                  .map((link: any) => link.institutionId)
+              : [],
           subjectIds: Array.isArray(teacherSubjects)
             ? teacherSubjects.map((item: any) => item.subjectId)
             : [],
@@ -618,19 +622,21 @@ export function EditUserPageContent({
             ].filter(Boolean),
           ),
         ),
-        unitIds:
-          user?.role === UserRole.COORDINATOR &&
-          Boolean((data as any).managesInstitutionGlobally)
-            ? []
-            : Array.from(
-                new Set(
-                  (
-                    (data as any).unitIds ?? [
-                      ((data as any).unitId ?? "").trim(),
-                    ]
-                  ).filter(Boolean),
-                ),
-              ),
+        unitIds: Array.from(
+          new Set(
+            (
+              (data as any).unitIds ?? [
+                ((data as any).unitId ?? "").trim(),
+              ]
+            ).filter(Boolean),
+          ),
+        ),
+        ...(user?.role === UserRole.COORDINATOR
+          ? {
+              managesAllUnitInstitutionIds:
+                (data as any).managesAllUnitInstitutionIds ?? [],
+            }
+          : {}),
         subjectIds: canManageTeacherAssignments
           ? ((data as any).subjectIds ?? [])
           : undefined,

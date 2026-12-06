@@ -224,6 +224,8 @@ export class UsersService {
       institutionId,
       institutionIds: additionalInstitutionIds = [],
       unitIds = [],
+      managesAllUnitInstitutionIds,
+      managesInstitutionGlobally,
       firstName,
       lastName,
       ...data
@@ -331,7 +333,36 @@ export class UsersService {
       }
     }
 
+    if (
+      managesInstitutionGlobally === true &&
+      data.role !== UserRole.COORDINATOR
+    ) {
+      throw new BadRequestException(
+        'A gestão de todas as unidades só pode ser definida para coordenadores',
+      );
+    }
+
+    const allUnitInstitutionIds = new Set(
+      data.role !== UserRole.COORDINATOR
+        ? []
+        : managesAllUnitInstitutionIds !== undefined
+          ? managesAllUnitInstitutionIds
+          : managesInstitutionGlobally === true
+            ? requestedInstitutionIds
+            : [],
+    );
+    if (
+      Array.from(allUnitInstitutionIds).some(
+        (scopeId) => !requestedInstitutionIds.includes(scopeId),
+      )
+    ) {
+      throw new BadRequestException(
+        'A gestão total só pode ser definida para instituições vinculadas ao coordenador',
+      );
+    }
+
     const requestedUnitIds = Array.from(new Set(unitIds ?? []));
+    let unitInstitutionIdsWithAccess = new Set<string>();
     if (requestedUnitIds.length > 0) {
       const activeUnits = await this.prisma.institutionUnit.findMany({
         where: {
@@ -339,13 +370,30 @@ export class UsersService {
           isActive: true,
           institutionId: { in: requestedInstitutionIds },
         },
-        select: { id: true },
+        select: { id: true, institutionId: true },
       });
       if (activeUnits.length !== requestedUnitIds.length) {
         throw new BadRequestException(
           'Um ou mais anexos selecionados não pertencem às instituições escolhidas ou estão inativos',
         );
       }
+      unitInstitutionIdsWithAccess = new Set(
+        activeUnits
+          .map((unit) => unit.institutionId)
+          .filter((id): id is string => Boolean(id)),
+      );
+    }
+    if (
+      data.role === UserRole.COORDINATOR &&
+      requestedInstitutionIds.some(
+        (scopeId) =>
+          !allUnitInstitutionIds.has(scopeId) &&
+          !unitInstitutionIdsWithAccess.has(scopeId),
+      )
+    ) {
+      throw new BadRequestException(
+        'Defina acesso total ou selecione ao menos uma escola/anexo para cada instituição do coordenador',
+      );
     }
 
     // Hash da senha
@@ -396,6 +444,7 @@ export class UsersService {
           institutionId: requestedId,
           isActive: true,
           isPrimary: requestedId === institutionId,
+          managesAllUnits: allUnitInstitutionIds.has(requestedId),
         })),
         skipDuplicates: true,
       });
@@ -477,16 +526,30 @@ export class UsersService {
       }
 
       if (!isGlobalAdmin) {
-        const unitIsAllowed = await this.prisma.userUnit.findFirst({
-          where: {
-            userId: currentUser.userId,
-            unitId,
-            isActive: true,
-          },
-          select: { id: true },
-        });
+        const [unitIsAllowed, institutionWideLink] = await Promise.all([
+          this.prisma.userUnit.findFirst({
+            where: {
+              userId: currentUser.userId,
+              unitId,
+              isActive: true,
+            },
+            select: { id: true },
+          }),
+          currentUser.role === UserRole.COORDINATOR &&
+          requestedUnit.institutionId
+            ? this.prisma.userInstitution.findFirst({
+                where: {
+                  userId: currentUser.userId,
+                  institutionId: requestedUnit.institutionId,
+                  isActive: true,
+                  managesAllUnits: true,
+                },
+                select: { id: true },
+              })
+            : Promise.resolve(null),
+        ]);
 
-        if (!unitIsAllowed) {
+        if (!unitIsAllowed && !institutionWideLink) {
           return {
             data: [],
             meta: {
@@ -788,6 +851,17 @@ export class UsersService {
             },
           },
         },
+        userInstitutions: {
+          where: { isActive: true },
+          select: {
+            id: true,
+            institutionId: true,
+            isActive: true,
+            isPrimary: true,
+            managesAllUnits: true,
+          },
+          orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
+        },
         teacherProfile: {
           select: {
             id: true,
@@ -928,6 +1002,8 @@ export class UsersService {
       institutionId,
       institutionIds,
       unitIds,
+      managesAllUnitInstitutionIds,
+      managesInstitutionGlobally,
       ...data
     } = updateUserDto;
 
@@ -960,15 +1036,73 @@ export class UsersService {
       );
     }
 
+    const nextRole = (data.role as UserRole | undefined) ?? existingUser.role;
+    if (
+      (managesInstitutionGlobally === true ||
+        (managesAllUnitInstitutionIds?.length ?? 0) > 0) &&
+      nextRole !== UserRole.COORDINATOR
+    ) {
+      throw new BadRequestException(
+        'A gestão de todas as unidades só pode ser definida para coordenadores',
+      );
+    }
+
+    const shouldSyncCoordinatorScope =
+      (nextRole === UserRole.COORDINATOR &&
+        (managesAllUnitInstitutionIds !== undefined ||
+          managesInstitutionGlobally !== undefined)) ||
+      (existingUser.role === UserRole.COORDINATOR &&
+        nextRole !== UserRole.COORDINATOR);
     const shouldSyncInstitutionLinks =
       institutionId !== undefined || institutionIds !== undefined;
-    const shouldSyncUnitLinks = unitIds !== undefined;
+    const shouldSyncUnitLinks =
+      unitIds !== undefined || shouldSyncCoordinatorScope;
     const primaryInstitutionId = institutionId ?? existingUser.institutionId;
     const requestedInstitutionIds = shouldSyncInstitutionLinks
       ? Array.from(
           new Set([primaryInstitutionId, ...(institutionIds ?? [])]),
         ).filter((value): value is string => Boolean(value))
       : [];
+    const targetInstitutionIds = shouldSyncInstitutionLinks
+      ? requestedInstitutionIds
+      : Array.from(
+          new Set(
+            [
+              primaryInstitutionId,
+              ...(((existingUser as any).userInstitutions ?? []).map(
+                (link: any) => link.institutionId,
+              ) as string[]),
+            ].filter((value): value is string => Boolean(value)),
+          ),
+        );
+    const existingManagerScopes = new Map<string, boolean>(
+      (((existingUser as any).userInstitutions ?? []) as Array<{
+        institutionId: string;
+        managesAllUnits?: boolean;
+      }>).map((link) => [link.institutionId, link.managesAllUnits === true]),
+    );
+    const requestedAllUnitInstitutionIds = new Set<string>(
+      nextRole !== UserRole.COORDINATOR
+        ? []
+        : managesAllUnitInstitutionIds !== undefined
+          ? managesAllUnitInstitutionIds
+          : managesInstitutionGlobally !== undefined
+            ? managesInstitutionGlobally
+              ? targetInstitutionIds
+              : []
+            : Array.from(existingManagerScopes.entries())
+                .filter(([, managesAllUnits]) => managesAllUnits)
+                .map(([scopeId]) => scopeId),
+    );
+    if (
+      Array.from(requestedAllUnitInstitutionIds).some(
+        (scopeId) => !targetInstitutionIds.includes(scopeId),
+      )
+    ) {
+      throw new BadRequestException(
+        'A gestão total só pode ser definida para instituições vinculadas ao coordenador',
+      );
+    }
 
     if (shouldSyncInstitutionLinks) {
       if (!primaryInstitutionId || requestedInstitutionIds.length === 0) {
@@ -1006,15 +1140,26 @@ export class UsersService {
       }
     }
 
-    const requestedUnitIds = shouldSyncUnitLinks
-      ? Array.from(new Set(unitIds ?? []))
+    const existingActiveUnitIds: string[] = ((existingUser as any).userUnits ?? [])
+      .filter((link: any) => link.isActive !== false)
+      .map((link: any) => link.unitId)
+      .filter((unitId: unknown): unitId is string => typeof unitId === 'string' && unitId.length > 0);
+    const requestedUnitIds: string[] = shouldSyncUnitLinks
+      ? nextRole === UserRole.COORDINATOR &&
+        managesInstitutionGlobally === true &&
+        managesAllUnitInstitutionIds === undefined
+        ? []
+        : Array.from(
+            new Set<string>(
+              unitIds !== undefined ? (unitIds ?? []) : existingActiveUnitIds,
+            ),
+          )
       : [];
+    let unitInstitutionIdsWithAccess = new Set<string>();
     if (shouldSyncUnitLinks && requestedUnitIds.length > 0) {
       const unitInstitutionIds = shouldSyncInstitutionLinks
         ? requestedInstitutionIds
-        : [existingUser.institutionId].filter((value): value is string =>
-            Boolean(value),
-          );
+        : targetInstitutionIds;
 
       if (unitInstitutionIds.length === 0) {
         throw new BadRequestException(
@@ -1042,7 +1187,7 @@ export class UsersService {
           isActive: true,
           institutionId: { in: unitInstitutionIds },
         },
-        select: { id: true },
+        select: { id: true, institutionId: true },
       });
 
       if (activeUnits.length !== requestedUnitIds.length) {
@@ -1050,6 +1195,24 @@ export class UsersService {
           'Um ou mais anexos selecionados não foram encontrados, estão inativos ou não pertencem às instituições escolhidas',
         );
       }
+      unitInstitutionIdsWithAccess = new Set(
+        activeUnits
+          .map((unit) => unit.institutionId)
+          .filter((institutionId): institutionId is string => Boolean(institutionId)),
+      );
+    }
+    if (
+      shouldSyncUnitLinks &&
+      nextRole === UserRole.COORDINATOR &&
+      targetInstitutionIds.some(
+        (scopeId) =>
+          !requestedAllUnitInstitutionIds.has(scopeId) &&
+          !unitInstitutionIdsWithAccess.has(scopeId),
+      )
+    ) {
+      throw new BadRequestException(
+        'Defina acesso total ou selecione ao menos uma escola/anexo para cada instituição do coordenador',
+      );
     }
 
     // Verifica email único se fornecido NESTA instituição
@@ -1215,8 +1378,70 @@ export class UsersService {
                 institutionId: requestedId,
                 isActive: true,
                 isPrimary: requestedId === primaryInstitutionId,
+                managesAllUnits: requestedAllUnitInstitutionIds.has(
+                  requestedId,
+                ),
               })),
             });
+          } else if (shouldSyncCoordinatorScope) {
+            const scopeInstitutionIds = Array.from(
+              new Set(
+                [
+                  primaryInstitutionId,
+                  ...(((existingUser as any).userInstitutions ?? []).map(
+                    (link: any) => link.institutionId,
+                  ) as string[]),
+                ].filter((value): value is string => Boolean(value)),
+              ),
+            );
+
+            await transaction.userInstitution.updateMany({
+              where: {
+                userId: id,
+                isActive: true,
+                institutionId: { in: scopeInstitutionIds },
+              },
+              data: { managesAllUnits: false },
+            });
+
+            if (requestedAllUnitInstitutionIds.size > 0) {
+              await transaction.userInstitution.updateMany({
+                where: {
+                  userId: id,
+                  isActive: true,
+                  institutionId: {
+                    in: Array.from(requestedAllUnitInstitutionIds),
+                  },
+                },
+                data: { managesAllUnits: true },
+              });
+            }
+
+            const linkedInstitutionIds = await transaction.userInstitution
+              .findMany({
+                where: {
+                  userId: id,
+                  isActive: true,
+                  institutionId: { in: scopeInstitutionIds },
+                },
+                select: { institutionId: true },
+              })
+              .then((links) => new Set(links.map((link) => link.institutionId)));
+            const missingInstitutionIds = scopeInstitutionIds.filter(
+              (scopeId) => !linkedInstitutionIds.has(scopeId),
+            );
+            if (missingInstitutionIds.length > 0) {
+              await transaction.userInstitution.createMany({
+                data: missingInstitutionIds.map((scopeId) => ({
+                  userId: id,
+                  institutionId: scopeId,
+                  isActive: true,
+                  isPrimary: scopeId === primaryInstitutionId,
+                  managesAllUnits:
+                    requestedAllUnitInstitutionIds.has(scopeId),
+                })),
+              });
+            }
           }
 
           if (shouldSyncUnitLinks) {

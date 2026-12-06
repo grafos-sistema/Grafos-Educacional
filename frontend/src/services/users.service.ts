@@ -1055,6 +1055,7 @@ export const usersService = {
       responsaveis,
       documents,
       unitIds,
+      managesAllUnitInstitutionIds,
 
       // The rest goes to users
       ...userData
@@ -1112,6 +1113,9 @@ export const usersService = {
       ...(institutionId !== undefined ? { institutionId } : {}),
       ...(institutionIds !== undefined ? { institutionIds } : {}),
       ...(unitIds !== undefined ? { unitIds } : {}),
+      ...(managesAllUnitInstitutionIds !== undefined
+        ? { managesAllUnitInstitutionIds }
+        : {}),
     };
 
     if (process.env.NODE_ENV !== "production") {

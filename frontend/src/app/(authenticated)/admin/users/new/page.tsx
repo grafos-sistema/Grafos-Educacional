@@ -100,7 +100,7 @@ export function NewUserPageContent({
       isActive: true,
       institutionIds: [],
       unitIds: [],
-      managesInstitutionGlobally: false,
+      managesAllUnitInstitutionIds: [],
       institutionId: user?.institutionId,
     },
   });
@@ -284,13 +284,20 @@ export function NewUserPageContent({
         institutionIds: normalizedInstitutionIds,
         unitIds: Array.from(
           new Set(
-            currentRole === UserRole.TEACHER
+            currentRole === UserRole.TEACHER ||
+              currentRole === UserRole.COORDINATOR
               ? ((data as any).unitIds ?? [])
               : (data as any).managesInstitutionGlobally
                 ? []
                 : [((data as any).unitId ?? "").trim()].filter(Boolean),
           ),
         ),
+        ...(currentRole === UserRole.COORDINATOR
+          ? {
+              managesAllUnitInstitutionIds:
+                (data as any).managesAllUnitInstitutionIds ?? [],
+            }
+          : {}),
         cpf: data.cpf ? removeMask(data.cpf) : undefined,
         phone: data.phone ? removeMask(data.phone) : undefined,
         zipCode: data.zipCode ? removeMask(data.zipCode) : undefined,
@@ -357,7 +364,6 @@ export function NewUserPageContent({
       delete userData.avatar;
       delete userData.documents;
       delete (userData as any).unitId;
-      delete (userData as any).managesInstitutionGlobally;
       delete (userData as any).unidade;
       delete (userData as any).modalidade;
       delete (userData as any).alsoDirectorUserId;

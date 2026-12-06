@@ -344,11 +344,12 @@ model User {
 
 // Relação usuário-instituição para suportar múltiplas instituições
 model UserInstitution {
-  id        String   @id @default(uuid())
-  isActive  Boolean  @default(true)
-  isPrimary Boolean  @default(false) // Instituição principal/padrão
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id              String   @id @default(uuid())
+  isActive        Boolean  @default(true)
+  isPrimary       Boolean  @default(false) // Instituição principal/padrão
+  managesAllUnits Boolean @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   // Foreign Keys
   userId        String

@@ -5,6 +5,7 @@ import {
   IsEmail,
   IsOptional,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsUUID,
   Matches,
@@ -151,6 +152,26 @@ export class CreateUserDto {
   @IsArray()
   @IsUUID('4', { each: true })
   unitIds?: string[];
+
+  @ApiProperty({
+    description:
+      'IDs das instituições em que o coordenador gerencia todas as unidades',
+    required: false,
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  managesAllUnitInstitutionIds?: string[];
+
+  @ApiProperty({
+    description:
+      'Indica que o coordenador gerencia todas as unidades das instituições vinculadas',
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  managesInstitutionGlobally?: boolean;
 
   @ApiProperty({
     description: 'Instituições adicionais vinculadas ao usuário',

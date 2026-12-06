@@ -390,7 +390,7 @@ export function RoleBasedUserWizard({
   >([]);
   const [selectedDirectorId, setSelectedDirectorId] = useState<string>("");
   const [availableUnits, setAvailableUnits] = useState<
-    Array<{ id: string; name: string }>
+    Array<{ id: string; name: string; institutionId: string }>
   >([]);
   const {
     register,
@@ -418,9 +418,10 @@ export function RoleBasedUserWizard({
   const unitId = useWatch({ control, name: "unitId" }) as string | undefined;
   const selectedUnitIds =
     (useWatch({ control, name: "unitIds" }) as string[] | undefined) ?? [];
-  const managesInstitutionGlobally = Boolean(
-    useWatch({ control, name: "managesInstitutionGlobally" }),
-  );
+  const managesAllUnitInstitutionIds =
+    (useWatch({ control, name: "managesAllUnitInstitutionIds" }) as
+      | string[]
+      | undefined) ?? [];
   const isActive = useWatch({ control, name: "isActive" }) as
     boolean | undefined;
   const avatar = useWatch({ control, name: "avatar" }) as string | undefined;
@@ -725,6 +726,7 @@ export function RoleBasedUserWizard({
               (unitRows ?? []).map((row: any) => ({
                 id: row.id,
                 name: row.name,
+                institutionId: row.institutionId,
               })),
             );
           } else {
@@ -847,12 +849,21 @@ export function RoleBasedUserWizard({
     if (!email) items.push("Informar email de acesso.");
     if (!selectedPrimaryInstitutionId)
       items.push("Definir a instituição principal.");
-    if (
-      role === UserRole.COORDINATOR &&
-      !managesInstitutionGlobally &&
-      !unitId
-    ) {
-      items.push("Selecionar o anexo do coordenador ou marcar gestão geral.");
+    if (role === UserRole.COORDINATOR) {
+      const institutionsWithoutScope = selectedInstitutionIds.filter(
+        (institutionId) =>
+          !managesAllUnitInstitutionIds.includes(institutionId) &&
+          !availableUnits.some(
+            (unit) =>
+              unit.institutionId === institutionId &&
+              selectedUnitIds.includes(unit.id),
+          ),
+      );
+      if (institutionsWithoutScope.length > 0) {
+        items.push(
+          "Para cada instituição, marque gestão de todas as unidades ou selecione ao menos uma escola/anexo.",
+        );
+      }
     }
     if (role === UserRole.TEACHER && selectedUnitIds.length === 0) {
       items.push("Vincular o professor a pelo menos um anexo.");
@@ -873,11 +884,13 @@ export function RoleBasedUserWizard({
     firstName,
     lastName,
     linkedStudents.length,
-    managesInstitutionGlobally,
+    managesAllUnitInstitutionIds,
     role,
+    availableUnits,
+    selectedInstitutionIds,
     selectedPrimaryInstitutionId,
     selectedSubjects.length,
-    selectedUnitIds.length,
+    selectedUnitIds,
   ]);
 
   const status =
@@ -940,6 +953,31 @@ export function RoleBasedUserWizard({
     });
   };
 
+  const removeInstitutionAssignments = (institutionId: string) => {
+    const institutionUnitIds = new Set(
+      availableUnits
+        .filter((unit) => unit.institutionId === institutionId)
+        .map((unit) => unit.id),
+    );
+    const nextUnitIds = selectedUnitIds.filter(
+      (id) => !institutionUnitIds.has(id),
+    );
+
+    setValue(
+      "managesAllUnitInstitutionIds",
+      managesAllUnitInstitutionIds.filter((id) => id !== institutionId),
+      { shouldDirty: true, shouldValidate: true },
+    );
+    setValue("unitIds", nextUnitIds, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue("unitId", nextUnitIds[0] ?? "", {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  };
+
   const toggleInstitutionSelection = (institutionId: string) => {
     const isPrimary = institutionId === selectedPrimaryInstitutionId;
     const isAdditional =
@@ -947,6 +985,7 @@ export function RoleBasedUserWizard({
 
     if (isPrimary) {
       const fallbackInstitutionId = selectedAdditionalInstitutionIds[0];
+      removeInstitutionAssignments(institutionId);
       if (fallbackInstitutionId) {
         onPrimaryInstitutionChange(fallbackInstitutionId);
       } else {
@@ -956,6 +995,7 @@ export function RoleBasedUserWizard({
     }
 
     if (isAdditional) {
+      removeInstitutionAssignments(institutionId);
       onToggleAdditionalInstitution(institutionId);
       return;
     }
@@ -967,19 +1007,19 @@ export function RoleBasedUserWizard({
     if (institutionId === selectedPrimaryInstitutionId) return;
 
     const currentPrimaryInstitutionId = selectedPrimaryInstitutionId;
-
-    if (!selectedAdditionalInstitutionIds.includes(institutionId)) {
-      onToggleAdditionalInstitution(institutionId);
-    }
-
-    if (
-      currentPrimaryInstitutionId &&
-      currentPrimaryInstitutionId !== institutionId
-    ) {
-      onToggleAdditionalInstitution(currentPrimaryInstitutionId);
-    }
-
     onPrimaryInstitutionChange(institutionId);
+    setValue(
+      "institutionIds",
+      Array.from(
+        new Set([
+          ...selectedAdditionalInstitutionIds.filter(
+            (id) => id !== institutionId,
+          ),
+          ...(currentPrimaryInstitutionId ? [currentPrimaryInstitutionId] : []),
+        ]),
+      ),
+      { shouldDirty: true, shouldValidate: true },
+    );
   };
 
   return (
@@ -1626,63 +1666,162 @@ export function RoleBasedUserWizard({
                     </div>
 
                     {role === UserRole.COORDINATOR && (
-                      <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 space-y-4">
-                        <label className="flex items-start gap-3 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={managesInstitutionGlobally}
-                            onChange={(event) => {
-                              const managesGlobally = event.target.checked;
-                              setValue(
-                                "managesInstitutionGlobally",
-                                managesGlobally,
-                                { shouldDirty: true, shouldValidate: true },
-                              );
-                              if (managesGlobally) {
-                                setValue("unitId", "", {
-                                  shouldDirty: true,
-                                  shouldValidate: true,
-                                });
-                                setValue("unitIds", [], {
-                                  shouldDirty: true,
-                                  shouldValidate: true,
-                                });
-                              }
-                            }}
-                            className="mt-1 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                          />
-                          <span>
-                            <span className="block text-sm font-semibold text-gray-900 dark:text-white">
-                              Coordenador geral da instituição
-                            </span>
-                            <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
-                              Gerencia a instituição e todos os seus anexos.
-                            </span>
-                          </span>
-                        </label>
+                      <div className="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+                        <div className="mb-4">
+                          <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                            Acesso às escolas e anexos *
+                          </p>
+                          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            Defina o alcance do coordenador em cada instituição vinculada.
+                          </p>
+                        </div>
 
-                        {!managesInstitutionGlobally && (
-                          <Select
-                            label="Anexo do coordenador *"
-                            options={[
-                              { value: "", label: "Selecione um anexo" },
-                              ...availableUnits.map((unit) => ({
-                                value: unit.id,
-                                label: unit.name,
-                              })),
-                            ]}
-                            value={unitId ?? ""}
-                            onChange={(event) =>
-                              setValue("unitId", event.target.value, {
-                                shouldDirty: true,
-                                shouldValidate: true,
-                              })
-                            }
-                            error={
-                              (errors.unitId?.message as string | undefined) ??
-                              undefined
-                            }
-                          />
+                        {selectedInstitutionIds.length === 0 ? (
+                          <p className="rounded-lg border border-dashed border-gray-300 p-3 text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400">
+                            Selecione uma instituição para configurar o acesso.
+                          </p>
+                        ) : (
+                          <div className="space-y-4">
+                            {selectedInstitutionIds.map((institutionId) => {
+                              const institutionUnits = availableUnits.filter(
+                                (unit) => unit.institutionId === institutionId,
+                              );
+                              const institutionName =
+                                availableInstitutions.find(
+                                  (institution) =>
+                                    institution.id === institutionId,
+                                )?.name ?? "Instituição selecionada";
+                              const managesAllUnits =
+                                managesAllUnitInstitutionIds.includes(
+                                  institutionId,
+                                );
+
+                              return (
+                                <section
+                                  key={institutionId}
+                                  className="rounded-lg border border-gray-200 p-3 dark:border-gray-700"
+                                >
+                                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                    <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                                      {institutionName}
+                                    </p>
+                                    <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                                      <input
+                                        type="checkbox"
+                                        checked={managesAllUnits}
+                                        onChange={(event) => {
+                                          const enabled = event.target.checked;
+                                          const nextGlobalInstitutionIds =
+                                            enabled
+                                              ? Array.from(
+                                                  new Set([
+                                                    ...managesAllUnitInstitutionIds,
+                                                    institutionId,
+                                                  ]),
+                                                )
+                                              : managesAllUnitInstitutionIds.filter(
+                                                  (id) => id !== institutionId,
+                                                );
+                                          const unitIdsForInstitution = new Set(
+                                            institutionUnits.map(
+                                              (unit) => unit.id,
+                                            ),
+                                          );
+                                          const nextUnitIds = enabled
+                                            ? selectedUnitIds.filter(
+                                                (id) =>
+                                                  !unitIdsForInstitution.has(id),
+                                              )
+                                            : selectedUnitIds;
+
+                                          setValue(
+                                            "managesAllUnitInstitutionIds",
+                                            nextGlobalInstitutionIds,
+                                            {
+                                              shouldDirty: true,
+                                              shouldValidate: true,
+                                            },
+                                          );
+                                          setValue("unitIds", nextUnitIds, {
+                                            shouldDirty: true,
+                                            shouldValidate: true,
+                                          });
+                                          setValue(
+                                            "unitId",
+                                            nextUnitIds[0] ?? "",
+                                            {
+                                              shouldDirty: true,
+                                              shouldValidate: true,
+                                            },
+                                          );
+                                        }}
+                                        className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                      />
+                                      Todas as escolas e anexos
+                                    </label>
+                                  </div>
+
+                                  {!managesAllUnits && (
+                                    <div className="mt-3">
+                                      {institutionUnits.length === 0 ? (
+                                        <p className="rounded-lg border border-dashed border-gray-300 p-3 text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400">
+                                          Esta instituição ainda não possui escolas ou anexos ativos.
+                                        </p>
+                                      ) : (
+                                        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                                          {institutionUnits.map((unit) => {
+                                            const isSelected =
+                                              selectedUnitIds.includes(unit.id);
+                                            return (
+                                              <label
+                                                key={unit.id}
+                                                className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors ${
+                                                  isSelected
+                                                    ? "border-primary-300 bg-primary-50/80 dark:bg-primary-900/20"
+                                                    : "border-gray-200 hover:border-primary-200 dark:border-gray-700"
+                                                }`}
+                                              >
+                                                <input
+                                                  type="checkbox"
+                                                  checked={isSelected}
+                                                  onChange={() => {
+                                                    const next = isSelected
+                                                      ? selectedUnitIds.filter(
+                                                          (id) => id !== unit.id,
+                                                        )
+                                                      : [
+                                                          ...selectedUnitIds,
+                                                          unit.id,
+                                                        ];
+                                                    setValue("unitIds", next, {
+                                                      shouldDirty: true,
+                                                      shouldValidate: true,
+                                                    });
+                                                    setValue(
+                                                      "unitId",
+                                                      next[0] ?? "",
+                                                      {
+                                                        shouldDirty: true,
+                                                        shouldValidate: true,
+                                                      },
+                                                    );
+                                                  }}
+                                                  className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                                />
+                                                <span className="text-sm font-medium text-gray-900 dark:text-white">
+                                                  {unit.name}
+                                                </span>
+                                              </label>
+                                            );
+                                          })}
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+                                </section>
+                              );
+                            })}
+                          </div>
                         )}
                       </div>
                     )}

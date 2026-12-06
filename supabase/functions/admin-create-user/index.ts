@@ -33,6 +33,8 @@ type CreateUserBody = {
   institutionIds?: string[];
   unitId?: string;
   unitIds?: string[];
+  managesAllUnitInstitutionIds?: string[];
+  managesInstitutionGlobally?: boolean;
   specialization?: string | null;
   degree?: string | null;
   registrationNumber?: string | null;
@@ -295,9 +297,23 @@ Deno.serve(async (req: Request) => {
         new Set([institutionId, ...requestedInstitutionIds].filter(Boolean)),
       );
   const unitId = body?.unitId?.trim() || null;
+  const managesInstitutionGlobally = body?.managesInstitutionGlobally === true;
+  const managesAllUnitInstitutionIds = new Set<string>(
+    role !== "COORDINATOR"
+      ? []
+      : Array.isArray(body?.managesAllUnitInstitutionIds)
+        ? body.managesAllUnitInstitutionIds
+        : managesInstitutionGlobally
+          ? institutionIds
+          : [],
+  );
   const requestedUnitIds = Array.from(
     new Set(
-      [unitId, ...(Array.isArray(body?.unitIds) ? body.unitIds : [])]
+      (managesInstitutionGlobally &&
+      !Array.isArray(body?.managesAllUnitInstitutionIds)
+        ? []
+        : [unitId, ...(Array.isArray(body?.unitIds) ? body.unitIds : [])]
+      )
         .map((value) => value?.trim())
         .filter(Boolean),
     ),
@@ -312,6 +328,14 @@ Deno.serve(async (req: Request) => {
     return json({ error: "missing_cpf_for_initial_password" }, 400);
   if (!role || !isAllowedRole(role))
     return json({ error: "invalid_role" }, 400);
+  if (body?.managesInstitutionGlobally === true && role !== "COORDINATOR")
+    return json({ error: "global_unit_management_only_for_coordinators" }, 400);
+  if (
+    role !== "COORDINATOR" &&
+    (body?.managesAllUnitInstitutionIds?.length ?? 0) > 0
+  ) {
+    return json({ error: "global_unit_management_only_for_coordinators" }, 400);
+  }
   if (!firstName) return json({ error: "missing_firstName" }, 400);
   if (!lastName) return json({ error: "missing_lastName" }, 400);
   if (!isCreatingGlobalAdmin && !institutionId)
@@ -368,6 +392,15 @@ Deno.serve(async (req: Request) => {
       return json({ error: "institution_inactive" }, 400);
     }
 
+    if (
+      Array.from(managesAllUnitInstitutionIds).some(
+        (scopeId) => !institutionIds.includes(scopeId),
+      )
+    ) {
+      return json({ error: "global_scope_institution_not_linked" }, 400);
+    }
+
+    let unitInstitutionIdsWithAccess = new Set<string>();
     if (requestedUnitIds.length > 0) {
       const { data: units, error: unitError } = await supabase
         .from("institution_units")
@@ -385,6 +418,23 @@ Deno.serve(async (req: Request) => {
       ) {
         return json({ error: "unit_not_available" }, 400);
       }
+      unitInstitutionIdsWithAccess = new Set(
+        units.map((unit: { institutionId: string }) => unit.institutionId),
+      );
+    }
+
+    if (
+      role === "COORDINATOR" &&
+      institutionIds.some(
+        (scopeId) =>
+          !managesAllUnitInstitutionIds.has(scopeId) &&
+          !unitInstitutionIdsWithAccess.has(scopeId),
+      )
+    ) {
+      return json(
+        { error: "coordinator_scope_required_for_each_institution" },
+        400,
+      );
     }
   }
 
@@ -501,6 +551,7 @@ Deno.serve(async (req: Request) => {
       institutionId: targetInstitutionId,
       isActive: true,
       isPrimary: targetInstitutionId === institutionId,
+      managesAllUnits: managesAllUnitInstitutionIds.has(targetInstitutionId),
       createdAt: now,
       updatedAt: now,
     }));
