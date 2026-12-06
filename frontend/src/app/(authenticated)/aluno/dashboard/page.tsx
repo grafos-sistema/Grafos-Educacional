@@ -594,17 +594,17 @@ export default function AlunoDashboard() {
                     </div>
                     <div className="flex-1">
                       <div className="font-medium text-gray-900 dark:text-white">
-                        {enrollment.class.name}
+                        {enrollment.class?.name ?? 'Turma indisponível'}
                       </div>
                       <div className="text-sm text-gray-500 dark:text-gray-400">
-                        {enrollment.class.course?.name} • {enrollment.class.grade}
+                        {enrollment.class?.course?.name} • {enrollment.class?.grade}
                       </div>
                     </div>
                     <Badge
-                      variant={enrollment.class.isActive ? 'success' : 'error'}
+                      variant={enrollment.isActive ? 'success' : 'error'}
                       size="sm"
                     >
-                      {enrollment.class.isActive ? 'Ativo' : 'Inativo'}
+                      {enrollment.isActive ? 'Matrícula ativa' : 'Matrícula inativa'}
                     </Badge>
                   </div>
                 </div>
