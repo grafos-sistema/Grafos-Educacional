@@ -30,6 +30,8 @@ export default function CoordenadoresPage() {
   const router = useRouter();
   const {
     user,
+    isAuthenticated,
+    accessToken,
     institutionFilterAll,
     institutionFilterIds,
     institutionUnitFilterId,
@@ -57,6 +59,7 @@ export default function CoordenadoresPage() {
       institutionUnitFilterId,
     ],
     queryFn: () => usersService.findAll(filters),
+    enabled: Boolean(isAuthenticated && accessToken && user?.id),
   });
 
   const handleDelete = async (userId: string) => {

@@ -29,30 +29,30 @@ import {
 
 export default function CoordinatorDashboardPage() {
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, isAuthenticated, accessToken } = useAuthStore();
 
   const { data: lessonPlans, isLoading: loadingPlans } = useQuery({
     queryKey: ['lesson-plans-all', user?.institutionId],
     queryFn: async () => (await lessonPlansService.findAll({ limit: 100 })).data || [],
-    enabled: !!user?.institutionId,
+    enabled: Boolean(isAuthenticated && accessToken && user?.id && user?.institutionId),
   });
 
   const { data: classesData, isLoading: loadingClasses } = useQuery({
     queryKey: ['classes-all', user?.institutionId],
     queryFn: () => classesService.findAll({ institutionId: user?.institutionId, limit: 100 }),
-    enabled: !!user?.institutionId,
+    enabled: Boolean(isAuthenticated && accessToken && user?.id && user?.institutionId),
   });
 
   const { data: teachersData, isLoading: loadingTeachers } = useQuery({
     queryKey: ['teachers', user?.institutionId],
     queryFn: () => usersService.findAll({ institutionId: user?.institutionId, role: UserRole.TEACHER, limit: 100 }),
-    enabled: !!user?.institutionId,
+    enabled: Boolean(isAuthenticated && accessToken && user?.id && user?.institutionId),
   });
 
   const { data: studentsData, isLoading: loadingStudents } = useQuery({
     queryKey: ['students', user?.institutionId],
     queryFn: () => usersService.findAll({ institutionId: user?.institutionId, role: UserRole.STUDENT, limit: 100 }),
-    enabled: !!user?.institutionId,
+    enabled: Boolean(isAuthenticated && accessToken && user?.id && user?.institutionId),
   });
 
   if (!user) {

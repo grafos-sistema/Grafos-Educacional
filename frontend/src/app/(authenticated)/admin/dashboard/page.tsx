@@ -30,7 +30,7 @@ import { usePrefetch } from '@/hooks/usePrefetch';
 
 export default function AdminDashboard() {
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, isAuthenticated, accessToken } = useAuthStore();
 
   usePrefetch({
     routes: ['/admin/users', '/admin/classes', '/admin/subjects', '/perfil', '/configuracoes'],
@@ -51,7 +51,7 @@ export default function AdminDashboard() {
         role: UserRole.STUDENT,
         limit: 1,
       }),
-    enabled: !!user?.institutionId,
+    enabled: Boolean(isAuthenticated && accessToken && user?.id && user?.institutionId),
   });
 
   const { data: teachersData } = useQuery({
@@ -62,7 +62,7 @@ export default function AdminDashboard() {
         role: UserRole.TEACHER,
         limit: 1,
       }),
-    enabled: !!user?.institutionId,
+    enabled: Boolean(isAuthenticated && accessToken && user?.id && user?.institutionId),
   });
 
   const { data: classesData } = useQuery({

@@ -35,7 +35,7 @@ function formatDate(value: string) {
 
 export default function GlobalAdminsPage() {
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, isAuthenticated, accessToken } = useAuthStore();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [cpf, setCpf] = useState("");
@@ -57,7 +57,7 @@ export default function GlobalAdminsPage() {
         search: searchTerm.trim() || undefined,
         isActive,
       }),
-    enabled: isGlobalAdmin,
+    enabled: Boolean(isGlobalAdmin && isAuthenticated && accessToken && user?.id),
   });
 
   if (!isGlobalAdmin) {

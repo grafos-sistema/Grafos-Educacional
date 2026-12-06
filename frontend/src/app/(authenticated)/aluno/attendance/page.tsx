@@ -14,6 +14,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '@/stores/authStore';
 import { classesService } from '@/services/classes.service';
+import { enrollmentsService } from '@/services/enrollments.service';
 import { attendancesService } from '@/services/attendances.service';
 import { AttendanceStatus } from '@/types/attendance.types';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
@@ -27,52 +28,43 @@ export default function StudentAttendancePage() {
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('all');
 
   // Buscar matrículas do aluno
-  const { data: enrollments, isLoading: loadingEnrollments } = useQuery({
-    queryKey: ['student-enrollments-attendance', user?.id],
+  const {
+    data: enrollments,
+    isLoading: loadingEnrollments,
+    isError: enrollmentsError,
+  } = useQuery({
+    queryKey: ['student-enrollments-attendance', user?.studentProfile?.id],
     queryFn: async () => {
-      const response = await classesService.findAll({
-        institutionId: user?.institutionId,
-        limit: 100,
+      if (!user?.studentProfile?.id) return [];
+
+      const response = await enrollmentsService.findAll({
+        studentId: user.studentProfile.id,
+        isActive: true,
+        limit: 1000,
       });
-
-      const allEnrollments = await Promise.all(
-        response.data.map(async (classItem) => {
-          try {
-            const enrollments = await classesService.getEnrollments(classItem.id);
-            return enrollments
-              .filter((e) => e.studentId === user?.id)
-              .map((e) => ({
-                ...e,
-                class: classItem,
-              }));
-          } catch {
-            return [];
-          }
-        })
-      );
-
-      return allEnrollments.flat();
+      return response.data.filter((enrollment) => enrollment.class);
     },
-    enabled: !!user?.id && user?.role === UserRole.STUDENT,
+    enabled: !!user?.studentProfile?.id && user?.role === UserRole.STUDENT,
   });
 
   // Buscar disciplinas das turmas matriculadas
-  const { data: classSubjects } = useQuery({
+  const {
+    data: classSubjects,
+    isLoading: loadingClassSubjects,
+    isError: classSubjectsError,
+  } = useQuery({
     queryKey: ['student-class-subjects-attendance', enrollments],
     queryFn: async () => {
       if (!enrollments || enrollments.length === 0) return [];
 
       const allSubjects = await Promise.all(
         enrollments.map(async (enrollment) => {
-          try {
-            const subjects = await classesService.getClassSubjects(enrollment.class.id);
-            return subjects.map((s) => ({
-              ...s,
-              class: enrollment.class,
-            }));
-          } catch {
-            return [];
-          }
+          const classItem = enrollment.class!;
+          const subjects = await classesService.getClassSubjects(classItem.id);
+          return subjects.map((s) => ({
+            ...s,
+            class: classItem,
+          }));
         })
       );
 
@@ -82,7 +74,11 @@ export default function StudentAttendancePage() {
   });
 
   // Buscar frequências do aluno
-  const { data: attendances, isLoading: loadingAttendances } = useQuery({
+  const {
+    data: attendances,
+    isLoading: loadingAttendances,
+    isError: attendancesError,
+  } = useQuery({
     queryKey: ['student-attendances', user?.studentProfile?.id, selectedSubjectId],
     queryFn: async () => {
       if (!user?.studentProfile?.id) return [];
@@ -228,6 +224,12 @@ export default function StudentAttendancePage() {
         </p>
       </div>
 
+      {!user?.studentProfile?.id && (
+        <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+          Seu usuário não tem um perfil de aluno vinculado. Peça à secretaria para conferir seu cadastro antes de consultar frequências.
+        </div>
+      )}
+
       {/* Filter */}
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 mb-6">
         <Select
@@ -252,7 +254,7 @@ export default function StudentAttendancePage() {
             <span className="text-sm text-gray-600 dark:text-gray-400">Presentes</span>
           </div>
           <div className="text-2xl font-bold text-gray-900 dark:text-white">
-            {totalStats.present}
+            {!user?.studentProfile?.id ? '—' : totalStats.present}
           </div>
         </div>
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4">
@@ -261,7 +263,7 @@ export default function StudentAttendancePage() {
             <span className="text-sm text-gray-600 dark:text-gray-400">Ausentes</span>
           </div>
           <div className="text-2xl font-bold text-gray-900 dark:text-white">
-            {totalStats.absent}
+            {!user?.studentProfile?.id ? '—' : totalStats.absent}
           </div>
         </div>
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4">
@@ -270,7 +272,7 @@ export default function StudentAttendancePage() {
             <span className="text-sm text-gray-600 dark:text-gray-400">Atrasados</span>
           </div>
           <div className="text-2xl font-bold text-gray-900 dark:text-white">
-            {totalStats.late}
+            {!user?.studentProfile?.id ? '—' : totalStats.late}
           </div>
         </div>
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4">
@@ -279,7 +281,7 @@ export default function StudentAttendancePage() {
             <span className="text-sm text-gray-600 dark:text-gray-400">Justificados</span>
           </div>
           <div className="text-2xl font-bold text-gray-900 dark:text-white">
-            {totalStats.excused}
+            {!user?.studentProfile?.id ? '—' : totalStats.excused}
           </div>
         </div>
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4">
@@ -288,15 +290,23 @@ export default function StudentAttendancePage() {
             <span className="text-sm text-gray-600 dark:text-gray-400">Taxa</span>
           </div>
           <div className={`text-2xl font-bold ${getRateColor(totalRate)}`}>
-            {totalRate.toFixed(1)}%
+            {!user?.studentProfile?.id ? '—' : `${totalRate.toFixed(1)}%`}
           </div>
         </div>
       </div>
 
       {/* Attendance List */}
-      {loadingAttendances || loadingEnrollments ? (
+      {loadingAttendances || loadingEnrollments || loadingClassSubjects ? (
         <div className="flex justify-center py-12">
           <LoadingSpinner size="lg" text="Carregando frequências..." />
+        </div>
+      ) : !user?.studentProfile?.id ? (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+          Sem perfil de aluno vinculado. A secretaria precisa associar seu usuário ao cadastro do aluno.
+        </div>
+      ) : enrollmentsError || classSubjectsError || attendancesError ? (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+          Não foi possível carregar as frequências ou disciplinas. Atualize a página; se o problema continuar, peça à secretaria para conferir seus vínculos.
         </div>
       ) : groupedAttendances && Object.keys(groupedAttendances).length > 0 ? (
         <div className="space-y-6">

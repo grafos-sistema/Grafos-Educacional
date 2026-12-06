@@ -134,6 +134,30 @@ function buildFriendlyMessage(rawMessage: string, fallbackMessage: string): Frie
     };
   }
 
+  if (
+    normalized.includes('não tem acesso a esta escola') ||
+    normalized.includes('nao tem acesso a esta escola') ||
+    normalized.includes('não está vinculada à escola') ||
+    normalized.includes('nao esta vinculada a escola')
+  ) {
+    return {
+      title: 'Acesso a esta escola não permitido',
+      description: rawMessage,
+      rawMessage,
+    };
+  }
+
+  if (
+    normalized.includes('escola não foi encontrada') ||
+    normalized.includes('escola nao foi encontrada')
+  ) {
+    return {
+      title: 'Escola indisponível',
+      description: rawMessage,
+      rawMessage,
+    };
+  }
+
   if (normalized.includes('student_requires_at_least_one_guardian')) {
     return {
       title: 'Responsavel obrigatorio',

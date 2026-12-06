@@ -59,6 +59,8 @@ export default function UsersPage() {
   const searchParams = useSearchParams();
   const {
     user,
+    isAuthenticated,
+    accessToken,
     institutionFilterAll,
     institutionFilterIds,
     institutionUnitFilterId,
@@ -141,6 +143,7 @@ export default function UsersPage() {
       institutionUnitFilterId,
     ],
     queryFn: () => usersService.findAll(filters),
+    enabled: Boolean(isAuthenticated && accessToken && user?.id),
   });
 
   const handleDelete = async (userId: string) => {

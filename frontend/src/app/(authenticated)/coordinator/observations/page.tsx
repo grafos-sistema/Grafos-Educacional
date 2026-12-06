@@ -59,7 +59,7 @@ const priorityColors: Record<
 export default function CoordinatorObservationsPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { user } = useAuthStore();
+  const { user, isAuthenticated, accessToken } = useAuthStore();
   const toast = useToast();
 
   const [showModal, setShowModal] = useState(false);
@@ -92,7 +92,7 @@ export default function CoordinatorObservationsPage() {
       });
       return response;
     },
-    enabled: !!user?.institutionId,
+    enabled: Boolean(isAuthenticated && accessToken && user?.id && user?.institutionId),
   });
 
   // Buscar observações

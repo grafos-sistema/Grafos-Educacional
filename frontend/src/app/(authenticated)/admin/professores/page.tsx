@@ -32,6 +32,8 @@ export default function ProfessoresPage() {
   const router = useRouter();
   const {
     user,
+    isAuthenticated,
+    accessToken,
     institutionFilterAll,
     institutionFilterIds,
     institutionUnitFilterId,
@@ -61,6 +63,7 @@ export default function ProfessoresPage() {
       institutionUnitFilterId,
     ],
     queryFn: () => usersService.findAll(filters),
+    enabled: Boolean(isAuthenticated && accessToken && user?.id),
   });
 
   const handleDelete = async (userId: string) => {

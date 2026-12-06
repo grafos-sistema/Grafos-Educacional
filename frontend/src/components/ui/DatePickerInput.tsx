@@ -553,7 +553,7 @@ export const DatePickerInput = forwardRef<HTMLInputElement, DatePickerInputProps
       return date;
     });
 
-    const fieldIcon = leftIcon ?? <CalendarDaysIcon className="h-5 w-5" />;
+    const fieldIcon = leftIcon === null ? null : leftIcon ?? <CalendarDaysIcon className="h-5 w-5" />;
     const trailingIcon = rightIcon ?? <CalendarDaysIcon className="h-5 w-5" />;
     const calendarSelectedDate = isDateTimePicker ? draftDate : selectedDate;
     const timeOptions = useMemo(
@@ -578,7 +578,7 @@ export const DatePickerInput = forwardRef<HTMLInputElement, DatePickerInputProps
     const yearSelectorButtonClassName = `${selectorButtonClassName} min-w-[88px] justify-between`;
 
     const selectorPanelClassName =
-      'absolute top-12 z-20 max-h-64 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-2 shadow-xl ring-1 ring-black/5 hide-scrollbar';
+      'absolute top-12 z-20 max-h-64 overflow-y-auto rounded-[5px] border border-gray-200 bg-white p-2 shadow-xl ring-1 ring-black/5 hide-scrollbar';
 
     return (
       <>
@@ -610,9 +610,11 @@ export const DatePickerInput = forwardRef<HTMLInputElement, DatePickerInputProps
             ${className}
           `}
         >
-          <span className="pointer-events-none absolute left-4 flex items-center text-gray-400">
-            {fieldIcon}
-          </span>
+          {fieldIcon && (
+            <span className="pointer-events-none absolute left-4 flex items-center text-gray-400">
+              {fieldIcon}
+            </span>
+          )}
           <input
             ref={textInputRef}
             type="text"
@@ -669,7 +671,7 @@ export const DatePickerInput = forwardRef<HTMLInputElement, DatePickerInputProps
           createPortal(
             <div
               ref={panelRef}
-              className="fixed z-[120] rounded-2xl border border-gray-200 bg-white p-4 text-gray-900 shadow-2xl ring-1 ring-black/5"
+              className="fixed z-[120] rounded-[5px] border border-gray-200 bg-white p-4 text-gray-900 shadow-2xl ring-1 ring-black/5"
               style={{
                 top: portalPosition.top,
                 left: portalPosition.left,
@@ -723,7 +725,7 @@ export const DatePickerInput = forwardRef<HTMLInputElement, DatePickerInputProps
                                       setOpenSelector(null);
                                     }}
                                     className={`
-                                      flex w-full items-center justify-center rounded-xl px-3 py-2 text-center text-sm transition
+                                      flex w-full items-center justify-center rounded-[5px] px-3 py-2 text-center text-sm transition
                                       ${isActive
                                         ? 'bg-slate-900 text-white'
                                         : 'text-gray-700 hover:bg-gray-50'
@@ -771,7 +773,7 @@ export const DatePickerInput = forwardRef<HTMLInputElement, DatePickerInputProps
                                       setOpenSelector(null);
                                     }}
                                     className={`
-                                      flex w-full items-center justify-center rounded-xl px-3 py-2 text-center text-sm transition
+                                      flex w-full items-center justify-center rounded-[5px] px-3 py-2 text-center text-sm transition
                                       ${isActive
                                         ? 'bg-slate-900 text-white'
                                         : 'text-gray-700 hover:bg-gray-50'
@@ -806,7 +808,7 @@ export const DatePickerInput = forwardRef<HTMLInputElement, DatePickerInputProps
                     ))}
                   </div>
 
-                  <div className="grid grid-cols-7 overflow-hidden rounded-2xl border border-gray-200 bg-white">
+                  <div className="grid grid-cols-7 overflow-hidden rounded-[5px] border border-gray-200 bg-white">
                     {days.map((date) => {
                       const isCurrentMonth = date.getMonth() === visibleMonth.getMonth();
                       const isSelected = isSameDay(date, calendarSelectedDate);

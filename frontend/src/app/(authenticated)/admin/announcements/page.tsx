@@ -272,7 +272,7 @@ function getInitialFilters(userRole?: UserRole, institutionId?: string): Announc
 
 export default function AnnouncementsPage() {
   const queryClient = useQueryClient();
-  const { user } = useAuthStore();
+  const { user, isAuthenticated, accessToken } = useAuthStore();
   const isSuperAdmin = user?.role === UserRole.SUPER_ADMIN;
   const [filters, setFilters] = useState<AnnouncementFilters>(() =>
     getInitialFilters(user?.role, user?.institutionId)
@@ -380,6 +380,9 @@ export default function AnnouncementsPage() {
       }),
     enabled: Boolean(
       isFormModalOpen &&
+        isAuthenticated &&
+        accessToken &&
+        user?.id &&
         recipientInstitutionId &&
         expandedSpecificAudience === UserRole.STUDENT
     ),
@@ -403,6 +406,9 @@ export default function AnnouncementsPage() {
       }),
     enabled: Boolean(
       isFormModalOpen &&
+        isAuthenticated &&
+        accessToken &&
+        user?.id &&
         recipientInstitutionId &&
         expandedSpecificAudience === UserRole.PARENT
     ),

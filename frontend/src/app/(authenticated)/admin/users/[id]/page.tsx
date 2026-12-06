@@ -59,7 +59,7 @@ export default function UserDetailPage() {
   const router = useRouter();
   const params = useParams();
   const userId = params?.id as string;
-  const { user: currentUser } = useAuthStore();
+  const { user: currentUser, isAuthenticated, accessToken } = useAuthStore();
   const toast = useToast();
   const [linkModal, setLinkModal] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState('');
@@ -108,7 +108,13 @@ export default function UserDetailPage() {
         isActive: true,
         limit: 1000,
       }),
-    enabled: linkModal && user?.role === UserRole.PARENT,
+    enabled: Boolean(
+      isAuthenticated &&
+        accessToken &&
+        currentUser?.id &&
+        linkModal &&
+        user?.role === UserRole.PARENT,
+    ),
   });
 
   // Mutation para vincular pai-filho

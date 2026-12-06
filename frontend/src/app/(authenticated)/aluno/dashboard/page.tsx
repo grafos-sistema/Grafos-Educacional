@@ -17,8 +17,10 @@ import {
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '@/stores/authStore';
 import { classesService } from '@/services/classes.service';
+import { enrollmentsService } from '@/services/enrollments.service';
 import { gradesService } from '@/services/grades.service';
 import { attendancesService } from '@/services/attendances.service';
+import { AttendanceStatus } from '@/types/attendance.types';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -27,6 +29,11 @@ import { calculateGradeAverage } from '@/lib/grade-average';
 import BarChart from '@/components/charts/BarChart';
 import PieChart from '@/components/charts/PieChart';
 import { RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, ResponsiveContainer, Legend, Tooltip } from 'recharts';
+
+const countsAsPresent = (status: AttendanceStatus) =>
+  status === AttendanceStatus.PRESENT ||
+  status === AttendanceStatus.LATE ||
+  status === AttendanceStatus.EXCUSED;
 
 export default function AlunoDashboard() {
   const router = useRouter();
@@ -39,54 +46,32 @@ export default function AlunoDashboard() {
   });
 
   // Buscar dados consolidados do aluno - OTIMIZADO
-  const { data: studentData, isLoading } = useQuery({
-    queryKey: ['student-dashboard-data', user?.id],
+  const { data: studentData, isLoading, isError: studentDataError } = useQuery({
+    queryKey: ['student-dashboard-data', user?.studentProfile?.id],
     queryFn: async () => {
-      if (!user?.id) return null;
+      if (!user?.studentProfile?.id) return { enrollments: [], subjects: [] };
 
-      try {
-        // Buscar turmas limitadas (estudante geralmente tem poucas turmas ativas)
-        const classesResponse = await classesService.findAll({
-          institutionId: user?.institutionId,
-          limit: 20,
-          isActive: true,
-        });
+      const response = await enrollmentsService.findAll({
+        studentId: user.studentProfile.id,
+        isActive: true,
+        limit: 1000,
+      });
+      const enrollments = response.data.filter((enrollment) => enrollment.class);
 
-        // Buscar matrículas e disciplinas em paralelo
-        const enrollmentPromises = classesResponse.data.map(async (classItem) => {
-          try {
-            const [enrollments, subjects] = await Promise.all([
-              classesService.getEnrollments(classItem.id).catch(() => []),
-              classesService.getClassSubjects(classItem.id).catch(() => []),
-            ]);
+      const subjectsByEnrollment = await Promise.all(
+        enrollments.map(async (enrollment) => {
+          const classItem = enrollment.class!;
+          const subjects = await classesService.getClassSubjects(classItem.id);
+          return subjects.map((subject) => ({ ...subject, class: classItem }));
+        }),
+      );
 
-            const studentEnrollment = enrollments.find(e => e.studentId === user.id);
-
-            if (studentEnrollment) {
-              return {
-                enrollment: { ...studentEnrollment, class: classItem },
-                subjects: subjects.map(s => ({ ...s, class: classItem })),
-              };
-            }
-            return null;
-          } catch {
-            return null;
-          }
-        });
-
-        const results = await Promise.all(enrollmentPromises);
-        const validResults = results.filter((r): r is NonNullable<typeof r> => r !== null);
-
-        return {
-          enrollments: validResults.map(r => r.enrollment),
-          subjects: validResults.flatMap(r => r.subjects),
-        };
-      } catch (error) {
-        console.error('Error fetching student data:', error);
-        return null;
-      }
+      return {
+        enrollments,
+        subjects: subjectsByEnrollment.flat(),
+      };
     },
-    enabled: !!user?.id && user?.role === UserRole.STUDENT,
+    enabled: !!user?.studentProfile?.id && user?.role === UserRole.STUDENT,
     staleTime: 5 * 60 * 1000, // Cache por 5 minutos
   });
 
@@ -104,7 +89,11 @@ export default function AlunoDashboard() {
   });
 
   // Fetch attendance for alerts
-  const { data: attendances } = useQuery({
+  const {
+    data: attendances,
+    isLoading: loadingAttendanceData,
+    isError: attendanceDataError,
+  } = useQuery({
     queryKey: ['student-all-attendances-dashboard', user?.studentProfile?.id],
     queryFn: async () => {
       if (!user?.studentProfile?.id) return [];
@@ -132,7 +121,7 @@ export default function AlunoDashboard() {
 
       // Calculate attendance rate
       const subjectAttendances = attendances.filter((a) => a.classSubjectId === subject.id);
-      const presentCount = subjectAttendances.filter((a) => a.status === 'PRESENT').length;
+      const presentCount = subjectAttendances.filter((a) => countsAsPresent(a.status)).length;
       const attendanceRate =
         subjectAttendances.length > 0 ? (presentCount / subjectAttendances.length) * 100 : null;
 
@@ -173,36 +162,73 @@ export default function AlunoDashboard() {
   // Calcular estatísticas
   const totalClasses = enrollments?.length || 0;
   const totalSubjects = classSubjects?.length || 0;
-  const totalTeachers = new Set(classSubjects?.map(s => s.teacherId)).size;
+  const totalTeachers = new Set(classSubjects?.map(s => s.teacherId).filter(Boolean)).size;
+  const totalAttendanceRecords = attendances?.length ?? 0;
+  const attendanceRate = totalAttendanceRecords > 0
+    ? Math.round(
+        (attendances!.filter((attendance) => countsAsPresent(attendance.status)).length /
+          totalAttendanceRecords) *
+          100,
+      )
+    : null;
 
   const stats = [
     {
       name: 'Minhas Turmas',
-      value: totalClasses,
-      subtitle: totalClasses > 0 ? 'Matriculado' : 'Sem matrícula',
+      value: isLoading || studentDataError || !user?.studentProfile?.id ? '—' : totalClasses,
+      subtitle: !user?.studentProfile?.id
+        ? 'Perfil de aluno não vinculado'
+        : isLoading
+          ? 'Carregando'
+          : studentDataError
+            ? 'Não foi possível carregar'
+            : totalClasses > 0
+              ? 'Matrícula ativa'
+              : 'Sem matrícula ativa',
       icon: UserGroupIcon,
       color: 'bg-blue-500',
       href: '/aluno/classes',
     },
     {
       name: 'Disciplinas',
-      value: totalSubjects,
-      subtitle: 'Total de matérias',
+      value: isLoading || studentDataError || !user?.studentProfile?.id ? '—' : totalSubjects,
+      subtitle: !user?.studentProfile?.id
+        ? 'Perfil de aluno não vinculado'
+        : isLoading
+          ? 'Carregando'
+          : studentDataError
+            ? 'Não foi possível carregar'
+            : 'Total de matérias',
       icon: BookOpenIcon,
       color: 'bg-green-500',
       href: '/aluno/subjects',
     },
     {
       name: 'Professores',
-      value: totalTeachers,
-      subtitle: 'Lecionam para mim',
+      value: studentDataError || !user?.studentProfile?.id ? '—' : totalTeachers,
+      subtitle: !user?.studentProfile?.id
+        ? 'Perfil de aluno não vinculado'
+        : studentDataError
+          ? 'Não foi possível carregar'
+          : 'Lecionam para mim',
       icon: AcademicCapIcon,
       color: 'bg-purple-500',
     },
     {
       name: 'Frequência',
-      value: '-',
-      subtitle: 'Em desenvolvimento',
+      value:
+        loadingAttendanceData || attendanceDataError || !user?.studentProfile?.id || attendanceRate === null
+          ? '—'
+          : `${attendanceRate}%`,
+      subtitle: !user?.studentProfile?.id
+        ? 'Perfil de aluno não vinculado'
+        : attendanceDataError
+          ? 'Não foi possível carregar'
+          : loadingAttendanceData
+            ? 'Carregando'
+            : totalAttendanceRecords > 0
+              ? 'Frequência geral'
+              : 'Sem lançamentos',
       icon: ClockIcon,
       color: 'bg-orange-500',
       href: '/aluno/attendance',
@@ -476,7 +502,7 @@ export default function AlunoDashboard() {
                       : 0;
 
                     const subjectAttendances = attendances.filter((a: any) => a.classSubjectId === subject.id);
-                    const presentCount = subjectAttendances.filter((a: any) => a.status === 'PRESENT').length;
+                    const presentCount = subjectAttendances.filter((a: any) => countsAsPresent(a.status)).length;
                     const attendanceRate = subjectAttendances.length > 0
                       ? (presentCount / subjectAttendances.length) * 100
                       : 0;
@@ -547,6 +573,14 @@ export default function AlunoDashboard() {
             <div className="flex justify-center py-8">
               <LoadingSpinner size="md" />
             </div>
+          ) : studentDataError ? (
+            <p className="text-center py-8 text-sm text-red-600 dark:text-red-400">
+              Não foi possível carregar suas turmas e disciplinas. Atualize a página; se o problema continuar, peça à secretaria para conferir seus vínculos.
+            </p>
+          ) : !user?.studentProfile?.id ? (
+            <p className="text-center py-8 text-sm text-amber-700 dark:text-amber-300">
+              Seu usuário não tem um perfil de aluno vinculado. Peça à secretaria para conferir seu cadastro.
+            </p>
           ) : enrollments && enrollments.length > 0 ? (
             <div className="space-y-3">
               {enrollments.map((enrollment) => (
@@ -580,10 +614,10 @@ export default function AlunoDashboard() {
             <div className="text-center py-12">
               <UserGroupIcon className="h-12 w-12 text-gray-400 mx-auto mb-3" />
               <p className="text-gray-500 dark:text-gray-400 text-sm mb-2">
-                Você ainda não está matriculado em nenhuma turma
+                Nenhuma matrícula ativa foi encontrada para este perfil
               </p>
               <p className="text-gray-400 dark:text-gray-500 text-xs">
-                Entre em contato com a secretaria
+                Peça à secretaria para verificar a matrícula na turma do período letivo atual.
               </p>
             </div>
           )}

@@ -23,7 +23,7 @@ import { TeacherClassesModal } from '@/components/teachers/TeacherClassesModal';
 
 export default function CoordinatorTeachersPage() {
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, isAuthenticated, accessToken } = useAuthStore();
   const [filters, setFilters] = useState<UsersFilterParams>({
     page: 1,
     limit: 20,
@@ -47,7 +47,7 @@ export default function CoordinatorTeachersPage() {
         ...filters,
         institutionId: user?.institutionId,
       }),
-    enabled: Boolean(user?.institutionId),
+    enabled: Boolean(isAuthenticated && accessToken && user?.id && user?.institutionId),
   });
 
   const columns: Column<User>[] = [

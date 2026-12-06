@@ -40,7 +40,7 @@ type AdminGradeView = 'cards' | 'table';
 
 export default function TeacherSchedulesPage() {
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, isAuthenticated, accessToken } = useAuthStore();
   const currentRole = user?.activeProfile || user?.role;
   const canManageClassSubjects =
     currentRole === UserRole.SUPER_ADMIN || currentRole === UserRole.COORDINATOR;
@@ -67,7 +67,7 @@ export default function TeacherSchedulesPage() {
       });
       return response;
     },
-    enabled: !!user?.institutionId,
+    enabled: Boolean(isAuthenticated && accessToken && user?.id && user?.institutionId),
   });
 
   const teachers = teachersData?.data || [];

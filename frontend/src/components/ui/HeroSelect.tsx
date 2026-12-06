@@ -214,7 +214,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           createPortal(
             <div
               ref={panelRef}
-              className="fixed z-[120] overflow-hidden rounded-2xl border border-gray-200 bg-white p-2 shadow-2xl ring-1 ring-black/5 dark:border-gray-700 dark:bg-gray-800"
+              className="fixed z-[120] overflow-hidden rounded-[5px] border border-gray-200 bg-white p-2 shadow-2xl ring-1 ring-black/5 dark:border-gray-700 dark:bg-gray-800"
               style={{
                 top: portalPosition.top,
                 left: portalPosition.left,
@@ -242,7 +242,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
                         } as React.FocusEvent<HTMLSelectElement>);
                       }}
                       className={`
-                        flex w-full items-center rounded-xl px-3 py-2.5 text-left text-sm transition
+                        flex w-full items-center rounded-[5px] px-3 py-2.5 text-left text-sm transition
                         ${isSelected
                           ? 'bg-primary-600 text-white shadow-sm'
                           : 'text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700'

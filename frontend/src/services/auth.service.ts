@@ -130,8 +130,6 @@ export const authService = {
 
       let unitAccess: { unitId: string } | undefined;
       try {
-        // The shared API response interceptor returns response.data directly,
-        // so this endpoint resolves to { unitId, institutionId, ... } at runtime.
         unitAccess = (await api.get<{ unitId: string }>(
           `/auth/unit-access/${encodeURIComponent(schoolContext.municipalitySlug)}/${encodeURIComponent(schoolContext.unitSlug)}`,
           { headers: { 'x-skip-error-toast': '1' } },

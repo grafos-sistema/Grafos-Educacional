@@ -532,7 +532,7 @@ Deno.serve(async (req: Request) => {
       updatedAt: now,
     })
     .select(
-      'id, email, role, "firstName", "lastName", cpf, phone, "birthDate", avatar, "institutionId", "isActive", "createdAt", "updatedAt"',
+      'id, email, role, "firstName", "lastName", cpf, "socialName", phone, "birthDate", gender, avatar, "institutionId", "isActive", "createdAt", "updatedAt"',
     )
     .single();
 

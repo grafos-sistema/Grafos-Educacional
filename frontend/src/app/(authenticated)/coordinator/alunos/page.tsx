@@ -26,7 +26,7 @@ import { formatCPF, formatPhone } from '@/components/ui/MaskedInput';
 
 export default function CoordinatorStudentsPage() {
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, isAuthenticated, accessToken } = useAuthStore();
   const [filters, setFilters] = useState<UsersFilterParams>({
     page: 1,
     limit: 20,
@@ -49,7 +49,7 @@ export default function CoordinatorStudentsPage() {
         ...filters,
         institutionId: user?.institutionId,
       }),
-    enabled: Boolean(user?.institutionId),
+    enabled: Boolean(isAuthenticated && accessToken && user?.id && user?.institutionId),
   });
 
   const { data: classesData } = useQuery({

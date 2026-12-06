@@ -21,9 +21,39 @@ function json(data: any, status = 200) {
   });
 }
 
+function getJwt(req: Request) {
+  const header = req.headers.get("Authorization") ?? "";
+  if (!header.startsWith("Bearer ")) return null;
+  return header.slice("Bearer ".length);
+}
+
+function isAdminRole(role: string) {
+  return [
+    "SUPER_ADMIN_GLOBAL",
+    "SUPER_ADMIN",
+    "INSTITUTION_ADMIN",
+    "DIRECTOR",
+    "COORDINATOR",
+  ].includes(role);
+}
+
 function buildInitialPassword(cpf?: string | null) {
   const digits = String(cpf ?? "").replace(/\D/g, "");
   return digits.length >= 6 ? digits.slice(0, 6) : null;
+}
+
+function normalizeEmail(value?: string | null) {
+  const email = String(value ?? "").trim().toLowerCase();
+  return email || null;
+}
+
+function normalizeCpf(value?: string | null) {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  return digits || null;
+}
+
+function isNoAccessEmail(value?: string | null) {
+  return normalizeEmail(value)?.endsWith("@sem-acesso.grafos.internal") ?? false;
 }
 
 const adultOnlyRelationships = new Set(["primo", "prima", "irmão", "irmã"]);
@@ -64,11 +94,75 @@ Deno.serve(async (req) => {
       },
     );
 
+    const jwt = getJwt(req);
+    if (!jwt) return json({ error: "missing_authorization" }, 401);
+
+    const { data: authData, error: authError } =
+      await supabase.auth.getUser(jwt);
+    if (authError || !authData.user) {
+      return json({ error: "invalid_token" }, 401);
+    }
+
+    const { data: caller, error: callerError } = await supabase
+      .from("users")
+      .select('id, role, "institutionId"')
+      .eq("auth_user_id", authData.user.id)
+      .maybeSingle();
+
+    if (callerError) return json({ error: "failed_to_load_profile" }, 500);
+    if (!caller) return json({ error: "missing_profile" }, 403);
+    if (!isAdminRole(caller.role)) {
+      return json({ error: "not_authorized" }, 403);
+    }
+
     const body: SyncParentsBody = await req.json();
     const { studentId, institutionId, responsaveis } = body;
 
     if (!studentId || !institutionId || !Array.isArray(responsaveis)) {
       return json({ error: "Parâmetros inválidos" }, 400);
+    }
+
+    const canAccessInstitution =
+      caller.role === "SUPER_ADMIN_GLOBAL" ||
+      caller.role === "SUPER_ADMIN" ||
+      caller.institutionId === institutionId;
+
+    if (!canAccessInstitution) {
+      const { data: institutionLink, error: institutionLinkError } =
+        await supabase
+          .from("user_institutions")
+          .select("id")
+          .eq("userId", caller.id)
+          .eq("institutionId", institutionId)
+          .eq("isActive", true)
+          .maybeSingle();
+
+      if (institutionLinkError) {
+        return json({ error: "failed_to_check_access" }, 500);
+      }
+      if (!institutionLink) return json({ error: "not_authorized" }, 403);
+    }
+
+    const { data: student, error: studentError } = await supabase
+      .from("students")
+      .select("id, userId")
+      .eq("id", studentId)
+      .maybeSingle();
+
+    if (studentError) return json({ error: "failed_to_load_student" }, 500);
+    if (!student) return json({ error: "student_not_found" }, 404);
+
+    const { data: studentUser, error: studentUserError } = await supabase
+      .from("users")
+      .select('id, "institutionId"')
+      .eq("id", student.userId)
+      .maybeSingle();
+
+    if (studentUserError) {
+      return json({ error: "failed_to_load_student_user" }, 500);
+    }
+    if (!studentUser || studentUser.institutionId !== institutionId) {
+      return json({ error: "student_not_in_institution" }, 403);
     }
 
     const responsibleWithInvalidAge = responsaveis.find((resp: any) => {
@@ -184,22 +278,27 @@ Deno.serve(async (req) => {
       const normalizedParentCpf = resp.cpf
         ? resp.cpf.replace(/\D/g, "") || null
         : null;
+      const normalizedParentEmail = normalizeEmail(resp.email);
+      const realParentEmail =
+        normalizedParentEmail && !isNoAccessEmail(normalizedParentEmail)
+          ? normalizedParentEmail
+          : null;
 
       // Tentar encontrar responsável existente por CPF (prioritário) ou email
-      if (!parentUserId && (resp.cpf || resp.email)) {
+      if (!parentUserId && (normalizedParentCpf || normalizedParentEmail)) {
         let query = supabase
           .from("users")
           .select("id")
           .eq("institutionId", institutionId)
           .eq("role", "PARENT");
-        if (normalizedParentCpf && resp.email) {
+        if (normalizedParentCpf && normalizedParentEmail) {
           query = query.or(
-            `cpf.eq.${normalizedParentCpf},email.eq.${resp.email}`,
+            `cpf.eq.${normalizedParentCpf},email.eq.${normalizedParentEmail}`,
           );
         } else if (normalizedParentCpf) {
           query = query.eq("cpf", normalizedParentCpf);
-        } else if (resp.email) {
-          query = query.eq("email", resp.email);
+        } else if (normalizedParentEmail) {
+          query = query.eq("email", normalizedParentEmail);
         }
 
         const { data: existingParent } = await query.maybeSingle();
@@ -214,18 +313,97 @@ Deno.serve(async (req) => {
       // por isso a data preenchida em um vínculo já existente era perdida ao
       // reabrir a edição.
       if (parentUserId) {
+        const { data: existingParentUser, error: parentReadError } =
+          await supabase
+            .from("users")
+            .select("id, auth_user_id, email, emailVerified, cpf")
+            .eq("id", parentUserId)
+            .maybeSingle();
+
+        if (parentReadError) {
+          return json(
+            {
+              error: "failed_to_read_parent_user",
+              details: parentReadError.message,
+            },
+            500,
+          );
+        }
+
+        if (!existingParentUser) {
+          return json({ error: "parent_user_not_found" }, 404);
+        }
+
+        let parentAuthUser: any = null;
+        let parentAuthUserId: string | null = null;
+        let authEmailNeedsUpdate = false;
+        let initialPassword: string | null = null;
+
+        if (realParentEmail) {
+          parentAuthUserId =
+            existingParentUser.auth_user_id ?? existingParentUser.id;
+          const { data: authUserData, error: authReadError } =
+            await supabase.auth.admin.getUserById(parentAuthUserId);
+
+          if (authReadError || !authUserData.user) {
+            return json(
+              {
+                error: "failed_to_read_parent_auth_user",
+                details:
+                  authReadError?.message ??
+                  "A conta de autenticação do responsável não foi encontrada.",
+              },
+              500,
+            );
+          }
+
+          parentAuthUser = authUserData.user;
+          authEmailNeedsUpdate =
+            normalizeEmail(parentAuthUser.email) !== realParentEmail;
+
+          // A conta criada sem e-mail real recebe um endereço interno e uma
+          // senha aleatória. Ao adicionar o e-mail real, atribuímos a senha
+          // inicial baseada no CPF e exigimos a troca no primeiro acesso.
+          if (
+            authEmailNeedsUpdate &&
+            isNoAccessEmail(parentAuthUser.email)
+          ) {
+            const parentCpf =
+              normalizedParentCpf ?? normalizeCpf(existingParentUser.cpf);
+            initialPassword = buildInitialPassword(parentCpf);
+
+            if (!initialPassword) {
+              return json(
+                { error: "missing_cpf_for_parent_initial_password" },
+                400,
+              );
+            }
+          }
+        }
+
+        const parentUpdateData: Record<string, unknown> = {
+          name: nomeCompleto,
+          firstName: primeiroNome,
+          lastName: ultimoNome,
+          cpf: normalizedParentCpf ?? undefined,
+          phone: resp.celular ?? null,
+          whatsapp: resp.whatsapp ?? null,
+          birthDate: responsibleBirthDate,
+          updatedAt: now,
+        };
+
+        let updatedEmailVerified: boolean | null = null;
+        if (realParentEmail) {
+          updatedEmailVerified = parentAuthUser.email_confirmed_at
+            ? true
+            : authEmailNeedsUpdate;
+          parentUpdateData.email = realParentEmail;
+          parentUpdateData.emailVerified = updatedEmailVerified;
+        }
+
         const { error: parentUpdateError } = await supabase
           .from("users")
-          .update({
-            name: nomeCompleto,
-            firstName: primeiroNome,
-            lastName: ultimoNome,
-            cpf: normalizedParentCpf ?? undefined,
-            phone: resp.celular ?? null,
-            whatsapp: resp.whatsapp ?? null,
-            birthDate: responsibleBirthDate,
-            updatedAt: now,
-          })
+          .update(parentUpdateData)
           .eq("id", parentUserId);
 
         if (parentUpdateError) {
@@ -237,14 +415,85 @@ Deno.serve(async (req) => {
             500,
           );
         }
+
+        if (realParentEmail && parentAuthUser && parentAuthUserId) {
+          const currentMetadata = parentAuthUser.user_metadata ?? {};
+          const nextMetadata = {
+            ...currentMetadata,
+            fullName: nomeCompleto,
+            temEmailReal: true,
+            ...(initialPassword ? { mustChangePassword: true } : {}),
+          };
+          const metadataNeedsUpdate =
+            currentMetadata.fullName !== nomeCompleto ||
+            currentMetadata.temEmailReal !== true ||
+            (Boolean(initialPassword) &&
+              currentMetadata.mustChangePassword !== true);
+
+          if (authEmailNeedsUpdate || metadataNeedsUpdate || initialPassword) {
+            const authUpdate: any = {
+              user_metadata: nextMetadata,
+            };
+
+            if (authEmailNeedsUpdate) {
+              authUpdate.email = realParentEmail;
+              authUpdate.email_confirm = true;
+            }
+            if (initialPassword) {
+              authUpdate.password = initialPassword;
+            }
+
+            const { error: authUpdateError } =
+              await supabase.auth.admin.updateUserById(
+                parentAuthUserId,
+                authUpdate,
+              );
+
+            if (authUpdateError) {
+              let rollbackDetails = "";
+              const profileIdentityChanged = Boolean(
+                realParentEmail &&
+                  (existingParentUser.email !== realParentEmail ||
+                    existingParentUser.emailVerified !==
+                      updatedEmailVerified),
+              );
+
+              if (profileIdentityChanged) {
+                const { error: rollbackError } = await supabase
+                  .from("users")
+                  .update({
+                    email: existingParentUser.email,
+                    emailVerified: existingParentUser.emailVerified,
+                    updatedAt: now,
+                  })
+                  .eq("id", parentUserId);
+
+                if (rollbackError) {
+                  rollbackDetails = `; também falhou ao restaurar o e-mail do perfil: ${rollbackError.message}`;
+                }
+              }
+
+              const conflict = /already.*(registered|exists|in use)|duplicate/i.test(
+                authUpdateError.message,
+              );
+              return json(
+                {
+                  error: "failed_to_update_parent_auth_email",
+                  details: `${authUpdateError.message}${rollbackDetails}`,
+                },
+                conflict ? 409 : 500,
+              );
+            }
+          }
+        }
       }
 
       if (!parentUserId) {
         // Se tem email real → criar conta auth para acesso ao sistema
         // Se não tem email → usar email placeholder (sem acesso ao sistema)
-        const temEmailReal = !!resp.email?.trim();
+        const temEmailReal = Boolean(realParentEmail);
         const parentEmail = temEmailReal
-          ? resp.email.trim().toLowerCase()
+          ? realParentEmail!
           : `responsavel_${crypto.randomUUID()}@sem-acesso.grafos.internal`;
 
         // Responsáveis sem e-mail não terão acesso e recebem uma senha

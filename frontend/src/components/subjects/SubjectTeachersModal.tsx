@@ -31,7 +31,7 @@ export function SubjectTeachersModal({
   subjectName,
   readOnly = false,
 }: SubjectTeachersModalProps) {
-  const { user } = useAuthStore();
+  const { user, isAuthenticated, accessToken } = useAuthStore();
   const queryClient = useQueryClient();
   const currentRole = user?.activeProfile || user?.role;
   const canManage =
@@ -52,7 +52,13 @@ export function SubjectTeachersModal({
         isActive: true,
         limit: 1000,
       }),
-    enabled: isOpen && Boolean(user?.institutionId),
+    enabled: Boolean(
+      isOpen &&
+        isAuthenticated &&
+        accessToken &&
+        user?.id &&
+        user?.institutionId,
+    ),
   });
 
   const { data: subjectTeachers = [], isLoading: loadingLinks } = useQuery({

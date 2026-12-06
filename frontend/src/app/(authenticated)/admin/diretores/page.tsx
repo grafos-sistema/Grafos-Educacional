@@ -25,6 +25,8 @@ export default function DiretoresPage() {
   const router = useRouter();
   const {
     user,
+    isAuthenticated,
+    accessToken,
     institutionFilterAll,
     institutionFilterIds,
     institutionUnitFilterId,
@@ -58,6 +60,7 @@ export default function DiretoresPage() {
       institutionUnitFilterId,
     ],
     queryFn: () => usersService.findAll(filters),
+    enabled: Boolean(isAuthenticated && accessToken && user?.id),
   });
 
   const columns: Column<User>[] = [

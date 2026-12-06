@@ -50,7 +50,7 @@ export function ClassStudentsManager({
   readOnly = false,
 }: ClassStudentsManagerProps) {
   const queryClient = useQueryClient();
-  const { user } = useAuthStore();
+  const { user, isAuthenticated, accessToken } = useAuthStore();
   const currentRole = user?.activeProfile ?? user?.role;
   const canManageStudents =
     !readOnly &&
@@ -79,7 +79,9 @@ export function ClassStudentsManager({
         isActive: true,
         limit: 1000,
       }),
-    enabled: Boolean(institutionId && canManageStudents),
+    enabled: Boolean(
+      isAuthenticated && accessToken && user?.id && institutionId && canManageStudents,
+    ),
   });
 
   const { data: studentsData, isLoading: isLoadingStudents } = useQuery({
@@ -91,7 +93,9 @@ export function ClassStudentsManager({
         isActive: true,
         limit: 1000,
       }),
-    enabled: Boolean(institutionId && canManageStudents),
+    enabled: Boolean(
+      isAuthenticated && accessToken && user?.id && institutionId && canManageStudents,
+    ),
   });
 
   const enrollments = enrollmentData?.data ?? [];
