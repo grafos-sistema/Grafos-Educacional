@@ -8,6 +8,7 @@ import { Header } from '@/components/layout/Header';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { SkipLink } from '@/components/ui/SkipLink';
 import { AuthenticatedShellSkeleton } from '@/components/layout/AuthenticatedRouteSkeleton';
+import './teacher-portal.css';
 import {
   AuthenticatedNavigationProvider,
   useAuthenticatedNavigation,
@@ -141,7 +142,12 @@ function AuthenticatedLayoutShell({
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden" suppressHydrationWarning>
             <Header />
 
-            <main id="main-content" className="min-h-0 flex-1 overflow-y-auto overscroll-contain" tabIndex={-1}>
+            <main
+              id="main-content"
+              data-portal-role={user?.activeProfile ?? user?.role}
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+              tabIndex={-1}
+            >
               <div className="min-h-full px-4 py-4 sm:px-6 sm:py-6 lg:px-8" suppressHydrationWarning>
                 <Breadcrumbs />
                 <AuthenticatedContent>{children}</AuthenticatedContent>

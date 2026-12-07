@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeftIcon,
-  BookOpenIcon,
   CalendarDaysIcon,
   CheckCircleIcon,
   ClockIcon,
@@ -14,7 +13,6 @@ import {
   TableCellsIcon,
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '@/stores/authStore';
-import { teacherAttendancesService } from '@/services/teacher-attendances.service';
 import { classSchedulesService } from '@/services/class-schedules.service';
 import { Button } from '@/components/ui/Button';
 import { Dropdown } from '@/components/ui/HeroDropdown';
@@ -25,9 +23,7 @@ import {
   DAY_LABELS,
   DAYS_OF_WEEK,
   findScheduleConflicts,
-  formatHours,
   getCurrentScheduleItem,
-  getDurationInHours,
   getNextScheduleItem,
   getUniqueTimeSlots,
   sortByTime,
@@ -99,17 +95,6 @@ export default function ProfessorMySchedulePage() {
       return schedulesByAssignment.flat();
     },
     enabled: Boolean(teacherId) && !loadingAssignments,
-  });
-
-  const currentMonth = new Date();
-  const { data: monthlyAttendances = [] } = useQuery({
-    queryKey: ['my-teacher-attendances', currentMonth.getMonth() + 1, currentMonth.getFullYear()],
-    queryFn: () =>
-      teacherAttendancesService.getMyAttendances({
-        month: currentMonth.getMonth() + 1,
-        year: currentMonth.getFullYear(),
-      }),
-    enabled: Boolean(teacherId),
   });
 
   const assignmentByClassSubjectId = useMemo(
@@ -190,10 +175,6 @@ export default function ProfessorMySchedulePage() {
     [enrichedSchedule, selectedClassId, selectedClassSubjectId]
   );
 
-  const totalWeeklyHours = filteredSchedule.reduce(
-    (acc, item) => acc + getDurationInHours(item.startTime, item.endTime),
-    0
-  );
   const currentLesson = getCurrentScheduleItem(filteredSchedule);
   const nextLesson = getNextScheduleItem(filteredSchedule);
   const scheduleConflicts = findScheduleConflicts(
@@ -345,34 +326,7 @@ export default function ProfessorMySchedulePage() {
         </div>
       ) : (
         <>
-          <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <div className="rounded-lg bg-gradient-to-r from-blue-500 to-indigo-600 p-5 text-white shadow-sm">
-              <div className="text-sm text-blue-100">Turmas ativas</div>
-              <div className="mt-1 text-3xl font-bold">
-                {new Set(filteredAssignments.map((item) => item.classId)).size}
-              </div>
-            </div>
-            <div className="rounded-lg bg-white p-5 shadow-sm dark:bg-gray-800">
-              <div className="text-sm text-gray-500 dark:text-gray-400">Disciplinas ativas</div>
-              <div className="mt-1 text-3xl font-bold text-gray-900 dark:text-white">
-                {filteredAssignments.length}
-              </div>
-            </div>
-            <div className="rounded-lg bg-white p-5 shadow-sm dark:bg-gray-800">
-              <div className="text-sm text-gray-500 dark:text-gray-400">Aulas por semana</div>
-              <div className="mt-1 text-3xl font-bold text-gray-900 dark:text-white">
-                {filteredSchedule.length}
-              </div>
-            </div>
-            <div className="rounded-lg bg-white p-5 shadow-sm dark:bg-gray-800">
-              <div className="text-sm text-gray-500 dark:text-gray-400">Carga semanal</div>
-              <div className="mt-1 text-3xl font-bold text-gray-900 dark:text-white">
-                {formatHours(totalWeeklyHours)}
-              </div>
-            </div>
-          </div>
-
-          <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Select
               label="Turma"
               value={selectedClassId}
@@ -388,15 +342,9 @@ export default function ProfessorMySchedulePage() {
               onChange={(e) => setSelectedClassSubjectId(e.target.value)}
               options={subjectOptions}
             />
-            <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-              <div className="text-sm text-gray-500 dark:text-gray-400">Registros no mês atual</div>
-              <div className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">
-                {monthlyAttendances.length}
-              </div>
-            </div>
           </div>
 
-          <div className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
             <div className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
               <div className="mb-3 flex items-center gap-2 text-gray-900 dark:text-white">
                 <CheckCircleIcon className="h-5 w-5 text-emerald-600" />
@@ -447,18 +395,21 @@ export default function ProfessorMySchedulePage() {
               )}
             </div>
 
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-5 shadow-sm dark:border-amber-900/60 dark:bg-amber-950/20">
-              <div className="mb-3 flex items-center gap-2 text-amber-900 dark:text-amber-100">
-                <ExclamationTriangleIcon className="h-5 w-5" />
-                <h2 className="font-semibold">Pendências</h2>
-              </div>
-              <div className="space-y-2 text-sm text-amber-900 dark:text-amber-100">
-                <div>Vínculos sem horário: {assignmentsWithoutSchedule.length}</div>
-                <div>Horários sem sala: {scheduleWithoutRoom.length}</div>
-                <div>Choques detectados: {scheduleConflicts.size}</div>
+          </div>
+
+          {(assignmentsWithoutSchedule.length > 0 || scheduleWithoutRoom.length > 0 || scheduleConflicts.size > 0) && (
+            <div className="mb-5 flex items-start gap-3 rounded-[5px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-100" role="status">
+              <ExclamationTriangleIcon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+              <div>
+                <strong className="font-semibold">Há itens da grade que precisam de atenção.</strong>
+                <p className="mt-1 text-xs text-amber-800 dark:text-amber-200">
+                  {assignmentsWithoutSchedule.length > 0 && `${assignmentsWithoutSchedule.length} vínculo(s) sem horário. `}
+                  {scheduleWithoutRoom.length > 0 && `${scheduleWithoutRoom.length} aula(s) sem sala. `}
+                  {scheduleConflicts.size > 0 && `${scheduleConflicts.size} conflito(s) de horário.`}
+                </p>
               </div>
             </div>
-          </div>
+          )}
 
           {filteredSchedule.length === 0 ? (
             <div className="rounded-lg bg-white p-12 text-center shadow-sm dark:bg-gray-800">
@@ -732,62 +683,6 @@ export default function ProfessorMySchedulePage() {
                 )}
               </div>
 
-              <div className="rounded-lg bg-white p-6 shadow-sm dark:bg-gray-800">
-                <div className="mb-4 flex items-center gap-2">
-                  <BookOpenIcon className="h-5 w-5 text-amber-600" />
-                  <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
-                    Pendências Operacionais
-                  </h2>
-                </div>
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                  <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
-                    <div className="mb-2 font-medium text-gray-900 dark:text-white">
-                      Vínculos sem horário
-                    </div>
-                    {assignmentsWithoutSchedule.length > 0 ? (
-                      <div className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
-                        {assignmentsWithoutSchedule.map((assignment) => (
-                          <div key={assignment.id}>
-                            {assignment.class.name} • {assignment.subject?.name}
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="text-sm text-gray-500 dark:text-gray-400">
-                        Nenhuma pendência nesse bloco.
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
-                    <div className="mb-2 font-medium text-gray-900 dark:text-white">
-                      Horários sem sala
-                    </div>
-                    {scheduleWithoutRoom.length > 0 ? (
-                      <div className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
-                        {scheduleWithoutRoom.map((item) => (
-                          <div key={`${item.classSubjectId}-${item.dayOfWeek}-${item.startTime}`}>
-                            {DAY_LABELS[item.dayOfWeek]} • {item.subjectName} • {item.className}
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="text-sm text-gray-500 dark:text-gray-400">
-                        Todas as aulas possuem sala definida.
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
-                    <div className="mb-2 font-medium text-gray-900 dark:text-white">
-                      Registros do mês
-                    </div>
-                    <div className="text-sm text-gray-600 dark:text-gray-400">
-                      Foram encontrados {monthlyAttendances.length} registros de presença no mês atual.
-                    </div>
-                  </div>
-                </div>
-              </div>
             </div>
           )}
         </>

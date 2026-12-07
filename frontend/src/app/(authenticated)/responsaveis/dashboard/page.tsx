@@ -5,10 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRightIcon,
-  BookOpenIcon,
   CalendarDaysIcon,
-  ClockIcon,
-  ClipboardDocumentCheckIcon,
   MegaphoneIcon,
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '@/stores/authStore';
@@ -25,6 +22,7 @@ import { Select } from '@/components/ui/Select';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { DashboardAvatar } from '@/components/dashboard/DashboardUI';
 import { calculateGradeAverage } from '@/lib/grade-average';
+import StudentAgenda from '../../aluno/StudentAgenda';
 
 const numberLabel = (value: number | null) => value === null ? '—' : value.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
@@ -97,17 +95,6 @@ export default function PaisDashboard() {
     .filter((event) => new Date(event.endDate || event.startDate).getTime() >= Date.now())
     .sort((a, b) => a.startDate.localeCompare(b.startDate))[0], [upcomingEvents]);
 
-  const openChildSection = (section: 'grades' | 'attendance' | 'schedule' | 'subjects') => {
-    if (!childUserId) return;
-    localStorage.setItem(RESPONSIBLE_SELECTED_CHILD_KEY, childUserId);
-    router.push(`/responsaveis/children/${childUserId}/${section}`);
-  };
-  const shortcuts = [
-    { title: 'Notas', description: 'Médias e avaliações', icon: ClipboardDocumentCheckIcon, section: 'grades' as const },
-    { title: 'Frequência', description: 'Presenças e ocorrências', icon: CalendarDaysIcon, section: 'attendance' as const },
-    { title: 'Horários', description: 'Agenda de aulas', icon: ClockIcon, section: 'schedule' as const },
-    { title: 'Disciplinas', description: 'Matérias e professores', icon: BookOpenIcon, section: 'subjects' as const },
-  ];
   const isSummaryLoading = loadingLearner || loadingGrades || loadingAttendance;
 
   if (!user || loadingProfile || loadingChildren) {
@@ -137,8 +124,12 @@ export default function PaisDashboard() {
             <div className="border-t border-gray-100 pt-3 md:border-l md:border-t-0 md:pl-4 md:pt-0 dark:border-gray-700"><span className="text-xs text-gray-500 dark:text-gray-400">Próximo evento</span><strong className="mt-1 block truncate text-sm font-semibold text-gray-900 dark:text-white">{loadingEvents ? '—' : nextEvent?.title || 'Nenhum previsto'}</strong></div>
           </section>
 
-          <section aria-label="Acesso rápido" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {shortcuts.map(({ title, description, icon: Icon, section }) => <button key={title} type="button" onClick={() => openChildSection(section)} className="group flex items-center gap-3 rounded-[5px] border border-gray-200 bg-white p-4 text-left transition hover:border-primary-300 hover:bg-primary-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700/40"><span className="rounded-[5px] bg-gray-100 p-2.5 text-gray-600 group-hover:bg-primary-100 group-hover:text-primary-700 dark:bg-gray-700 dark:text-gray-300"><Icon className="h-5 w-5" aria-hidden="true" /></span><span className="min-w-0 flex-1"><strong className="block text-sm text-gray-900 dark:text-white">{title}</strong><small className="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">{description}</small></span><ArrowRightIcon className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" /></button>)}
+          <section aria-labelledby="parent-follow-title" className="space-y-3">
+            <div>
+              <h2 id="parent-follow-title" className="text-lg font-semibold text-gray-900 dark:text-white">Acompanhar aluno</h2>
+              <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">Acesse rapidamente as informações mais consultadas.</p>
+            </div>
+            <StudentAgenda view="dashboard" studentUserId={childUserId} embedded />
           </section>
 
           <div className="grid gap-4 lg:grid-cols-[1.25fr_0.75fr]">

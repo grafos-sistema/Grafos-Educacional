@@ -55,24 +55,6 @@ export default function MyClassesPage() {
     );
   });
 
-  // Calcular estatísticas
-  const totalClasses = classesWithSubjects.length;
-  const totalConfiguredSubjects = new Set(teacherSubjects.map((item) => item.subjectId)).size;
-  const totalSubjectAssignments = classesWithSubjects.reduce(
-    (acc: number, item: any) => acc + (item?.subjects?.length || 0),
-    0
-  );
-  const totalScheduledMinutes = classesWithSubjects.reduce(
-    (acc: number, item: any) =>
-      acc + (item?.subjects?.reduce((sum: number, s: any) => sum + (s.scheduledMinutes || 0), 0) || 0),
-    0,
-  );
-  const totalScheduledClasses = classesWithSubjects.reduce(
-    (acc: number, item: any) =>
-      acc + (item?.subjects?.reduce((sum: number, s: any) => sum + (s.scheduledClassCount || 0), 0) || 0),
-    0,
-  );
-
   const isLoading = loadingSubjects;
   const hasNoDistributedClasses = !loadingSubjects && teacherSubjects.length === 0;
 
@@ -105,62 +87,6 @@ export default function MyClassesPage() {
         </div>
       )}
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-4 mb-6">
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-              <BookOpenIcon className="h-6 w-6 text-primary-600 dark:text-primary-400" />
-            </div>
-            <div>
-              <div className="text-sm text-gray-500 dark:text-gray-400">Disciplinas</div>
-              <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                {totalConfiguredSubjects}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-              <UserGroupIcon className="h-6 w-6 text-blue-600 dark:text-blue-400" />
-            </div>
-            <div>
-              <div className="text-sm text-gray-500 dark:text-gray-400">Turmas</div>
-              <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                {totalClasses}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
-              <BookOpenIcon className="h-6 w-6 text-green-600 dark:text-green-400" />
-            </div>
-            <div>
-              <div className="text-sm text-gray-500 dark:text-gray-400">Aulas</div>
-              <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                {totalSubjectAssignments}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-              <ClockIcon className="h-6 w-6 text-purple-600 dark:text-purple-400" />
-            </div>
-            <div>
-              <div className="text-sm text-gray-500 dark:text-gray-400">Carga Horária</div>
-              <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                {formatScheduleLoad(totalScheduledMinutes, totalScheduledClasses)}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* Busca */}
       <div className="mb-6 flex items-center gap-4">
         <div className="flex-1">
@@ -179,11 +105,11 @@ export default function MyClassesPage() {
           <LoadingSpinner size="lg" text="Carregando turmas..." />
         </div>
       ) : filteredClasses.length > 0 ? (
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {filteredClasses.map((item: any, index: number) => (
             <div
               key={`${item.class?.id}-${index}`}
-              className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6"
+              className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 sm:p-5"
             >
               {/* Cabeçalho da Turma */}
               <div className="flex items-center justify-between mb-4">

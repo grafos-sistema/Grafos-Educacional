@@ -120,12 +120,8 @@ const teacherSectionConfig: Array<{
     itemNames: ['Planos de Ensino', 'Banco de Questões'],
   },
   {
-    title: 'Comunicação',
-    itemNames: ['Comunicação'],
-  },
-  {
-    title: 'Conta',
-    itemNames: ['Configurações'],
+    title: 'Outros',
+    itemNames: ['Comunicados', 'Configurações'],
   },
 ];
 
@@ -388,6 +384,9 @@ const navigation: NavItem[] = [
       [UserRole.TEACHER]: '/professor/rankings',
       [UserRole.STUDENT]: '/aluno/rankings',
     },
+    displayNameMapping: {
+      [UserRole.TEACHER]: 'Rankings das Turmas',
+    },
   },
   {
     name: 'Banco de Questões',
@@ -421,7 +420,7 @@ const navigation: NavItem[] = [
       [UserRole.TEACHER]: '/professor/lesson-plans',
     },
     displayNameMapping: {
-      [UserRole.TEACHER]: 'Plano de Ensino 2026',
+      [UserRole.TEACHER]: 'Plano de Ensino',
     },
   },
   {

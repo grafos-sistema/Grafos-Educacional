@@ -36,9 +36,10 @@ function weekDays(value: string) {
 interface StudentAgendaProps {
   view: 'dashboard' | 'schedule';
   studentUserId?: string;
+  embedded?: boolean;
 }
 
-export default function StudentAgenda({ view, studentUserId }: StudentAgendaProps) {
+export default function StudentAgenda({ view, studentUserId, embedded = false }: StudentAgendaProps) {
   const router = useRouter();
   const { learner, studentId, isLoading: loadingLearner, isError: learnerError } = useLearnerPortalTarget(studentUserId);
   const [selectedDate, setSelectedDate] = useState(() => dateValue(new Date()));
@@ -110,10 +111,11 @@ export default function StudentAgenda({ view, studentUserId }: StudentAgendaProp
 
   const isLoading = loadingLearner || loadingEnrollment || loadingSchedules || !selectedDate;
   const hasError = learnerError || enrollmentError || scheduleError;
+  const Root = embedded ? 'section' : 'main';
 
   return (
-    <main className={`${styles.portal} ${styles.main}`}>
-      <div className={styles.pageHeading}>
+    <Root className={`${styles.portal} ${styles.main} ${embedded ? styles.embeddedMain : ''}`}>
+      {!embedded && <div className={styles.pageHeading}>
         <div>
           <div className={styles.overline}>{view === 'dashboard' ? 'PORTAL DO ALUNO' : 'ROTINA ESCOLAR'}</div>
           <h1>{view === 'dashboard' ? `Olá, ${studentName}` : 'Meus horários'}</h1>
@@ -124,7 +126,7 @@ export default function StudentAgenda({ view, studentUserId }: StudentAgendaProp
             {classLabel}{shiftLabel && <><span />{shiftLabel}</>}
           </div>
         )}
-      </div>
+      </div>}
       {studentUserId && <ResponsibleChildContext childId={studentUserId} />}
 
       {isLoading ? (
@@ -222,6 +224,6 @@ export default function StudentAgenda({ view, studentUserId }: StudentAgendaProp
           </aside>
         </div>
       )}
-    </main>
+    </Root>
   );
 }

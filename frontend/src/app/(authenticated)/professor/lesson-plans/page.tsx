@@ -107,7 +107,6 @@ export default function LessonPlansPage() {
     queryFn: () =>
       academicYearsService.findAll({
         institutionId: user?.institutionId,
-        isActive: true,
         limit: 100,
         page: 1,
       }),
@@ -137,7 +136,11 @@ export default function LessonPlansPage() {
 
   useEffect(() => {
     if (!selectedAcademicYearId && academicYears.length > 0) {
-      const defaultYear = academicYears[0];
+      const currentYear = new Date().getFullYear();
+      const defaultYear =
+        academicYears.find((year) => Number(year.year) === currentYear) ||
+        academicYears.find((year) => year.isActive) ||
+        academicYears[0];
       setSelectedAcademicYearId(defaultYear.id);
       setFormData((prev) => ({
         ...prev,
@@ -320,20 +323,6 @@ export default function LessonPlansPage() {
       return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
     });
   }, [plansData, searchTerm, selectedClassId, selectedClassSubjectId, sortBy]);
-
-  const totalPlans = plans.length;
-  const draftCount = plans.filter(
-    (plan) => plan.status === LessonPlanStatus.DRAFT,
-  ).length;
-  const submittedCount = plans.filter(
-    (plan) => plan.status === LessonPlanStatus.SUBMITTED,
-  ).length;
-  const approvedCount = plans.filter(
-    (plan) => plan.status === LessonPlanStatus.APPROVED,
-  ).length;
-  const rejectedCount = plans.filter(
-    (plan) => plan.status === LessonPlanStatus.REJECTED,
-  ).length;
 
   // Mutation para criar
   const createMutation = useMutation({
@@ -640,13 +629,10 @@ export default function LessonPlansPage() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-              Plano de Ensino{' '}
-              {academicYears.find((year) => year.id === selectedAcademicYearId)
-                ?.year || ''}
+              Plano de Ensino
             </h1>
             <p className="text-gray-600 dark:text-gray-400">
-              Monte um plano anual por turma e disciplina, detalhando objetivos
-              e conteúdos de cada período acadêmico.
+              Organize seus planos por turma, disciplina e ano letivo. O ano atual é selecionado automaticamente.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -660,47 +646,8 @@ export default function LessonPlansPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5 mb-6">
-        <div className="rounded-lg bg-gradient-to-r from-blue-500 to-indigo-600 p-5 text-white shadow-sm">
-          <div className="text-sm text-blue-100">Total filtrado</div>
-          <div className="mt-1 text-3xl font-bold">{totalPlans}</div>
-        </div>
-        <div className="rounded-lg bg-white p-5 shadow-sm dark:bg-gray-800">
-          <div className="text-sm text-gray-500 dark:text-gray-400">
-            Rascunhos
-          </div>
-          <div className="mt-1 text-3xl font-bold text-gray-900 dark:text-white">
-            {draftCount}
-          </div>
-        </div>
-        <div className="rounded-lg bg-white p-5 shadow-sm dark:bg-gray-800">
-          <div className="text-sm text-gray-500 dark:text-gray-400">
-            Aguardando aprovação
-          </div>
-          <div className="mt-1 text-3xl font-bold text-yellow-600 dark:text-yellow-400">
-            {submittedCount}
-          </div>
-        </div>
-        <div className="rounded-lg bg-white p-5 shadow-sm dark:bg-gray-800">
-          <div className="text-sm text-gray-500 dark:text-gray-400">
-            Aprovados
-          </div>
-          <div className="mt-1 text-3xl font-bold text-green-600 dark:text-green-400">
-            {approvedCount}
-          </div>
-        </div>
-        <div className="rounded-lg bg-white p-5 shadow-sm dark:bg-gray-800">
-          <div className="text-sm text-gray-500 dark:text-gray-400">
-            Rejeitados
-          </div>
-          <div className="mt-1 text-3xl font-bold text-red-600 dark:text-red-400">
-            {rejectedCount}
-          </div>
-        </div>
-      </div>
-
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 mb-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Select
             label="Turma"
             value={selectedClassId}
@@ -760,7 +707,7 @@ export default function LessonPlansPage() {
             onChange={(e) => setEndDateFilter(e.target.value)}
             leftIcon={<CalendarIcon className="h-5 w-5" />}
           />
-          <div className="xl:col-span-2 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
             <Select
               label="Ordenação"
               value={sortBy}

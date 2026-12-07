@@ -1267,7 +1267,7 @@ export default function GradesPage() {
            ) : null}
          </div>
 
-        <div className="mb-4 max-w-md">
+        <div className="mb-4 grid grid-cols-1 items-end gap-3 border-t border-[#e0e0e0] pt-4 dark:border-gray-700 sm:grid-cols-2 xl:grid-cols-4">
           <Select
             label="Período Acadêmico"
             value={selectedPeriodId}
@@ -1298,10 +1298,8 @@ export default function GradesPage() {
               })),
             ]}
           />
-        </div>
-
-        {selectedPeriodId && composition?.status === 'APPROVED' ? (
-          <div className="grid grid-cols-1 gap-4 border-t border-[#e0e0e0] pt-4 dark:border-gray-700 md:grid-cols-2">
+          {selectedPeriodId && composition?.status === 'APPROVED' ? (
+            <>
             <Select
               label="Turma"
               value={selectedClassId}
@@ -1341,15 +1339,6 @@ export default function GradesPage() {
                 })),
               ]}
             />
-          </div>
-        ) : null}
-        {selectedPeriodId && !loadingEvaluations && composition?.status === 'APPROVED' && approvedEvaluations.length === 0 && (
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            A composição foi aprovada. Agora a coordenação ou direção precisa liberar as avaliações que serão usadas em cada VA.
-          </p>
-        )}
-        {selectedPeriodId && composition?.status === 'APPROVED' ? (
-          <div className="mt-4 grid grid-cols-1 gap-4 border-t border-[#e0e0e0] pt-4 dark:border-gray-700 md:grid-cols-2">
             <Select
               label="Tipo de lançamento"
               value={launchKind}
@@ -1364,19 +1353,28 @@ export default function GradesPage() {
                 { value: 'FINAL', label: 'Nota final' },
               ]}
             />
-            {launchKind === 'SECOND_CALL' ? (
-              <Select
-                label="VA substituída"
-                value={replacementSlot}
-                onChange={(event) => setReplacementSlot(event.target.value as AssessmentSlot)}
-                options={activeAssessmentSlots.map((slot) => ({ value: slot, label: `Substitui ${slot}` }))}
-              />
-            ) : (
-              <div className="flex items-end pb-2 text-sm text-gray-500 dark:text-gray-400">
-                Este lançamento fica separado da composição regular do bimestre.
-              </div>
-            )}
+            </>
+          ) : null}
+        </div>
+        {selectedPeriodId && !loadingEvaluations && composition?.status === 'APPROVED' && approvedEvaluations.length === 0 && (
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            A composição foi aprovada. Agora a coordenação ou direção precisa liberar as avaliações que serão usadas em cada VA.
+          </p>
+        )}
+        {selectedPeriodId && composition?.status === 'APPROVED' && launchKind === 'SECOND_CALL' ? (
+          <div className="mt-3 max-w-sm">
+            <Select
+              label="VA substituída"
+              value={replacementSlot}
+              onChange={(event) => setReplacementSlot(event.target.value as AssessmentSlot)}
+              options={activeAssessmentSlots.map((slot) => ({ value: slot, label: `Substitui ${slot}` }))}
+            />
           </div>
+        ) : null}
+        {selectedPeriodId && composition?.status === 'APPROVED' && launchKind !== 'SECOND_CALL' ? (
+          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+            Este lançamento fica separado da composição regular do bimestre.
+          </p>
         ) : null}
        </div>
 
