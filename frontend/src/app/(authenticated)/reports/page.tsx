@@ -31,7 +31,7 @@ import {
   type ReportOrientation,
 } from "@/services/reports.service";
 
-type ReportTab = "grades" | "attendance";
+type ReportTab = "students" | "grades" | "attendance" | "all";
 type PeriodMode = "monthly" | "bimonthly" | "annual";
 type TeacherReportDetail = "students" | "grades" | "attendance";
 
