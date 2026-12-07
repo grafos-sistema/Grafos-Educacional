@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { Select } from '@/components/ui/Select';
 
 type AnnouncementFormState = {
   title: string;
@@ -341,200 +342,208 @@ export function AnnouncementComposerModal({
       }}
       title="Novo comunicado"
       size="2xl"
-      className="w-[90vw] max-w-[90vw]"
-      contentClassName="space-y-5"
+      className="w-[min(94vw,1040px)] max-w-[1040px]"
+      contentClassName="space-y-4"
       footer={
-        <div className="flex justify-end">
-          <Button
-            onClick={handleSubmit}
-            isLoading={isSaving}
-            leftIcon={<PaperAirplaneIcon className="h-5 w-5" />}
-            className="min-w-[240px] rounded-lg bg-primary-600 px-5 py-2.5 text-white hover:bg-primary-700"
-          >
-            {mode === 'scheduled' ? 'Programar comunicado' : 'Enviar comunicado'}
-          </Button>
+        <div className="flex w-full flex-col-reverse items-stretch justify-between gap-3 sm:flex-row sm:items-center">
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            Confira o público e o conteúdo antes de publicar.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={onClose} disabled={isSaving}>
+              Cancelar
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleSubmit}
+              isLoading={isSaving}
+              leftIcon={<PaperAirplaneIcon className="h-4 w-4" />}
+              className="min-w-[190px] !rounded-[5px]"
+            >
+              {mode === 'scheduled' ? 'Programar comunicado' : 'Publicar comunicado'}
+            </Button>
+          </div>
         </div>
       }
     >
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="space-y-5">
-          <div>
-            <Badge variant={mode === 'scheduled' ? 'warning' : 'info'} size="sm">
-              {mode === 'scheduled' ? 'Comunicado programado' : 'Envio imediato'}
-            </Badge>
+      <div className="space-y-4">
+        <div className="flex items-center gap-3 rounded-[5px] border border-primary-100 bg-primary-50/60 px-4 py-3 dark:border-primary-900/50 dark:bg-primary-900/10">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[5px] bg-white text-primary-700 shadow-sm dark:bg-gray-800 dark:text-primary-300">
+            <MegaphoneIcon className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-gray-900 dark:text-white">Mensagem para a comunidade escolar</p>
+            <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-400">
+              Defina o conteúdo, o envio e quem deve receber.
+            </p>
           </div>
-
-          <Input
-            label="Título"
-            value={form.title}
-            onChange={(event) => {
-              setForm((current) => ({ ...current, title: event.target.value }));
-              setErrors((current) => ({ ...current, title: undefined }));
-            }}
-            error={errors.title}
-            placeholder="Ex.: Reunião pedagógica da semana"
-          />
-
-          <div className="grid gap-4 md:grid-cols-2">
-            {isGlobalAdmin ? (
-              <div>
-                <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Instituição
-                </label>
-                <select
-                  value={form.institutionId}
-                  onChange={(event) => {
-                    setForm((current) => ({ ...current, institutionId: event.target.value }));
-                    setErrors((current) => ({ ...current, institutionId: undefined }));
-                  }}
-                  className={`block w-full rounded-lg border bg-white px-4 py-3 text-sm text-gray-900 shadow-sm transition-colors focus:outline-none dark:bg-gray-800 dark:text-white ${
-                    errors.institutionId
-                      ? 'border-red-500 focus:border-red-500'
-                      : 'border-gray-300 focus:border-primary-500 dark:border-gray-600'
-                  }`}
-                >
-                  <option value="">Selecione a instituição</option>
-                  {institutionOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                {errors.institutionId ? (
-                  <p className="mt-2 text-xs text-red-600 dark:text-red-400">{errors.institutionId}</p>
-                ) : null}
-              </div>
-            ) : (
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50">
-                <div className="mb-2 flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-200">
-                  <BuildingOffice2Icon className="h-4 w-4 text-gray-400" />
-                  Instituição
-                </div>
-                <p className="text-sm text-gray-600 dark:text-gray-300">
-                  {selectedInstitution?.name || 'Instituição selecionada'}
-                </p>
-              </div>
-            )}
-            {mode === 'scheduled' ? (
-              <Input
-                type="datetime-local"
-                label="Data e hora do envio"
-                value={form.scheduledFor}
-                onChange={(event) => {
-                  setForm((current) => ({ ...current, scheduledFor: event.target.value }));
-                  setErrors((current) => ({ ...current, scheduledFor: undefined }));
-                }}
-                error={errors.scheduledFor}
-              />
-            ) : (
-              <div />
-            )}
-          </div>
-
-          <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900/40">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-semibold text-gray-900 dark:text-white">Público-alvo</p>
-              </div>
-              <UserGroupIcon className="h-5 w-5 text-gray-400" />
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-2">
-              {allowedRoleOptions.map((role) => {
-                const roleData = roleOptionMap[role];
-                const selected = form.targetRoles.includes(role);
-
-                return (
-                  <button
-                    key={role}
-                    type="button"
-                    onClick={() => handleRoleToggle(role)}
-                    className={`rounded-lg border p-4 text-left transition-colors ${
-                      selected
-                        ? 'border-primary-500 bg-primary-50 dark:border-primary-400 dark:bg-primary-900/30'
-                        : 'border-gray-200 bg-white hover:border-primary-300 dark:border-gray-700 dark:bg-gray-800'
-                    }`}
-                  >
-                    <div className="mb-2 flex items-center justify-between gap-3">
-                      <span className="text-sm font-semibold text-gray-900 dark:text-white">
-                        {roleData.label}
-                      </span>
-                      {selected ? <Badge variant={roleData.variant} size="sm">Selecionado</Badge> : null}
-                    </div>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">{roleData.description}</p>
-                  </button>
-                );
-              })}
-            </div>
-
-            {errors.targetRoles ? (
-              <p className="mt-2 text-xs text-red-600 dark:text-red-400">{errors.targetRoles}</p>
-            ) : null}
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-              Mensagem
-            </label>
-            <textarea
-              value={form.content}
-              onChange={(event) => {
-                setForm((current) => ({ ...current, content: event.target.value }));
-                setErrors((current) => ({ ...current, content: undefined }));
-              }}
-              rows={8}
-              className={`block w-full rounded-lg border-2 bg-white px-4 py-3 text-sm text-gray-900 shadow-sm transition-all duration-200 focus:outline-none dark:bg-gray-800 dark:text-white ${
-                errors.content
-                  ? 'border-red-500 focus:border-red-500 focus:ring-4 focus:ring-red-100 dark:focus:ring-red-900/30'
-                  : 'border-gray-300 hover:border-primary-400 focus:border-primary-500 focus:ring-4 focus:ring-primary-100 dark:border-gray-600 dark:focus:ring-primary-900/30'
-              }`}
-              placeholder="Escreva aqui a mensagem que será exibida para o público selecionado."
-            />
-            {errors.content ? (
-              <p className="mt-2 text-xs text-red-600 dark:text-red-400">{errors.content}</p>
-            ) : null}
-          </div>
+          <Badge variant={mode === 'scheduled' ? 'warning' : 'info'} size="sm">
+            {mode === 'scheduled' ? 'Programado' : 'Envio imediato'}
+          </Badge>
         </div>
 
-        <aside className="space-y-4">
-          <div className="rounded-lg border border-gray-200 bg-gray-50 p-5 dark:border-gray-700 dark:bg-gray-900/60">
-            <div className="mb-3 flex items-center gap-2">
-              <MegaphoneIcon className="h-5 w-5 text-primary-600 dark:text-primary-300" />
-              <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Resumo</h3>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <section className="space-y-4 rounded-[5px] border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+            <div className="border-b border-gray-100 pb-3 dark:border-gray-700">
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Mensagem</h3>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Escreva um título direto e uma mensagem fácil de entender.</p>
             </div>
-            <div className="space-y-3 text-sm text-gray-600 dark:text-gray-300">
-              <div>
-                <p className="font-medium text-gray-900 dark:text-white">
-                  {form.title.trim() || 'Seu título aparecerá aqui'}
-                </p>
+
+            <Input
+              label="Título"
+              value={form.title}
+              onChange={(event) => {
+                setForm((current) => ({ ...current, title: event.target.value }));
+                setErrors((current) => ({ ...current, title: undefined }));
+              }}
+              error={errors.title}
+              placeholder="Ex.: Reunião pedagógica da semana"
+            />
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-gray-700 dark:text-gray-300">
+                Mensagem
+              </label>
+              <textarea
+                value={form.content}
+                onChange={(event) => {
+                  setForm((current) => ({ ...current, content: event.target.value }));
+                  setErrors((current) => ({ ...current, content: undefined }));
+                }}
+                rows={9}
+                className={[
+                  'block w-full rounded-[5px] border bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:bg-gray-800 dark:text-white dark:focus:ring-primary-900/30',
+                  errors.content
+                    ? 'border-red-500 focus:border-red-500 focus:ring-red-100 dark:focus:ring-red-900/30'
+                    : 'border-gray-200 dark:border-gray-600',
+                ].join(' ')}
+                placeholder="Escreva aqui a mensagem que será exibida para o público selecionado."
+              />
+              {errors.content ? (
+                <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{errors.content}</p>
+              ) : null}
+            </div>
+          </section>
+
+          <aside className="space-y-4">
+            <section className="space-y-3 rounded-[5px] border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+              <div className="border-b border-gray-100 pb-3 dark:border-gray-700">
+                <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Envio</h3>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Escolha a instituição e o momento da publicação.</p>
               </div>
-              <div className="flex flex-wrap gap-2">
+
+              {isGlobalAdmin ? (
+                <div>
+                  <Select
+                    label="Instituição"
+                    value={form.institutionId}
+                    onChange={(event) => {
+                      setForm((current) => ({ ...current, institutionId: event.target.value }));
+                      setErrors((current) => ({ ...current, institutionId: undefined }));
+                    }}
+                    options={[
+                      { value: '', label: 'Selecione a instituição' },
+                      ...institutionOptions,
+                    ]}
+                  />
+                  {errors.institutionId ? (
+                    <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.institutionId}</p>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="rounded-[5px] border border-gray-200 bg-gray-50 px-3 py-2.5 dark:border-gray-700 dark:bg-gray-900/50">
+                  <span className="block text-[10px] font-semibold uppercase tracking-wide text-gray-500">Instituição</span>
+                  <span className="mt-1 block text-sm font-medium text-gray-800 dark:text-gray-200">
+                    {selectedInstitution?.name || 'Instituição selecionada'}
+                  </span>
+                </div>
+              )}
+
+              {mode === 'scheduled' ? (
+                <Input
+                  type="datetime-local"
+                  label="Data e hora do envio"
+                  value={form.scheduledFor}
+                  onChange={(event) => {
+                    setForm((current) => ({ ...current, scheduledFor: event.target.value }));
+                    setErrors((current) => ({ ...current, scheduledFor: undefined }));
+                  }}
+                  error={errors.scheduledFor}
+                />
+              ) : (
+                <div className="rounded-[5px] bg-gray-50 px-3 py-2.5 text-xs text-gray-600 dark:bg-gray-900/50 dark:text-gray-300">
+                  O comunicado será publicado assim que você confirmar.
+                </div>
+              )}
+            </section>
+
+            <section className="rounded-[5px] border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+              <div className="mb-3 flex items-center justify-between border-b border-gray-100 pb-3 dark:border-gray-700">
+                <div>
+                  <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Público-alvo</h3>
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Selecione quem receberá.</p>
+                </div>
+                <UserGroupIcon className="h-5 w-5 text-gray-400" />
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+                {allowedRoleOptions.map((role) => {
+                  const roleData = roleOptionMap[role];
+                  const selected = form.targetRoles.includes(role);
+
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => handleRoleToggle(role)}
+                      className={[
+                        'flex min-h-[48px] items-center justify-between gap-3 rounded-[5px] border px-3 py-2 text-left transition-colors',
+                        selected
+                          ? 'border-primary-400 bg-primary-50 dark:border-primary-500 dark:bg-primary-900/20'
+                          : 'border-gray-200 bg-white hover:border-primary-300 dark:border-gray-700 dark:bg-gray-800',
+                      ].join(' ')}
+                    >
+                      <span className="min-w-0">
+                        <strong className="block text-xs font-semibold text-gray-800 dark:text-gray-100">{roleData.label}</strong>
+                        <small className="mt-0.5 block text-[10px] leading-4 text-gray-500 dark:text-gray-400">{roleData.description}</small>
+                      </span>
+                      <span className={[
+                        'grid h-4 w-4 shrink-0 place-items-center rounded border text-[10px]',
+                        selected
+                          ? 'border-primary-600 bg-primary-600 text-white'
+                          : 'border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-900',
+                      ].join(' ')}>
+                        {selected ? '✓' : ''}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {errors.targetRoles ? (
+                <p className="mt-2 text-xs text-red-600 dark:text-red-400">{errors.targetRoles}</p>
+              ) : null}
+            </section>
+
+            <section className="rounded-[5px] border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50">
+              <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
+                <BuildingOffice2Icon className="h-4 w-4 text-primary-600 dark:text-primary-300" />
+                Resumo
+              </div>
+              <p className="text-xs font-medium text-gray-700 dark:text-gray-200">{form.title.trim() || 'Título do comunicado'}</p>
+              <p className="mt-1 text-[11px] leading-4 text-gray-500 dark:text-gray-400">
+                {form.targetRoles.length > 0
+                  ? form.targetRoles.map((role) => roleOptionMap[role]?.label || role).join(', ')
+                  : 'Nenhum público selecionado'}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-1.5">
                 <Badge variant={mode === 'scheduled' ? 'warning' : 'info'} size="sm">
-                  {mode === 'scheduled' ? 'Programado' : 'Envio imediato'}
+                  {mode === 'scheduled' ? 'Agendado' : 'Imediato'}
                 </Badge>
-                <Badge variant="default" size="sm">
-                  {form.targetRoles.length} público(s)
-                </Badge>
+                <Badge variant="default" size="sm">{form.targetRoles.length} público(s)</Badge>
               </div>
-              <div className="flex items-start gap-2">
-                <BuildingOffice2Icon className="mt-0.5 h-4 w-4 text-gray-400" />
-                <span>{selectedInstitution?.name || 'Sem instituição'}</span>
-              </div>
-              <div className="flex items-start gap-2">
-                <PaperAirplaneIcon className="mt-0.5 h-4 w-4 text-gray-400" />
-                <span>{mode === 'scheduled' ? 'Envio agendado' : 'Envio imediato'}</span>
-              </div>
-              <div className="flex items-start gap-2">
-                <UserGroupIcon className="mt-0.5 h-4 w-4 text-gray-400" />
-                <span>
-                  {form.targetRoles.length > 0
-                    ? form.targetRoles.map((role) => roleOptionMap[role]?.label || role).join(', ')
-                    : 'Nenhum público selecionado'}
-                </span>
-              </div>
-            </div>
-          </div>
-        </aside>
+            </section>
+          </aside>
+        </div>
       </div>
     </Modal>
   );

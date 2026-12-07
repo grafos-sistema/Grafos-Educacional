@@ -37,6 +37,7 @@ import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/hooks/useToast';
 import { useTeacherClassSubjects } from '@/hooks/useTeacherClassSubjects';
 import { calculateAssessmentScore } from '@/lib/grade-average';
+import { getStudentAssessmentLabel, getStudentAssessmentOrder } from '@/lib/student-assessment-display';
 
 const assessmentSlots = ['VA1', 'VA2', 'VA3', 'VA4'] as const;
 type AssessmentSlot = (typeof assessmentSlots)[number];
@@ -495,6 +496,74 @@ export default function GradesPage() {
   });
 
   const evaluations = Object.values(groupedGrades);
+  const launchedStudentRows = useMemo(() => {
+    const students = new Map<string, {
+      key: string;
+      studentId: string;
+      name: string;
+      registrationNumber?: string;
+      className: string;
+      subjectName: string;
+      periodName: string;
+      regularGrades: Partial<Record<AssessmentSlot, { grade: any; evaluation: any }>>;
+      otherGrades: Array<{ grade: any; evaluation: any; label: string }>;
+    }>();
+
+    for (const evaluation of evaluations as any[]) {
+      for (const grade of evaluation.grades ?? []) {
+        const studentId = grade.studentId || grade.student?.id;
+        if (!studentId) continue;
+
+        const key = [studentId, evaluation.classSubjectId, evaluation.academicPeriodId].join('-');
+        let row = students.get(key);
+        if (!row) {
+          const studentName = grade.student?.user?.name ||
+            `${grade.student?.user?.firstName || ''} ${grade.student?.user?.lastName || ''}`.trim() ||
+            'Aluno';
+          row = {
+            key,
+            studentId,
+            name: studentName,
+            registrationNumber: grade.student?.registrationNumber,
+            className: evaluation.classSubject?.class?.name || 'Turma',
+            subjectName: evaluation.classSubject?.subject?.name || 'Disciplina',
+            periodName: evaluation.academicPeriod?.name || 'Período não informado',
+            regularGrades: {},
+            otherGrades: [],
+          };
+          students.set(key, row);
+        }
+
+        const slot = normalizeAssessmentSlot(grade.examType);
+        if (slot) {
+          const existing = row.regularGrades[slot];
+          if (!existing || new Date(grade.updatedAt || grade.createdAt || 0) > new Date(existing.grade.updatedAt || existing.grade.createdAt || 0)) {
+            row.regularGrades[slot] = { grade, evaluation };
+          }
+        } else {
+          row.otherGrades.push({ grade, evaluation, label: getStudentAssessmentLabel(grade) });
+        }
+      }
+    }
+
+    return Array.from(students.values())
+      .map((row) => ({
+        ...row,
+        otherGrades: row.otherGrades.sort((left, right) =>
+          getStudentAssessmentOrder(left.grade) - getStudentAssessmentOrder(right.grade),
+        ),
+        average: (() => {
+          const enteredGrades = Object.values(row.regularGrades)
+            .filter((entry): entry is { grade: any; evaluation: any } => Boolean(entry))
+            .map(({ grade }) => grade);
+          const totalWeight = enteredGrades.reduce((sum, grade) => sum + Number(grade.weight || 1), 0);
+          return totalWeight > 0
+            ? enteredGrades.reduce((sum, grade) => sum + Number(grade.value) * Number(grade.weight || 1), 0) / totalWeight
+            : null;
+        })(),
+      }))
+      .sort((left, right) => left.name.localeCompare(right.name, 'pt-BR'));
+  }, [evaluations]);
   const reviewEvaluation = evaluations.find(
     (evaluation: any) => evaluation.id === reviewEvaluationId,
   ) as any;
@@ -1698,173 +1767,111 @@ export default function GradesPage() {
             <div className="flex justify-center py-12">
               <LoadingSpinner size="lg" text="Carregando avaliações..." />
             </div>
-          ) : evaluations.length > 0 ? (
-            <div className="space-y-4">
-              {evaluations.map((evaluation: any) => {
-                const isPending = evaluation.status === GradeStatus.PENDING;
-                const isPublished = evaluation.status === GradeStatus.PUBLISHED;
-                const isFinal = evaluation.status === GradeStatus.FINAL;
-                const isVisibleToStudents = evaluation.grades.every(
-                  (grade: any) => grade.isVisibleToStudents !== false,
-                );
-
+          ) : launchedStudentRows.length > 0 ? (
+            <div className="overflow-hidden rounded-[5px] border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+              <div className="flex items-center justify-between gap-3 border-b border-gray-200 bg-[#f7f8f9] px-3 py-2.5 dark:border-gray-700 dark:bg-gray-800">
+                <div>
+                  <h2 className="text-xs font-semibold text-gray-900 dark:text-white">Notas lançadas</h2>
+                  <p className="mt-0.5 text-[10px] text-gray-500 dark:text-gray-400">Notas por aluno, organizadas pelas avaliações do período.</p>
+                </div>
+                <span className="shrink-0 rounded-[4px] bg-white px-2 py-1 text-[10px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                  {launchedStudentRows.length} {launchedStudentRows.length === 1 ? 'aluno' : 'alunos'} · {evaluations.length} {evaluations.length === 1 ? 'avaliação' : 'avaliações'}
+                </span>
+              </div>
+              {launchedStudentRows.map((row) => {
                 return (
-                  <div
-                    key={evaluation.id}
-                    className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6"
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-3 mb-3">
-                          <div
-                            className="p-2 rounded-lg"
-                            style={{
-                              backgroundColor: evaluation.classSubject?.subject?.color
-                                ? `${evaluation.classSubject.subject.color}20`
-                                : '#E5E7EB',
-                            }}
-                          >
-                            <BookOpenIcon
-                              className="h-5 w-5"
-                              style={{
-                                color: evaluation.classSubject?.subject?.color || '#6B7280',
-                              }}
-                            />
-                          </div>
-                          <div className="flex-1">
-                            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                              {evaluation.classSubject?.class?.name} -{' '}
-                              {evaluation.classSubject?.subject?.name}
-                            </h3>
-                            <p className="text-sm text-gray-500 dark:text-gray-400">
-                              {evaluation.academicPeriod?.name}
-                            </p>
-                          </div>
-                          <div>
-                            {isPending && (
-                              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400">
-                                <ClockIcon className="h-4 w-4" />
-                                Pendente
-                              </span>
-                            )}
-                            {isPublished && (
-                              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
-                                <CheckCircleIcon className="h-4 w-4" />
-                                Publicada
-                              </span>
-                            )}
-                            {isFinal && (
-                              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">
-                                <CheckCircleIcon className="h-4 w-4" />
-                                Final
-                              </span>
-                            )}
-                          </div>
-                        </div>
+                  <article key={row.key} className="border-b border-gray-200 px-3 py-2.5 last:border-b-0 dark:border-gray-700">
+                    <div className="grid min-w-0 grid-cols-1 items-center gap-2.5 sm:grid-cols-[minmax(145px,1fr)_minmax(210px,2fr)_64px]">
+                      <div className="min-w-0">
+                        <h3 className="truncate text-[11px] font-semibold text-gray-900 dark:text-white">{row.name}</h3>
+                        <p className="mt-0.5 truncate text-[9px] text-gray-500 dark:text-gray-400">
+                          {[row.registrationNumber, row.className, row.periodName].filter(Boolean).join(' · ')}
+                        </p>
+                      </div>
 
-                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-4">
-                          <div>
-                            <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">
-                              Avaliação
-                            </div>
-                            <div className="font-medium text-gray-900 dark:text-white">
-                              {evaluation.examType}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">
-                              Alunos
-                            </div>
-                            <div className="font-medium text-gray-900 dark:text-white">
-                              {evaluation.studentCount}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">
-                              Média
-                            </div>
-                            <div className="font-medium text-gray-900 dark:text-white">
-                              {evaluation.average}
-                            </div>
-                          </div>
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5" aria-label={`Notas de ${row.name}`}>
+                        {assessmentSlots.map((slot) => {
+                          const entry = row.regularGrades[slot];
+                          return entry ? (
+                            <button
+                              key={slot}
+                              type="button"
+                              title={`${slot}: ${Number(entry.grade.value).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} · ${entry.evaluation.status === GradeStatus.PENDING ? 'Pendente' : entry.evaluation.status === GradeStatus.FINAL ? 'Final' : 'Publicada'}`}
+                              onClick={() => handleReviewClick(entry.evaluation)}
+                              className="inline-flex min-w-[48px] flex-col items-center rounded-[4px] border border-gray-200 bg-gray-50 px-1.5 py-1 text-gray-700 transition hover:border-primary-300 hover:bg-primary-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-700"
+                            >
+                              <span className="text-[8px] text-gray-500 dark:text-gray-400">{slot}</span>
+                              <strong className="text-[10px] font-semibold">{Number(entry.grade.value).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })}</strong>
+                            </button>
+                          ) : (
+                            <span key={slot} className="inline-flex min-w-[48px] flex-col items-center rounded-[4px] border border-dashed border-gray-200 px-1.5 py-1 text-gray-300 dark:border-gray-700 dark:text-gray-600">
+                              <span className="text-[8px]">{slot}</span>
+                              <strong className="text-[10px] font-medium">—</strong>
+                            </span>
+                          );
+                        })}
+                        {row.otherGrades.map(({ grade, evaluation, label }) => (
+                          <button
+                            key={grade.id}
+                            type="button"
+                            title={`${label}: ${Number(grade.value).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}`}
+                            onClick={() => handleReviewClick(evaluation)}
+                            className="inline-flex min-w-[58px] flex-col items-center rounded-[4px] border border-amber-200 bg-amber-50 px-1.5 py-1 text-amber-800 transition hover:border-amber-400 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
+                          >
+                            <span className="max-w-[100px] truncate text-[8px]">{label}</span>
+                            <strong className="text-[10px] font-semibold">{Number(grade.value).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })}</strong>
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 sm:justify-end">
+                        <span className="text-[9px] text-gray-500 dark:text-gray-400 sm:hidden">Média</span>
+                        <div className="text-right">
+                          <span className="block text-[8px] text-gray-500 dark:text-gray-400">Média</span>
+                          <strong className="block text-xs font-bold tabular-nums text-green-700 dark:text-green-300">
+                            {row.average === null ? '—' : row.average.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+                          </strong>
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex justify-end gap-2 pt-4 border-t border-gray-200 dark:border-gray-700">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        leftIcon={<EyeIcon className="h-4 w-4" />}
-                        onClick={() => handleReviewClick(evaluation)}
-                      >
-                        Visualizar notas
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="gap-2"
-                        onClick={() =>
-                          visibilityMutation.mutate({
-                            gradeIds: evaluation.grades.map((grade: any) => grade.id),
-                            visible: !isVisibleToStudents,
-                          })
-                        }
-                        disabled={visibilityMutation.isPending}
-                      >
-                        <span
-                          role="switch"
-                          aria-checked={isVisibleToStudents}
-                          className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${
-                            isVisibleToStudents ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-600'
-                          }`}
-                        >
-                          <span
-                            className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                              isVisibleToStudents ? 'translate-x-6' : 'translate-x-1'
-                            }`}
-                          />
-                        </span>
-                        <span>{isVisibleToStudents ? 'Mostrar para alunos' : 'Oculto para alunos'}</span>
-                      </Button>
-                      {isPending && (
-                        <>
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            leftIcon={<CheckCircleIcon className="h-4 w-4" />}
-                            onClick={() => handlePublishClick(evaluation)}
-                            disabled={publishMutation.isPending}
-                          >
-                            Publicar
-                          </Button>
-                          <Button
-                            variant="danger"
-                            size="sm"
-                            leftIcon={<TrashIcon className="h-4 w-4" />}
-                            onClick={() => handleDeleteClick(evaluation)}
-                            disabled={deleteMutation.isPending}
-                          >
-                            Excluir
-                          </Button>
-                        </>
-                      )}
-                      {(isPublished || isFinal) && (
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          leftIcon={<TrashIcon className="h-4 w-4" />}
-                          onClick={() => handleDeleteClick(evaluation)}
-                          disabled={deleteMutation.isPending}
-                        >
-                          Excluir
-                        </Button>
-                      )}
-                    </div>
-                  </div>
+                  </article>
                 );
               })}
+              <details className="border-t border-gray-200 px-3 py-2 dark:border-gray-700">
+                <summary className="w-fit cursor-pointer select-none text-[10px] font-medium text-primary-700 hover:text-primary-800 dark:text-primary-300">
+                  Gerenciar avaliações ({evaluations.length})
+                </summary>
+                <div className="mt-2 space-y-1.5">
+                  {evaluations.map((evaluation: any) => {
+                    const isPending = evaluation.status === GradeStatus.PENDING;
+                    const isVisibleToStudents = evaluation.grades.every((grade: any) => grade.isVisibleToStudents !== false);
+                    return (
+                      <div key={evaluation.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] bg-gray-50 px-2.5 py-2 dark:bg-gray-900/70">
+                        <div className="min-w-0">
+                          <span className="block truncate text-[10px] font-medium text-gray-800 dark:text-gray-100">{evaluation.classSubject?.class?.name} · {evaluation.classSubject?.subject?.name} · {evaluation.examType}</span>
+                          <span className="text-[9px] text-gray-500 dark:text-gray-400">{evaluation.academicPeriod?.name || 'Período não informado'} · {evaluation.grades.length} alunos · média {evaluation.average}</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button type="button" className="h-7 rounded-[4px] border border-gray-200 bg-white px-2 text-[9px] text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200" onClick={() => handleReviewClick(evaluation)}>Visualizar</button>
+                          <button
+                            type="button"
+                            disabled={visibilityMutation.isPending}
+                            className="h-7 rounded-[4px] border border-gray-200 bg-white px-2 text-[9px] text-gray-700 hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+                            onClick={() => visibilityMutation.mutate({ gradeIds: evaluation.grades.map((grade: any) => grade.id), visible: !isVisibleToStudents })}
+                          >
+                            {isVisibleToStudents ? 'Ocultar dos alunos' : 'Mostrar aos alunos'}
+                          </button>
+                          {isPending && (
+                            <button type="button" disabled={publishMutation.isPending} className="h-7 rounded-[4px] bg-green-700 px-2 text-[9px] font-medium text-white hover:bg-green-800 disabled:opacity-50" onClick={() => handlePublishClick(evaluation)}>Publicar</button>
+                          )}
+                          <button type="button" disabled={deleteMutation.isPending} className="h-7 rounded-[4px] border border-red-200 bg-white px-2 text-[9px] text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:bg-gray-800 dark:text-red-300" onClick={() => handleDeleteClick(evaluation)}>Excluir</button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </details>
             </div>
           ) : (
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-12 text-center">

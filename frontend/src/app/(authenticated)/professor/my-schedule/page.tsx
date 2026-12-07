@@ -13,6 +13,7 @@ import {
 import { useAuthStore } from '@/stores/authStore';
 import { classSchedulesService } from '@/services/class-schedules.service';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { DatePickerInput } from '@/components/ui/DatePickerInput';
 import { useTeacherClassSubjects } from '@/hooks/useTeacherClassSubjects';
 import { DAYS_OF_WEEK, getRelativeWeekDayPosition, getUniqueTimeSlots, sortByTime } from '@/lib/schedule-ui';
 import styles from '@/components/teacher-portal/TeacherPortalOverview.module.css';
@@ -181,7 +182,14 @@ export default function ProfessorMySchedulePage() {
             <button type="button" className={styles.iconButton} aria-label="Próxima semana" onClick={() => setSelectedDate((date) => shiftDate(date, 7))}>
               <ChevronRightIcon aria-hidden="true" />
             </button>
-            <input type="date" value={selectedDate} onChange={(event) => { if (event.target.value) setSelectedDate(event.target.value); }} aria-label="Filtrar por data" />
+            <DatePickerInput
+              type="date"
+              value={selectedDate}
+              onChange={(event) => { if (event.target.value) setSelectedDate(event.target.value); }}
+              aria-label="Filtrar por data"
+              leftIcon={null}
+              className="!h-[35px] !min-h-[35px] w-[174px] !px-2 text-xs"
+            />
           </div>
         </div>
 

@@ -4,7 +4,6 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeftIcon,
   CheckIcon,
   XMarkIcon,
   ClockIcon,
@@ -16,6 +15,7 @@ import {
   BookOpenIcon,
   UserGroupIcon,
   MagnifyingGlassIcon,
+  QuestionMarkCircleIcon,
 } from "@heroicons/react/24/outline";
 import { useAuthStore } from "@/stores/authStore";
 import { classesService } from "@/services/classes.service";
@@ -26,6 +26,7 @@ import {
 } from "@/services/class-schedules.service";
 import { AttendanceStatus } from "@/types/attendance.types";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
+import { DatePickerInput } from "@/components/ui/DatePickerInput";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { Input } from "@/components/ui/Input";
@@ -861,68 +862,67 @@ export default function AttendancePage() {
   return (
     <>
       <div className="p-0 sm:p-6">
-        {/* Header */}
-        <div className="mb-6">
-          <Button
-            variant="ghost"
-            onClick={() =>
-              requestNavigation(() => router.push("/professor/dashboard"))
-            }
-            leftIcon={<ArrowLeftIcon className="h-5 w-5" />}
-            className="mb-4"
+        <header className="mb-5 flex items-end justify-between gap-4">
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-primary-700 dark:text-primary-300">
+              Portal do professor
+            </span>
+            <h1 className="mt-1.5 text-[25px] font-semibold tracking-[-0.025em] text-gray-900 dark:text-white">
+              Frequência
+            </h1>
+            <p className="mt-1.5 text-[13px] leading-5 text-gray-600 dark:text-gray-400">
+              Registre a presença da turma e consulte lançamentos anteriores.
+            </p>
+          </div>
+          <a
+            href="https://docs.grafoseducacional.com.br/documentacao"
+            target="_blank"
+            rel="noreferrer"
+            className="hidden h-9 items-center gap-2 rounded-[5px] border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-600 transition-colors hover:border-primary-200 hover:bg-primary-50 sm:inline-flex dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
           >
-            Voltar
-          </Button>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-            Lançar Frequência
-          </h1>
-          <p className="text-gray-600 dark:text-gray-400">
-            Registre a presença dos alunos na aula
-          </p>
-        </div>
+            <QuestionMarkCircleIcon className="h-4 w-4" />
+            Ajuda
+          </a>
+        </header>
 
         {/* Tabs */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm mb-6">
-          <div className="flex border-b border-gray-200 dark:border-gray-700">
+        <section className="mb-3 overflow-hidden rounded-[5px] border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+          <div role="tablist" aria-label="Visualização de frequência" className="flex gap-[3px] border-b border-gray-200 bg-[#f7f8f9] p-1 dark:border-gray-700 dark:bg-gray-900">
             <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "register"}
               onClick={() => navigateToTab("register")}
-              className={`px-6 py-3 font-medium transition-colors ${
+              className={`min-h-[29px] rounded-[4px] px-[10px] text-[11px] font-medium transition-colors ${
                 activeTab === "register"
-                  ? "text-blue-600 border-b-2 border-blue-600"
-                  : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+                  ? "bg-white font-semibold text-primary-700 shadow-sm dark:bg-gray-800 dark:text-primary-300"
+                  : "text-gray-500 hover:bg-white hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
               }`}
             >
-              Registrar Frequência
+              Registrar frequência
             </button>
             <button
-              onClick={() => navigateToTab("schedule")}
-              className={`px-6 py-3 font-medium transition-colors ${
-                activeTab === "schedule"
-                  ? "text-blue-600 border-b-2 border-blue-600"
-                  : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
-              }`}
-            >
-              Grade de Horários
-            </button>
-            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "history"}
               onClick={() => navigateToTab("history")}
-              className={`px-6 py-3 font-medium transition-colors ${
+              className={`min-h-[29px] rounded-[4px] px-[10px] text-[11px] font-medium transition-colors ${
                 activeTab === "history"
-                  ? "text-blue-600 border-b-2 border-blue-600"
-                  : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+                  ? "bg-white font-semibold text-primary-700 shadow-sm dark:bg-gray-800 dark:text-primary-300"
+                  : "text-gray-500 hover:bg-white hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
               }`}
             >
               Histórico
             </button>
           </div>
-        </div>
+        </section>
 
         {/* Aba: Registrar Frequência */}
         {activeTab === "register" && (
           <>
             {/* Filters */}
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 mb-6">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="mb-3 rounded-[5px] border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800 [&_button[aria-haspopup=listbox]]:!h-[35px] [&_button[aria-haspopup=listbox]]:!px-3 [&_button[aria-haspopup=listbox]]:!text-[11px] [&_button[aria-haspopup=listbox]]:!shadow-none">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <Select
                   label="Turma"
                   value={selectedClassId}
@@ -957,11 +957,22 @@ export default function AttendancePage() {
                     })),
                   ]}
                 />
+                <label className="block space-y-1">
+                  <span className="block text-xs font-medium text-gray-600 dark:text-gray-300">Data da aula</span>
+                  <DatePickerInput
+                    type="date"
+                    value={selectedDate}
+                    onChange={(event) => { if (event.target.value) handleDateChange(event.target.value); }}
+                    aria-label="Data da aula"
+                    leftIcon={null}
+                    className="!h-[35px] !min-h-[35px] w-full !px-2 text-[11px]"
+                  />
+                </label>
               </div>
 
               {selectedClassSubjectId && (
-                <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
-                  <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-700/30">
+                <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  <div className="rounded-[5px] border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
                   <div className="mb-4 flex items-center justify-between gap-3">
                     <div>
                       <h3 className="font-semibold text-gray-900 dark:text-white">
@@ -1028,16 +1039,16 @@ export default function AttendancePage() {
                         </Button>
                       </div>
 
-                      <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
+                      <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium uppercase text-gray-500 dark:text-gray-400">
                         {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(
                           (day) => (
-                            <span key={day} className="py-2">
+                            <span key={day} className="py-1">
                               {day}
                             </span>
                           ),
                         )}
                       </div>
-                      <div className="grid grid-cols-7 gap-1">
+                      <div className="grid grid-cols-7 gap-0.5">
                         {calendarDays.map((day) => {
                           const date = formatInputDate(day);
                           const hasSchedule =
@@ -1057,7 +1068,7 @@ export default function AttendancePage() {
                               disabled={!isSelectable}
                               onClick={() => handleDateChange(date)}
                               aria-label={`${day.toLocaleDateString("pt-BR")}${hasSchedule ? ", há aula na grade" : ", sem aula na grade"}`}
-                              className={`relative flex min-h-11 flex-col items-center justify-center rounded-lg text-sm transition-colors ${
+                              className={`relative flex min-h-8 flex-col items-center justify-center rounded-[4px] text-xs transition-colors ${
                                 !isCurrentMonth
                                   ? "text-gray-300 dark:text-gray-600"
                                   : ""
@@ -1070,7 +1081,7 @@ export default function AttendancePage() {
                               <span>{day.getDate()}</span>
                               {isCurrentMonth && hasSchedule && hasPeriod && (
                                 <span
-                                  className={`mt-0.5 h-1.5 w-1.5 rounded-full ${isSelected && isSelectable ? "bg-white" : "bg-blue-600"}`}
+                                  className={`mt-0.5 h-1 w-1 rounded-full ${isSelected && isSelectable ? "bg-white" : "bg-blue-600"}`}
                                   aria-hidden="true"
                                 />
                               )}
@@ -1122,59 +1133,36 @@ export default function AttendancePage() {
                   )}
                   </div>
 
-                  <div className="rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
-                    <div className="mb-3">
-                      <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
-                        Resumo da frequência
-                      </h3>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        Acompanhe os registros da data selecionada.
-                      </p>
+                  <div className="rounded-[5px] border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
+                    <div className="mb-3 flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-primary-700 dark:text-primary-300">Registro da aula</p>
+                        <h3 className="mt-1 text-sm font-semibold capitalize text-gray-900 dark:text-white">
+                          {formatDateLocal(selectedDate)}
+                        </h3>
+                        <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
+                          {classOptions.find((item) => item.id === selectedClassId)?.name} · {subjectOptions.find((item) => item.id === selectedSubjectId)?.name}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-[4px] bg-gray-100 px-2 py-1 text-[9px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                        {hasUnsavedChanges ? "Em edição" : "Registro aberto"}
+                      </span>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="rounded-lg border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-gray-800">
-                        <div className="flex items-center gap-1.5">
-                          <CheckIcon className="h-4 w-4 text-green-600" />
-                          <span className="text-xs text-gray-600 dark:text-gray-400">
-                            Presentes
-                          </span>
-                        </div>
-                        <div className="mt-1 text-xl font-bold text-gray-900 dark:text-white">
-                          {stats.present}
-                        </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <div className="rounded-[5px] border border-gray-200 border-t-2 border-t-green-600 p-2 dark:border-gray-700">
+                        <span className="text-[10px] text-gray-500 dark:text-gray-400">Presentes</span>
+                        <strong className="mt-0.5 block text-lg font-semibold text-gray-900 dark:text-white">{stats.present}</strong>
+                        <small className="text-[9px] text-gray-400">Nesta aula</small>
                       </div>
-                      <div className="rounded-lg border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-gray-800">
-                        <div className="flex items-center gap-1.5">
-                          <XMarkIcon className="h-4 w-4 text-red-600" />
-                          <span className="text-xs text-gray-600 dark:text-gray-400">
-                            Ausentes
-                          </span>
-                        </div>
-                        <div className="mt-1 text-xl font-bold text-gray-900 dark:text-white">
-                          {stats.absent}
-                        </div>
+                      <div className="rounded-[5px] border border-gray-200 border-t-2 border-t-amber-500 p-2 dark:border-gray-700">
+                        <span className="text-[10px] text-gray-500 dark:text-gray-400">Ausentes</span>
+                        <strong className="mt-0.5 block text-lg font-semibold text-gray-900 dark:text-white">{stats.absent}</strong>
+                        <small className="text-[9px] text-gray-400">Nesta aula</small>
                       </div>
-                      <div className="rounded-lg border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-gray-800">
-                        <div className="flex items-center gap-1.5">
-                          <ClockIcon className="h-4 w-4 text-yellow-600" />
-                          <span className="text-xs text-gray-600 dark:text-gray-400">
-                            Atrasados
-                          </span>
-                        </div>
-                        <div className="mt-1 text-xl font-bold text-gray-900 dark:text-white">
-                          {stats.late}
-                        </div>
-                      </div>
-                      <div className="rounded-lg border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-gray-800">
-                        <div className="flex items-center gap-1.5">
-                          <DocumentCheckIcon className="h-4 w-4 text-blue-600" />
-                          <span className="text-xs text-gray-600 dark:text-gray-400">
-                            Justificados
-                          </span>
-                        </div>
-                        <div className="mt-1 text-xl font-bold text-gray-900 dark:text-white">
-                          {stats.excused}
-                        </div>
+                      <div className="rounded-[5px] border border-gray-200 border-t-2 border-t-primary-500 p-2 dark:border-gray-700">
+                        <span className="text-[10px] text-gray-500 dark:text-gray-400">Turma</span>
+                        <strong className="mt-0.5 block text-lg font-semibold text-gray-900 dark:text-white">{enrollments?.length ?? 0}</strong>
+                        <small className="text-[9px] text-gray-400">Alunos vinculados</small>
                       </div>
                     </div>
                   </div>
@@ -1221,8 +1209,8 @@ export default function AttendancePage() {
             ) : enrollments && enrollments.length > 0 ? (
               <>
                 {/* Actions */}
-                <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 mb-6">
-                  <div className="flex flex-col md:flex-row gap-4 items-center">
+                <div className="mb-2 rounded-[5px] border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-gray-800">
+                  <div className="flex flex-col items-center gap-2 md:flex-row">
                     <Input
                       placeholder="Buscar aluno por nome ou matrícula..."
                       value={searchTerm}
@@ -1252,153 +1240,81 @@ export default function AttendancePage() {
                 </div>
 
                 {/* Student List */}
-                <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden">
+                <div className="overflow-hidden rounded-[5px] border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className="bg-gray-50 text-left text-[11px] uppercase text-gray-500 dark:bg-gray-700/50 dark:text-gray-400">
-                        <tr>
-                          <th className="px-4 py-3 font-medium">Aluno</th>
-                          <th className="hidden px-4 py-3 font-medium md:table-cell">
-                            Matrícula
-                          </th>
-                          <th className="hidden px-4 py-3 font-medium md:table-cell">
-                            Status
-                          </th>
-                          <th className="hidden px-4 py-3 font-medium md:table-cell">
-                            Observações
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                        {filteredEnrollments &&
-                        filteredEnrollments.length > 0 ? (
-                          filteredEnrollments.map((enrollment) => {
-                            const status =
-                              attendanceData[enrollment.studentId]?.status;
-                            return (
-                              <tr
-                                key={enrollment.id}
-                                className="hover:bg-gray-50 dark:hover:bg-gray-700/30"
-                              >
-                                <td className="px-4 py-3">
-                                  <div className="flex min-w-0 items-center gap-3">
-                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-purple-500 text-xs font-semibold text-white">
-                                      {enrollment.student?.avatar ? (
-                                        <>
-                                          <img
-                                            src={enrollment.student.avatar}
-                                            alt={`Foto de ${enrollment.student.firstName} ${enrollment.student.lastName}`}
-                                            loading="lazy"
-                                            className="h-full w-full rounded-full object-cover"
-                                            onError={(event) => {
-                                              event.currentTarget.style.display =
-                                                "none";
-                                              event.currentTarget.nextElementSibling?.classList.remove(
-                                                "hidden",
-                                              );
-                                            }}
-                                          />
-                                          <span className="hidden">
-                                            {enrollment.student?.firstName?.[0]}
-                                            {enrollment.student?.lastName?.[0]}
-                                          </span>
-                                        </>
-                                      ) : (
-                                        <span>
-                                          {enrollment.student?.firstName?.[0]}
-                                          {enrollment.student?.lastName?.[0]}
-                                        </span>
-                                      )}
-                                    </div>
-                                    <div className="min-w-0">
-                                      <div className="truncate text-sm font-medium text-gray-900 dark:text-white">
-                                        {enrollment.student?.firstName}{" "}
-                                        {enrollment.student?.lastName}
-                                      </div>
-                                      <div className="mt-2 flex flex-wrap gap-1.5 md:hidden">
-                                        {Object.values(AttendanceStatus).map((s) => (
-                                          <button
-                                            key={s}
-                                            type="button"
-                                            onClick={() =>
-                                              handleStatusChange(enrollment.studentId, s)
-                                            }
-                                            className={`h-8 rounded-[5px] border px-2 text-[11px] font-medium transition-all ${
-                                              status === s
-                                                ? getStatusColor(s)
-                                                : "border-gray-200 bg-gray-100 text-gray-600 hover:border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-400"
-                                            }`}
-                                          >
-                                            {getStatusLabel(s)}
-                                          </button>
-                                        ))}
-                                      </div>
-                                    </div>
-                                  </div>
-                                </td>
-                                <td className="hidden px-4 py-3 text-gray-500 dark:text-gray-400 md:table-cell">
-                                  {enrollment.student?.registrationNumber || "Não informada"}
-                                </td>
-                                <td className="hidden px-4 py-3 md:table-cell">
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {Object.values(AttendanceStatus).map(
-                                      (s) => (
-                                        <button
-                                          key={s}
-                                          onClick={() =>
-                                            handleStatusChange(
-                                              enrollment.studentId,
-                                              s,
-                                            )
-                                          }
-                                          className={`h-8 rounded-[5px] border px-2 text-[11px] font-medium transition-all ${
-                                            status === s
-                                              ? getStatusColor(s)
-                                              : "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400 border-transparent hover:border-gray-300"
-                                          }`}
-                                        >
-                                          {getStatusLabel(s)}
-                                        </button>
-                                      ),
-                                    )}
-                                  </div>
-                                </td>
-                                <td className="hidden px-4 py-3 md:table-cell">
-                                  <Input
-                                    placeholder="Adicionar observação..."
-                                    value={
-                                      attendanceData[enrollment.studentId]
-                                        ?.notes || ""
-                                    }
-                                    onChange={(e) =>
-                                      handleNotesChange(
-                                        enrollment.studentId,
-                                        e.target.value,
-                                      )
-                                    }
-                                    className="h-8 text-xs"
-                                  />
-                                </td>
-                              </tr>
-                            );
-                          })
-                        ) : (
-                          <tr>
-                            <td
-                              colSpan={4}
-                              className="px-6 py-12 text-center text-gray-500 dark:text-gray-400"
-                            >
-                              Nenhum aluno encontrado com "{searchTerm}"
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
+                    <table className="w-full min-w-[780px] text-left text-xs">
+  <thead className="bg-gray-50 text-[10px] uppercase tracking-wide text-gray-500 dark:bg-gray-700/50 dark:text-gray-400">
+    <tr>
+      <th className="px-3 py-2.5 font-semibold">Aluno</th>
+      <th className="px-3 py-2.5 font-semibold">Status</th>
+      <th className="px-3 py-2.5 font-semibold">Marcar presença</th>
+      <th className="px-3 py-2.5 font-semibold">Observações</th>
+    </tr>
+  </thead>
+  <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+    {filteredEnrollments && filteredEnrollments.length > 0 ? (
+      filteredEnrollments.map((enrollment) => {
+        const status = attendanceData[enrollment.studentId]?.status;
+        return (
+          <tr key={enrollment.id} className="transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/30">
+            <td className="px-3 py-2.5">
+              <strong className="block truncate text-xs font-semibold text-gray-900 dark:text-white">
+                {enrollment.student?.firstName} {enrollment.student?.lastName}
+              </strong>
+              <small className="mt-0.5 block text-[10px] text-gray-500 dark:text-gray-400">
+                Matrícula ativa · {enrollment.student?.registrationNumber || "Não informada"}
+              </small>
+            </td>
+            <td className="px-3 py-2.5">
+              <span className={["inline-flex rounded-[4px] px-2 py-1 text-[10px] font-medium", status ? getStatusColor(status) : "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300"].join(" ")}>
+                {status ? getStatusLabel(status) : "Pendente"}
+              </span>
+            </td>
+            <td className="px-3 py-2.5">
+              <div className="flex flex-wrap gap-1">
+                {Object.values(AttendanceStatus).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => handleStatusChange(enrollment.studentId, option)}
+                    aria-pressed={status === option}
+                    className={[
+                      "h-7 rounded-[5px] border px-2 text-[10px] font-medium transition-colors",
+                      status === option
+                        ? getStatusColor(option)
+                        : "border-gray-200 bg-white text-gray-600 hover:border-primary-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300",
+                    ].join(" ")}
+                  >
+                    {getStatusLabel(option)}
+                  </button>
+                ))}
+              </div>
+            </td>
+            <td className="px-3 py-2.5">
+              <Input
+                placeholder="Adicionar observação..."
+                value={attendanceData[enrollment.studentId]?.notes || ""}
+                onChange={(event) => handleNotesChange(enrollment.studentId, event.target.value)}
+                className="h-8 text-xs"
+              />
+            </td>
+          </tr>
+        );
+      })
+    ) : (
+      <tr>
+        <td colSpan={4} className="px-6 py-10 text-center text-xs text-gray-500 dark:text-gray-400">
+          Nenhum aluno encontrado com "{searchTerm}"
+        </td>
+      </tr>
+    )}
+  </tbody>
+</table>
                   </div>
                 </div>
 
                 {/* Save Button */}
-                <div className="mt-6 flex justify-end gap-3">
+                <div className="mt-3 flex justify-end gap-2">
                   {saveMutation.isPending && (
                     <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 mr-auto">
                       <LoadingSpinner size="sm" />

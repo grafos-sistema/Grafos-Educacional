@@ -365,6 +365,7 @@ export default function ReportsPage() {
               size="sm"
               onClick={closePreview}
               leftIcon={<ArrowLeftIcon className="h-4 w-4" />}
+              className="h-9 !min-h-9 !rounded-[5px] px-3 py-0"
             >
               Voltar ao relatório
             </Button>
@@ -380,7 +381,7 @@ export default function ReportsPage() {
 
           <div className="flex flex-wrap items-center justify-end gap-2">
             <div
-              className="flex border border-[#e3e5e9] bg-gray-50 p-1 dark:border-gray-700 dark:bg-gray-800"
+              className="flex h-9 items-center rounded-[5px] border border-[#e3e5e9] bg-gray-50 p-1 dark:border-gray-700 dark:bg-gray-800"
               role="group"
               aria-label="Orientação da folha"
             >
@@ -396,7 +397,7 @@ export default function ReportsPage() {
                   aria-pressed={previewOrientation === value}
                   onClick={() => changePreviewOrientation(value)}
                   disabled={isPreparingPreview}
-                  className={`px-3 py-1.5 text-sm font-medium transition-colors ${previewOrientation === value ? "bg-white text-primary-700 shadow-sm dark:bg-gray-700 dark:text-primary-300" : "text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"}`}
+                  className={`inline-flex h-7 items-center rounded-[4px] px-3 text-sm font-medium transition-colors ${previewOrientation === value ? "bg-white text-primary-700 shadow-sm dark:bg-gray-700 dark:text-primary-300" : "text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"}`}
                 >
                   {label}
                 </button>
@@ -408,6 +409,7 @@ export default function ReportsPage() {
               onClick={printPreview}
               disabled={!previewUrl || isPreparingPreview}
               leftIcon={<PrinterIcon className="h-4 w-4" />}
+              className="h-9 !min-h-9 !rounded-[5px] px-3 py-0"
             >
               Imprimir
             </Button>
@@ -416,6 +418,7 @@ export default function ReportsPage() {
               onClick={downloadPreview}
               disabled={!previewUrl || isPreparingPreview}
               leftIcon={<ArrowDownTrayIcon className="h-4 w-4" />}
+              className="h-9 !min-h-9 !rounded-[5px] px-3 py-0"
             >
               Baixar PDF
             </Button>

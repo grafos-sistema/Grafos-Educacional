@@ -97,7 +97,7 @@ function BrandLogoUploadCard({
 }: BrandLogoUploadCardProps) {
   return (
     <div className="relative flex min-w-0 flex-1">
-      <label className="relative flex h-full min-h-[150px] w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed border-gray-300 bg-gray-50 text-center transition hover:border-primary-400 hover:bg-primary-50/40 dark:border-gray-600 dark:bg-gray-900/40 dark:hover:border-primary-600">
+      <label className="relative flex h-[168px] min-h-[168px] w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed border-gray-300 bg-gray-50 text-center transition hover:border-primary-400 hover:bg-primary-50/40 dark:border-gray-600 dark:bg-gray-900/40 dark:hover:border-primary-600">
         <input
           type="file"
           accept="image/png,image/jpeg,image/webp,image/svg+xml"
@@ -112,7 +112,7 @@ function BrandLogoUploadCard({
           <img
             src={preview}
             alt={label}
-            className={`h-full min-h-[150px] w-full ${imageFit === 'cover' ? 'object-cover' : 'object-contain px-4 py-3'}`}
+            className={`h-full min-h-0 w-full ${imageFit === 'cover' ? 'object-cover' : 'object-contain px-4 py-3'}`}
           />
         ) : (
           <span className="flex flex-col items-center gap-2 p-4">
@@ -1059,7 +1059,7 @@ export function InstitutionFormTabs({ form, institutionId }: InstitutionFormTabs
                           </div>
 
                           <div className="md:col-span-2">
-                            <div className="grid grid-cols-1 gap-4 md:h-[20vh] md:min-h-[150px] md:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                               <div className="flex min-w-0 flex-col">
                                 <p className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
                                   Logo própria da unidade
