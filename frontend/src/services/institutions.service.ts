@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import {
   Institution,
+  InstitutionUnit,
   CreateInstitutionDto,
   UpdateInstitutionDto,
   InstitutionFilterParams,
@@ -15,6 +16,26 @@ export interface PublicInstitution {
   city?: string;
   state?: string;
 }
+
+export type PublicMunicipalityUnit = Pick<
+  InstitutionUnit,
+  | 'id'
+  | 'name'
+  | 'displayName'
+  | 'slug'
+  | 'code'
+  | 'inepCode'
+  | 'type'
+  | 'city'
+  | 'state'
+  | 'address'
+  | 'numero'
+  | 'complemento'
+  | 'educationLevels'
+  | 'shifts'
+  | 'logo'
+  | 'bannerImage'
+>;
 
 const INSTITUTION_COLUMNS =
   'id, name, displayName, slug, cnpj, ibgeCode, email, phone, website, address, numero, complemento, city, state, country, zipCode, logo, semedLogo, academicSettings, brandPrimaryColor, brandSecondaryColor, isActive, createdAt, updatedAt';

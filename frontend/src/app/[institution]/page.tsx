@@ -1,21 +1,11 @@
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
 import { createClient } from '@supabase/supabase-js';
 import { getApiBaseUrl } from '@/lib/api-url';
-import InstitutionUnitSearch, {
-  type InstitutionUnitSummary,
-} from './InstitutionUnitSearch';
-import {
-  AcademicCapIcon,
-  ChartBarIcon,
-  ClockIcon,
-  UserGroupIcon,
-  ArrowRightIcon,
-  PhoneIcon,
-  EnvelopeIcon,
-  MapPinIcon
-} from '@heroicons/react/24/outline';
+import type { PublicMunicipalityUnit } from '@/services/institutions.service';
+import MunicipalInstitutionalPreview, {
+  type MunicipalityBrand,
+} from '../preview-municipio/MunicipalInstitutionalPreview';
 
 type Institution = {
   id: string;
@@ -60,22 +50,34 @@ async function getInstitution(slug: string): Promise<Institution | null> {
   }
 }
 
-async function getInstitutionUnits(slug: string): Promise<InstitutionUnitSummary[]> {
+async function getInstitutionUnits(
+  slug: string,
+): Promise<{ units: PublicMunicipalityUnit[]; error: boolean }> {
   const apiBaseUrl = getApiBaseUrl() || process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, '');
-  if (!apiBaseUrl) return [];
+  if (!apiBaseUrl) return { units: [], error: true };
 
   try {
     const response = await fetch(
       `${apiBaseUrl}/institutions/slug/${encodeURIComponent(slug)}/units`,
       { cache: 'no-store' },
     );
-    if (!response.ok) return [];
+    if (!response.ok) return { units: [], error: true };
 
-    const units = (await response.json()) as InstitutionUnitSummary[];
-    return Array.isArray(units) ? units : [];
+    const units = (await response.json()) as PublicMunicipalityUnit[];
+    return Array.isArray(units)
+      ? { units, error: false }
+      : { units: [], error: true };
   } catch {
-    return [];
+    return { units: [], error: true };
   }
+}
+
+function getMunicipalityShortName(institution: Institution) {
+  const nameWithoutPrefecture = (institution.displayName || institution.name)
+    .replace(/^Prefeitura(?: Municipal)? de\s+/i, '')
+    .trim();
+
+  return institution.city?.trim() || nameWithoutPrefecture || institution.name;
 }
 
 // Metadata dinâmica por instituição para SEO
@@ -145,7 +147,23 @@ export default async function InstitutionPage({ params }: { params: Promise<{ in
   }
 
   const institutionTitle = institution.displayName || institution.name;
-  const units = await getInstitutionUnits(institutionSlug);
+  const { units, error: schoolsError } = await getInstitutionUnits(institutionSlug);
+  const shortName = getMunicipalityShortName(institution);
+  const municipality: MunicipalityBrand = {
+    slug: institution.slug,
+    name: `Prefeitura de ${shortName}`,
+    shortName,
+    state: institution.state?.trim() || '',
+    departmentName: 'Secretaria Municipal de Educação',
+    logo: institution.logo || undefined,
+    semedLogo: institution.semedLogo || undefined,
+    contact: {},
+    colors: {
+      primary: '#155f83',
+      secondary: '#267d9b',
+      accent: '#e7b923',
+    },
+  };
 
   // Schema.org JSON-LD para SEO
   const organizationSchema = {
@@ -179,159 +197,11 @@ export default async function InstitutionPage({ params }: { params: Promise<{ in
         dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
       />
 
-      <div className="min-h-screen bg-gray-50">
-        {/* Hero Section */}
-        <header className="bg-gradient-to-r from-blue-600 to-blue-800 text-white">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-            <div className="text-center">
-              <div className="mb-6 flex items-center justify-center gap-4">
-                {institution.logo && (
-                  <img src={institution.logo} alt={`Logo de ${institutionTitle}`} className="h-24 max-w-[180px] object-contain" />
-                )}
-                {institution.semedLogo && (
-                  <img src={institution.semedLogo} alt="Logo da SEMED" className="h-20 max-w-[160px] object-contain" />
-                )}
-              </div>
-              <h1 className="text-4xl md:text-5xl font-bold mb-4">
-                {institutionTitle}
-              </h1>
-              <p className="text-xl text-blue-100 mb-8 max-w-2xl mx-auto">
-                {institution.description || 'Portal Educacional'}
-              </p>
-              <div className="flex gap-4 justify-center flex-wrap">
-                <Link
-                  href="#buscar-escola"
-                  className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-blue-700 bg-white hover:bg-blue-50 transition-colors"
-                >
-                  Encontrar minha escola
-                  <ArrowRightIcon className="ml-2 h-5 w-5" />
-                </Link>
-                <Link
-                  href="#sobre"
-                  className="inline-flex items-center px-6 py-3 border-2 border-white text-base font-medium rounded-md text-white hover:bg-blue-700 transition-colors"
-                >
-                  Saiba Mais
-                </Link>
-              </div>
-            </div>
-          </div>
-        </header>
-
-        <InstitutionUnitSearch municipalityName={institutionTitle} units={units} />
-
-        {/* Features Section */}
-        <section id="sobre" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-          <h2 className="text-3xl font-bold text-gray-900 text-center mb-12">
-            Portal do Aluno e Responsáveis
-          </h2>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
-            <div className="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition-shadow">
-              <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                <AcademicCapIcon className="h-6 w-6 text-blue-600" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Notas e Avaliações</h3>
-              <p className="text-gray-600">
-                Acompanhe o desempenho acadêmico em tempo real
-              </p>
-            </div>
-
-            <div className="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition-shadow">
-              <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                <ClockIcon className="h-6 w-6 text-green-600" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Frequência</h3>
-              <p className="text-gray-600">
-                Controle de presença diário atualizado
-              </p>
-            </div>
-
-            <div className="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition-shadow">
-              <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mb-4">
-                <ChartBarIcon className="h-6 w-6 text-purple-600" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Boletim Online</h3>
-              <p className="text-gray-600">
-                Acesse boletins e histórico escolar
-              </p>
-            </div>
-
-            <div className="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition-shadow">
-              <div className="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center mb-4">
-                <UserGroupIcon className="h-6 w-6 text-orange-600" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Comunicação</h3>
-              <p className="text-gray-600">
-                Notificações e avisos escolares
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Contact Section */}
-        <section className="bg-white border-t border-gray-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-            <h2 className="text-3xl font-bold text-gray-900 text-center mb-12">
-              Contato
-            </h2>
-
-            <div className="grid md:grid-cols-3 gap-8">
-              {institution.phone && (
-                <div className="flex items-start">
-                  <PhoneIcon className="h-6 w-6 text-blue-600 mt-1 mr-3" />
-                  <div>
-                    <h3 className="font-semibold text-gray-900 mb-1">Telefone</h3>
-                    <a href={`tel:${institution.phone}`} className="text-gray-600 hover:text-blue-600">
-                      {institution.phone}
-                    </a>
-                  </div>
-                </div>
-              )}
-
-              {institution.email && (
-                <div className="flex items-start">
-                  <EnvelopeIcon className="h-6 w-6 text-blue-600 mt-1 mr-3" />
-                  <div>
-                    <h3 className="font-semibold text-gray-900 mb-1">E-mail</h3>
-                    <a href={`mailto:${institution.email}`} className="text-gray-600 hover:text-blue-600">
-                      {institution.email}
-                    </a>
-                  </div>
-                </div>
-              )}
-
-              {institution.address && (
-                <div className="flex items-start">
-                  <MapPinIcon className="h-6 w-6 text-blue-600 mt-1 mr-3" />
-                  <div>
-                    <h3 className="font-semibold text-gray-900 mb-1">Endereço</h3>
-                    <p className="text-gray-600">
-                      {institution.address}
-                      {institution.city && institution.state && (
-                        <>, {institution.city} - {institution.state}</>
-                      )}
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* Footer */}
-        <footer className="bg-gray-900 text-white">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-            <div className="text-center">
-              <p className="text-gray-400">
-                © {new Date().getFullYear()} {institution.name}. Powered by{' '}
-                <a href="https://grafoseducacional.com.br" className="text-blue-400 hover:text-blue-300">
-                  Grafos Educação
-                </a>
-              </p>
-            </div>
-          </div>
-        </footer>
-      </div>
+      <MunicipalInstitutionalPreview
+        municipality={municipality}
+        schoolUnits={units}
+        schoolsError={schoolsError}
+      />
     </>
   );
 }
