@@ -80,6 +80,40 @@
     <div class="summary-card"><div class="summary-label">Frequência média</div><div class="summary-value">{{summary.attendanceRate}}%</div></div>
   </div>
 
+  {{#if isAll}}
+    <div class="section-title">Alunos e situação</div>
+    {{#if students.length}}
+      <table>
+        <thead><tr><th>Aluno</th><th>Matrícula</th><th>Turma(s)</th><th>Situação</th></tr></thead>
+        <tbody>{{#each students}}<tr><td class="student">{{name}}</td><td class="muted">{{registrationNumber}}</td><td>{{classes}}</td><td>Ativa</td></tr>{{/each}}</tbody>
+      </table>
+    {{else}}<div class="empty">Nenhum aluno encontrado para os filtros selecionados.</div>{{/if}}
+
+    <div class="section-title">Notas e avaliações</div>
+    {{#if grades.length}}
+      <table>
+        <thead><tr><th>Aluno</th><th>Matrícula</th><th class="center">VA1</th><th class="center">VA2</th><th class="center">VA3</th><th class="center">VA4</th><th class="center">2ª chamada</th><th class="center">Recuperação</th><th class="center">Final</th><th class="center">Média</th></tr></thead>
+        <tbody>{{#each grades}}<tr><td class="student">{{studentName}}</td><td class="muted">{{registrationNumber}}</td><td class="center">{{va1}}</td><td class="center">{{va2}}</td><td class="center">{{va3}}</td><td class="center">{{va4}}</td><td class="center">{{secondCall}}</td><td class="center">{{recovery}}</td><td class="center">{{final}}</td><td class="center"><strong>{{average}}</strong></td></tr>{{/each}}</tbody>
+      </table>
+    {{else}}<div class="empty">Nenhum lançamento de nota encontrado para os filtros selecionados.</div>{{/if}}
+
+    <div class="section-title">Frequência por aluno</div>
+    {{#if attendance.length}}
+      <table>
+        <thead><tr><th>Aluno</th><th class="center">Aulas</th><th class="center">Presentes</th><th class="center">Ausentes</th><th class="center">Atrasos</th><th class="center">Justificadas</th><th class="center">Frequência</th></tr></thead>
+        <tbody>{{#each attendance}}<tr><td class="student">{{studentName}}</td><td class="center">{{total}}</td><td class="center">{{present}}</td><td class="center">{{absent}}</td><td class="center">{{late}}</td><td class="center">{{excused}}</td><td class="center"><strong>{{attendanceRate}}%</strong></td></tr>{{/each}}</tbody>
+      </table>
+    {{else}}<div class="empty">Nenhum registro de frequência encontrado para os filtros selecionados.</div>{{/if}}
+  {{else}}
+  {{#if isStudents}}
+    <div class="section-title">Alunos e situação</div>
+    {{#if students.length}}
+      <table>
+        <thead><tr><th>Aluno</th><th>Matrícula</th><th>Turma(s)</th><th>Situação</th></tr></thead>
+        <tbody>{{#each students}}<tr><td class="student">{{name}}</td><td class="muted">{{registrationNumber}}</td><td>{{classes}}</td><td>Ativa</td></tr>{{/each}}</tbody>
+      </table>
+    {{else}}<div class="empty">Nenhum aluno encontrado para os filtros selecionados.</div>{{/if}}
+  {{else}}
   {{#if isGrades}}
     <div class="section-title">Desempenho dos alunos</div>
     {{#if grades.length}}
@@ -96,6 +130,8 @@
         <tbody>{{#each attendance}}<tr><td class="student">{{studentName}}</td><td class="center">{{total}}</td><td class="center">{{present}}</td><td class="center">{{absent}}</td><td class="center">{{late}}</td><td class="center">{{excused}}</td><td class="center"><strong>{{attendanceRate}}%</strong></td></tr>{{/each}}</tbody>
       </table>
     {{else}}<div class="empty">Nenhum registro de frequência encontrado para os filtros selecionados.</div>{{/if}}
+  {{/if}}
+  {{/if}}
   {{/if}}
 
   <div class="section-title">Alunos por turma</div>

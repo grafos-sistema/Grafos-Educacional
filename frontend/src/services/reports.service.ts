@@ -16,7 +16,7 @@ export interface ReportFilters {
   endDate?: string;
 }
 
-export type ReportTab = "grades" | "attendance";
+export type ReportTab = "students" | "grades" | "attendance" | "all";
 export type ReportOrientation = "portrait" | "landscape";
 
 export interface ReportClassSubject {
@@ -209,12 +209,18 @@ export const reportsService = {
     const bytes = Uint8Array.from(binary, (character) =>
       character.charCodeAt(0),
     );
+    const reportName: Record<ReportTab, string> = {
+      students: "alunos",
+      grades: "notas",
+      attendance: "frequencia",
+      all: "completo",
+    };
 
     return {
       blob: new Blob([bytes], { type: response.mimeType || "application/pdf" }),
       filename:
         response.filename ||
-        `relatorio-${filters.tab === "attendance" ? "frequencia" : "notas"}.pdf`,
+        `relatorio-${reportName[filters.tab]}.pdf`,
     };
   },
 };

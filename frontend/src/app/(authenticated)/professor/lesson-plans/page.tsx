@@ -1,19 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeftIcon,
-  BackspaceIcon,
-  CalendarDaysIcon,
-  CalendarIcon,
   CheckCircleIcon,
-  ClipboardDocumentListIcon,
-  ClockIcon,
+  ChevronRightIcon,
   DocumentDuplicateIcon,
   DocumentTextIcon,
-  EyeIcon,
   MagnifyingGlassIcon,
   PaperAirplaneIcon,
   PencilIcon,
@@ -34,7 +28,6 @@ import {
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
-import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -48,18 +41,7 @@ const statusLabels: Record<LessonPlanStatus, string> = {
   REJECTED: 'Rejeitado',
 };
 
-const statusColors: Record<
-  LessonPlanStatus,
-  'default' | 'success' | 'error' | 'warning' | 'info'
-> = {
-  DRAFT: 'default',
-  SUBMITTED: 'warning',
-  APPROVED: 'success',
-  REJECTED: 'error',
-};
-
 export default function LessonPlansPage() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
@@ -68,6 +50,7 @@ export default function LessonPlansPage() {
   const [selectedClassId, setSelectedClassId] = useState('');
   const [selectedClassSubjectId, setSelectedClassSubjectId] = useState('');
   const [selectedAcademicYearId, setSelectedAcademicYearId] = useState('');
+  const [selectedAcademicPeriodId, setSelectedAcademicPeriodId] = useState('');
   const [statusFilter, setStatusFilter] = useState<LessonPlanStatus | ''>('');
   const [searchTerm, setSearchTerm] = useState('');
   const [startDateFilter, setStartDateFilter] = useState('');
@@ -228,15 +211,24 @@ export default function LessonPlansPage() {
     ];
   }, [selectedClassId, teacherSubjects]);
 
-  const academicPeriodOptions = useMemo(
+  const academicYearOptions = useMemo(
     () => [
       { value: '', label: 'Todos os anos' },
       ...academicYears.map((year) => ({
         value: year.id,
-        label: year.name || String(year.year),
+        label: String(year.year),
       })),
     ],
     [academicYears],
+  );
+  const academicPeriodFilterOptions = useMemo(
+    () => [
+      { value: '', label: 'Todos os períodos' },
+      ...academicPeriods
+        .filter((period) => !selectedAcademicYearId || period.academicYearId === selectedAcademicYearId)
+        .map((period) => ({ value: period.id, label: period.name })),
+    ],
+    [academicPeriods, selectedAcademicYearId],
   );
 
   const { data: plansData, isLoading: loadingPlans } = useQuery({
@@ -274,6 +266,12 @@ export default function LessonPlansPage() {
         return false;
       if (selectedClassId && plan.classSubject?.class?.id !== selectedClassId)
         return false;
+      if (selectedAcademicPeriodId) {
+        const hasSelectedPeriod =
+          plan.academicPeriodId === selectedAcademicPeriodId ||
+          plan.periodPlans?.some((period) => period.academicPeriodId === selectedAcademicPeriodId);
+        if (!hasSelectedPeriod) return false;
+      }
       if (searchTerm.trim()) {
         const search = searchTerm.trim().toLowerCase();
         const haystack = [
@@ -322,7 +320,7 @@ export default function LessonPlansPage() {
 
       return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
     });
-  }, [plansData, searchTerm, selectedClassId, selectedClassSubjectId, sortBy]);
+  }, [plansData, searchTerm, selectedAcademicPeriodId, selectedClassId, selectedClassSubjectId, sortBy]);
 
   // Mutation para criar
   const createMutation = useMutation({
@@ -616,289 +614,85 @@ export default function LessonPlansPage() {
         cancelText="Cancelar"
       />
 
-      {/* Header */}
-      <div className="mb-6">
-        <Button
-          variant="ghost"
-          onClick={() => router.push('/professor/dashboard')}
-          leftIcon={<ArrowLeftIcon className="h-5 w-5" />}
-          className="mb-4"
-        >
-          Voltar
-        </Button>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-              Plano de Ensino
-            </h1>
-            <p className="text-gray-600 dark:text-gray-400">
-              Organize seus planos por turma, disciplina e ano letivo. O ano atual é selecionado automaticamente.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Button
-              onClick={handleNewPlan}
-              leftIcon={<PlusIcon className="h-5 w-5" />}
-            >
-              Novo plano de ensino
-            </Button>
-          </div>
+      <header className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary-700">Portal do professor</p>
+          <h1 className="mt-1 text-[25px] font-semibold tracking-[-0.025em] text-gray-900 dark:text-white">Plano de Ensino</h1>
+          <p className="mt-1 text-[13px] text-gray-600 dark:text-gray-400">Organize seus planos por ano letivo, turma, disciplina e período.</p>
         </div>
-      </div>
+        <a href="https://docs.grafoseducacional.com.br/documentacao" target="_blank" rel="noreferrer" className="hidden h-9 items-center rounded-[5px] border border-gray-200 bg-white px-3 text-xs font-medium text-gray-600 hover:bg-gray-50 sm:inline-flex dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">Ajuda</a>
+      </header>
 
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 mb-6">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Select
-            label="Turma"
-            value={selectedClassId}
-            onChange={(e) => {
-              setSelectedClassId(e.target.value);
-              setSelectedClassSubjectId('');
-            }}
-            options={classOptions}
-          />
-          <Select
-            label="Disciplina"
-            value={selectedClassSubjectId}
-            onChange={(e) => setSelectedClassSubjectId(e.target.value)}
-            options={subjectOptions}
-          />
-          <Select
-            label="Ano letivo"
-            value={selectedAcademicYearId}
-            onChange={(e) => setSelectedAcademicYearId(e.target.value)}
-            options={academicPeriodOptions}
-          />
-          <Select
-            label="Status"
-            value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(e.target.value as LessonPlanStatus | '')
-            }
-            options={[
-              { value: '', label: 'Todos os status' },
-              { value: LessonPlanStatus.DRAFT, label: 'Rascunho' },
-              {
-                value: LessonPlanStatus.SUBMITTED,
-                label: 'Aguardando Aprovação',
-              },
-              { value: LessonPlanStatus.APPROVED, label: 'Aprovado' },
-              { value: LessonPlanStatus.REJECTED, label: 'Rejeitado' },
-            ]}
-          />
-          <Input
-            label="Buscar por título"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Pesquisar plano, turma ou disciplina"
-            leftIcon={<MagnifyingGlassIcon className="h-5 w-5" />}
-          />
-          <Input
-            label="Data inicial"
-            type="date"
-            value={startDateFilter}
-            onChange={(e) => setStartDateFilter(e.target.value)}
-            leftIcon={<CalendarIcon className="h-5 w-5" />}
-          />
-          <Input
-            label="Data final"
-            type="date"
-            value={endDateFilter}
-            onChange={(e) => setEndDateFilter(e.target.value)}
-            leftIcon={<CalendarIcon className="h-5 w-5" />}
-          />
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
-            <Select
-              label="Ordenação"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-              options={[
-                { value: 'recentes', label: 'Atualizados recentemente' },
-                { value: 'pendentes', label: 'Pendentes primeiro' },
-                { value: 'inicio', label: 'Data de início' },
-                { value: 'titulo', label: 'Título A-Z' },
-              ]}
-            />
-            <Button
-              variant="secondary"
-              aria-label="Limpar filtros"
-              title="Limpar filtros"
-              className="!min-w-10 !px-0"
-              onClick={() => {
-                setStatusFilter('');
-                setSearchTerm('');
-                setStartDateFilter('');
-                setEndDateFilter('');
-                setSortBy('recentes');
-              }}
-            >
-              <BackspaceIcon className="h-5 w-5" aria-hidden="true" />
-              <span className="sr-only">Limpar filtros</span>
-            </Button>
-          </div>
+      <section className="mb-3 grid grid-cols-1 gap-3 rounded-[6px] border border-[#e3e5e9] bg-white p-[14px] dark:border-gray-700 dark:bg-gray-800 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="[&>div>span:first-child]:!mb-[5px] [&>div>span:first-child]:!text-[10px] [&>div>span:first-child]:!font-semibold">
+          <Select label="Ano letivo" value={selectedAcademicYearId} onChange={(event) => { setSelectedAcademicYearId(event.target.value); setSelectedAcademicPeriodId(''); }} className="!h-[35px] !px-[10px] [&>span:first-of-type]:!text-[11px]" options={academicYearOptions} />
         </div>
-      </div>
+        <div className="[&>div>span:first-child]:!mb-[5px] [&>div>span:first-child]:!text-[10px] [&>div>span:first-child]:!font-semibold">
+          <Select label="Turma" value={selectedClassId} onChange={(event) => { setSelectedClassId(event.target.value); setSelectedClassSubjectId(''); }} className="!h-[35px] !px-[10px] [&>span:first-of-type]:!text-[11px]" options={classOptions} />
+        </div>
+        <div className="[&>div>span:first-child]:!mb-[5px] [&>div>span:first-child]:!text-[10px] [&>div>span:first-child]:!font-semibold">
+          <Select label="Disciplina" value={selectedClassSubjectId} onChange={(event) => setSelectedClassSubjectId(event.target.value)} className="!h-[35px] !px-[10px] [&>span:first-of-type]:!text-[11px]" options={subjectOptions} />
+        </div>
+        <div className="[&>div>span:first-child]:!mb-[5px] [&>div>span:first-child]:!text-[10px] [&>div>span:first-child]:!font-semibold">
+          <Select label="Período" value={selectedAcademicPeriodId} onChange={(event) => setSelectedAcademicPeriodId(event.target.value)} className="!h-[35px] !px-[10px] [&>span:first-of-type]:!text-[11px]" options={academicPeriodFilterOptions} />
+        </div>
+        <div className="[&>div>span:first-child]:!mb-[5px] [&>div>span:first-child]:!text-[10px] [&>div>span:first-child]:!font-semibold">
+          <Input label="Buscar plano" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Título, turma ou disciplina" leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />} className="!h-[35px] !px-[10px] !text-[11px]" />
+        </div>
+        <div className="flex items-end">
+          <Button onClick={handleNewPlan} leftIcon={<PlusIcon className="h-4 w-4" />} className="h-[35px] w-full !px-3 !text-[11px]">Novo plano</Button>
+        </div>
+      </section>
 
-      {loadingSubjects ? (
-        <div className="flex justify-center py-12">
-          <LoadingSpinner size="lg" text="Carregando disciplinas..." />
-        </div>
-      ) : loadingPlans ? (
-        <div className="flex justify-center py-12">
-          <LoadingSpinner size="lg" text="Carregando planos..." />
+      {loadingSubjects || loadingPlans ? (
+        <div className="flex justify-center rounded-[6px] border border-[#e3e5e9] bg-white py-12 dark:border-gray-700 dark:bg-gray-800">
+          <LoadingSpinner size="lg" text={loadingSubjects ? 'Carregando disciplinas...' : 'Carregando planos...'} />
         </div>
       ) : teacherSubjects.length === 0 ? (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-12 text-center">
-          <DocumentTextIcon className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-            Nenhuma disciplina vinculada
-          </h3>
-          <p className="text-gray-500 dark:text-gray-400">
-            Você precisa ter uma disciplina vinculada para criar e organizar
-            seus planos de aula.
-          </p>
-        </div>
-      ) : plans && plans.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {plans.map((plan) => (
-            <div
-              key={plan.id}
-              className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 hover:shadow-md transition-shadow border border-gray-200 dark:border-gray-700"
-            >
-              <div className="flex items-start justify-between mb-3">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex-1 pr-2">
-                  {plan.title}
-                </h3>
-                <Badge variant={statusColors[plan.status]} size="sm">
-                  {statusLabels[plan.status]}
-                </Badge>
-              </div>
-
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-4 line-clamp-2">
-                {plan.description}
-              </p>
-
-              <div className="space-y-2 mb-4 text-xs text-gray-500 dark:text-gray-400">
-                <div className="flex items-center gap-2">
-                  <CalendarDaysIcon className="h-4 w-4" />
-                  <span>
-                    {new Date(plan.startDate).toLocaleDateString('pt-BR')} -{' '}
-                    {new Date(plan.endDate).toLocaleDateString('pt-BR')}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <ClipboardDocumentListIcon className="h-4 w-4" />
-                  <span>
-                    {plan.classSubject?.class?.name || 'Turma'} •{' '}
-                    {plan.classSubject?.subject?.name || 'Disciplina'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <ClockIcon className="h-4 w-4" />
-                  <span>
-                    Atualizado em{' '}
-                    {new Date(plan.updatedAt).toLocaleDateString('pt-BR')}
-                  </span>
-                </div>
-                <div className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                  {plan.academicYear?.name ||
-                    plan.academicYear?.year ||
-                    'Ano letivo'}
-                  {plan.academicPeriod?.name
-                    ? ` • ${plan.academicPeriod.name}`
-                    : ''}
-                  {!plan.academicPeriodId && plan.periodPlans?.length
-                    ? ` • ${plan.periodPlans.length} período(s) planejado(s)`
-                    : ''}
-                </div>
-              </div>
-
-              {plan.status === LessonPlanStatus.REJECTED &&
-                plan.rejectionReason && (
-                  <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
-                    <p className="text-xs text-red-700 dark:text-red-300">
-                      <strong>Motivo da rejeição:</strong>{' '}
-                      {plan.rejectionReason}
-                    </p>
-                  </div>
-                )}
-
-              <div className="flex gap-2">
-                <button
-                  onClick={() => handleView(plan)}
-                  className="flex-1 px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors flex items-center justify-center gap-2"
-                  title="Visualizar"
-                >
-                  <EyeIcon className="h-4 w-4" />
-                  Ver
-                </button>
-                {plan.academicPeriodId ? (
-                  <button
-                    onClick={() => handleDuplicate(plan)}
-                    className="flex-1 px-3 py-2 text-sm text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition-colors flex items-center justify-center gap-2"
-                    title="Duplicar"
-                  >
-                    <DocumentDuplicateIcon className="h-4 w-4" />
-                    Duplicar
-                  </button>
-                ) : null}
-                {(plan.status === LessonPlanStatus.DRAFT ||
-                  plan.status === LessonPlanStatus.REJECTED) && (
-                  <>
-                    <button
-                      onClick={() => handleEdit(plan)}
-                      className="flex-1 px-3 py-2 text-sm text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-lg transition-colors flex items-center justify-center gap-2"
-                      title="Editar"
-                    >
-                      <PencilIcon className="h-4 w-4" />
-                      Editar
-                    </button>
-                    <button
-                      onClick={() => {
-                        setSelectedPlan(plan);
-                        setShowSubmitDialog(true);
-                      }}
-                      className="flex-1 px-3 py-2 text-sm text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-900/20 rounded-lg transition-colors flex items-center justify-center gap-2"
-                      title="Submeter"
-                    >
-                      <PaperAirplaneIcon className="h-4 w-4" />
-                      Enviar
-                    </button>
-                  </>
-                )}
-                {plan.status === LessonPlanStatus.DRAFT && (
-                  <button
-                    onClick={() => {
-                      setSelectedPlan(plan);
-                      setShowDeleteDialog(true);
-                    }}
-                    className="px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
-                    title="Excluir"
-                  >
-                    <TrashIcon className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+        <section className="rounded-[6px] border border-[#e3e5e9] bg-white p-10 text-center dark:border-gray-700 dark:bg-gray-800">
+          <DocumentTextIcon className="mx-auto mb-3 h-9 w-9 text-gray-400" />
+          <h2 className="text-sm font-semibold text-gray-900 dark:text-white">Nenhuma disciplina vinculada</h2>
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Você precisa ter uma disciplina vinculada para criar e organizar seus planos.</p>
+        </section>
       ) : (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-12 text-center">
-          <DocumentTextIcon className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-            Nenhum plano encontrado
-          </h3>
-          <p className="text-gray-500 dark:text-gray-400 mb-4">
-            Ajuste os filtros ou comece criando um plano para a disciplina
-            selecionada.
-          </p>
-          <Button
-            onClick={handleNewPlan}
-            leftIcon={<PlusIcon className="h-5 w-5" />}
-          >
-            Criar Plano de Ensino
-          </Button>
-        </div>
+        <section className="overflow-hidden rounded-[6px] border border-[#e3e5e9] bg-white dark:border-gray-700 dark:bg-gray-800">
+          <div className="border-b border-[#e3e5e9] px-4 py-3 dark:border-gray-700">
+            <h2 className="text-sm font-semibold text-[#29384a] dark:text-white">Planos de ensino · {academicYears.find((year) => year.id === selectedAcademicYearId)?.year ?? new Date().getFullYear()}</h2>
+            <p className="mt-1 text-[10px] text-gray-500 dark:text-gray-400">Consulte versões, períodos e retornos da coordenação.</p>
+          </div>
+          {plans.length ? (
+            <div className="divide-y divide-[#e8ebef] px-4 dark:divide-gray-700">
+              {plans.map((plan) => {
+                const periodLabel = plan.academicPeriod?.name || (plan.periodPlans?.length ? `${plan.periodPlans.length} período(s)` : 'Anual');
+                const statusLabel = plan.status === LessonPlanStatus.SUBMITTED ? 'Em revisão' : statusLabels[plan.status];
+                return (
+                  <article key={plan.id} className="group flex min-h-[68px] items-center gap-3 py-3">
+                    <DocumentTextIcon className="h-[19px] w-[19px] shrink-0 text-gray-500" aria-hidden="true" />
+                    <button type="button" onClick={() => handleView(plan)} className="min-w-0 flex-1 text-left">
+                      <strong className="block truncate text-[11px] font-semibold text-[#29384a] hover:text-primary-700 dark:text-white">{plan.title}</strong>
+                      <span className="mt-1 block truncate text-[9px] text-gray-500 dark:text-gray-400">{plan.classSubject?.class?.name || 'Turma'} · {plan.classSubject?.subject?.name || 'Disciplina'} · {periodLabel} · Atualizado em {new Date(plan.updatedAt).toLocaleDateString('pt-BR')}</span>
+                    </button>
+                    <span className={`hidden rounded-[4px] px-2 py-1 text-[9px] font-medium sm:inline-flex ${plan.status === LessonPlanStatus.APPROVED ? 'bg-green-50 text-green-800 dark:bg-green-900/30 dark:text-green-200' : plan.status === LessonPlanStatus.SUBMITTED ? 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200' : plan.status === LessonPlanStatus.REJECTED ? 'bg-red-50 text-red-800 dark:bg-red-900/30 dark:text-red-200' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>{statusLabel}</span>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {plan.academicPeriodId ? <button type="button" aria-label={`Duplicar ${plan.title}`} title="Duplicar" onClick={() => handleDuplicate(plan)} className="rounded-[4px] p-1.5 text-gray-500 hover:bg-gray-100 hover:text-primary-700 dark:hover:bg-gray-700"><DocumentDuplicateIcon className="h-4 w-4" /></button> : null}
+                      {(plan.status === LessonPlanStatus.DRAFT || plan.status === LessonPlanStatus.REJECTED) ? <button type="button" aria-label={`Editar ${plan.title}`} title="Editar" onClick={() => handleEdit(plan)} className="rounded-[4px] p-1.5 text-gray-500 hover:bg-gray-100 hover:text-primary-700 dark:hover:bg-gray-700"><PencilIcon className="h-4 w-4" /></button> : null}
+                      {(plan.status === LessonPlanStatus.DRAFT || plan.status === LessonPlanStatus.REJECTED) ? <button type="button" aria-label={`Enviar ${plan.title} para aprovação`} title="Enviar para aprovação" onClick={() => { setSelectedPlan(plan); setShowSubmitDialog(true); }} className="rounded-[4px] p-1.5 text-gray-500 hover:bg-gray-100 hover:text-primary-700 dark:hover:bg-gray-700"><PaperAirplaneIcon className="h-4 w-4" /></button> : null}
+                      {plan.status === LessonPlanStatus.DRAFT ? <button type="button" aria-label={`Excluir ${plan.title}`} title="Excluir" onClick={() => { setSelectedPlan(plan); setShowDeleteDialog(true); }} className="rounded-[4px] p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-900/20"><TrashIcon className="h-4 w-4" /></button> : null}
+                      <button type="button" aria-label={`Abrir ${plan.title}`} title="Abrir plano" onClick={() => handleView(plan)} className="rounded-[4px] border border-[#e3e5e9] p-1.5 text-gray-500 hover:border-primary-300 hover:text-primary-700 dark:border-gray-700 dark:hover:border-primary-700"><ChevronRightIcon className="h-4 w-4" /></button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="px-5 py-10 text-center">
+              <DocumentTextIcon className="mx-auto mb-3 h-9 w-9 text-gray-400" />
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Nenhum plano encontrado</h3>
+              <p className="mx-auto mt-1 max-w-lg text-xs text-gray-500 dark:text-gray-400">Ajuste os filtros ou crie um plano para a disciplina selecionada.</p>
+              <Button onClick={handleNewPlan} leftIcon={<PlusIcon className="h-4 w-4" />} className="mt-4 !text-xs">Criar plano de ensino</Button>
+            </div>
+          )}
+        </section>
       )}
 
       {/* Modal de Formulário */}

@@ -89,6 +89,14 @@ export default function QuestionBankPage() {
     queryKey: ['public-questions', filters],
     queryFn: () => questionsService.findPublic(filters),
   });
+  const { data: questionStats } = useQuery({
+    queryKey: ['public-question-count'],
+    queryFn: () => questionsService.findPublic({ page: 1, limit: 1 }),
+  });
+  const { data: multipleChoiceQuestions } = useQuery({
+    queryKey: ['public-multiple-choice-question-count'],
+    queryFn: () => questionsService.findPublic({ type: QuestionType.MULTIPLE_CHOICE, page: 1, limit: 1 }),
+  });
 
   const handlePreview = (question: Question) => {
     setSelectedQuestion(question);
@@ -134,283 +142,123 @@ export default function QuestionBankPage() {
 
   const questions = questionsData?.data || [];
   const totalPages = questionsData?.meta?.totalPages || 1;
+  const availableSeries = Array.from(new Set(
+    questions.flatMap((question) => question.tags ?? []).filter((tag) => /^\d{1,2}[º°o]?\s*(ano|série)/i.test(tag.trim())),
+  )).sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+  const selectedSubjectName = subjectsData?.data?.find((subject) => subject.id === filters.subjectId)?.name;
 
   return (
     <>
 
-      {/* Header */}
-      <div className="mb-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-              Banco de Questões
-            </h1>
-            <p className="text-gray-600 dark:text-gray-400">
-              Busque e selecione questões para suas atividades
-            </p>
-          </div>
-          <div className="flex gap-3">
-            <Button
-              variant="secondary"
-              onClick={() => setShowFilters(!showFilters)}
-              leftIcon={<FunnelIcon className="h-5 w-5" />}
-            >
-              Filtros
-            </Button>
-            {selectedQuestions.size > 0 && (
-              <>
-                <Button
-                  variant="secondary"
-                  onClick={handleClearSelection}
-                >
-                  Limpar ({selectedQuestions.size})
-                </Button>
-                <Button
-                  onClick={handleCreateWorksheet}
-                  leftIcon={<CheckCircleIcon className="h-5 w-5" />}
-                >
-                  Criar Atividade ({selectedQuestions.size})
-                </Button>
-              </>
-            )}
-          </div>
+      <header className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary-700">Portal do professor</p>
+          <h1 className="mt-1 text-[25px] font-semibold tracking-[-0.025em] text-gray-900 dark:text-white">Banco de Questões</h1>
+          <p className="mt-1 text-[13px] text-gray-600 dark:text-gray-400">Localize questões e monte atividades a partir do acervo disponível.</p>
         </div>
+        <Button variant="secondary" size="sm" onClick={() => setShowFilters((open) => !open)} leftIcon={<FunnelIcon className="h-4 w-4" />} className="h-9 !text-xs">Filtros avançados</Button>
+      </header>
+
+      <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {[
+          { label: 'Questões cadastradas', value: questionStats?.meta?.total ?? '—', helper: 'No acervo disponível', accent: 'border-t-primary-600' },
+          { label: 'Múltipla escolha', value: multipleChoiceQuestions?.meta?.total ?? '—', helper: 'Formato disponível', accent: 'border-t-blue-600' },
+          { label: 'Disciplinas', value: subjectsData?.meta?.total ?? subjectsData?.data?.length ?? 0, helper: 'Disponíveis no seu perfil', accent: 'border-t-amber-500' },
+        ].map((stat) => (
+          <section key={stat.label} className={`grid min-h-[82px] content-center gap-1 rounded-[6px] border border-[#e3e5e9] border-t-2 ${stat.accent} bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-800`}>
+            <span className="text-[10px] text-gray-500 dark:text-gray-400">{stat.label}</span>
+            <strong className="text-[21px] font-semibold leading-tight text-[#26364a] dark:text-white">{stat.value}</strong>
+            <small className="text-[9px] text-gray-500 dark:text-gray-400">{stat.helper}</small>
+          </section>
+        ))}
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4">
-          <div className="text-2xl font-bold text-gray-900 dark:text-white">
-            {questionsData?.meta?.total || 0}
-          </div>
-          <div className="text-sm text-gray-600 dark:text-gray-400">Questões disponíveis</div>
+      <section className="mb-3 grid grid-cols-1 items-end gap-3 rounded-[6px] border border-[#e3e5e9] bg-white p-[13px] dark:border-gray-700 dark:bg-gray-800 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="[&>div>span:first-child]:!mb-[5px] [&>div>span:first-child]:!text-[10px] [&>div>span:first-child]:!font-semibold">
+          <Select label="Disciplina" value={filters.subjectId || ''} onChange={(event) => setFilters({ ...filters, subjectId: event.target.value || undefined, page: 1 })} className="!h-[35px] !px-[10px] [&>span:first-of-type]:!text-[11px]" options={[{ value: '', label: 'Todas as disciplinas' }, ...(subjectsData?.data.map((subject) => ({ value: subject.id, label: subject.name })) || [])]} />
         </div>
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4">
-          <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-            {selectedQuestions.size}
-          </div>
-          <div className="text-sm text-gray-600 dark:text-gray-400">Selecionadas</div>
+        <div className="[&>div>span:first-child]:!mb-[5px] [&>div>span:first-child]:!text-[10px] [&>div>span:first-child]:!font-semibold">
+          <Select label="Ano/Série" value={filters.tags || ''} onChange={(event) => setFilters({ ...filters, tags: event.target.value || undefined, page: 1 })} className="!h-[35px] !px-[10px] [&>span:first-of-type]:!text-[11px]" options={[{ value: '', label: 'Todas as séries' }, ...availableSeries.map((tag) => ({ value: tag, label: tag }))]} />
         </div>
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4">
-          <div className="text-2xl font-bold text-green-600 dark:text-green-400">
-            {questions.filter(q => q.difficulty === DifficultyLevel.EASY).length}
-          </div>
-          <div className="text-sm text-gray-600 dark:text-gray-400">Questões fáceis</div>
+        <div className="[&>div>span:first-child]:!mb-[5px] [&>div>span:first-child]:!text-[10px] [&>div>span:first-child]:!font-semibold">
+          <Select label="Dificuldade" value={filters.difficulty || ''} onChange={(event) => setFilters({ ...filters, difficulty: (event.target.value as DifficultyLevel) || undefined, page: 1 })} className="!h-[35px] !px-[10px] [&>span:first-of-type]:!text-[11px]" options={[{ value: '', label: 'Todas' }, ...Object.values(DifficultyLevel).map((difficulty) => ({ value: difficulty, label: DIFFICULTY_LABELS[difficulty] }))]} />
         </div>
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4">
-          <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">
-            {categoriesData?.data?.length || 0}
-          </div>
-          <div className="text-sm text-gray-600 dark:text-gray-400">Categorias</div>
+        <div className="[&>div>span:first-child]:!mb-[5px] [&>div>span:first-child]:!text-[10px] [&>div>span:first-child]:!font-semibold">
+          <Input label="Buscar no enunciado" value={filters.search || ''} onChange={(event) => setFilters({ ...filters, search: event.target.value, page: 1 })} placeholder="Digite um tema ou trecho" leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />} className="!h-[35px] !px-[10px] !text-[11px]" />
         </div>
-      </div>
+        <div className="flex gap-2">
+          {selectedQuestions.size > 0 ? (
+            <>
+              <Button variant="secondary" onClick={handleClearSelection} className="h-[35px] flex-1 !px-2 !text-[10px]">Limpar {selectedQuestions.size}</Button>
+              <Button onClick={handleCreateWorksheet} leftIcon={<CheckCircleIcon className="h-4 w-4" />} className="h-[35px] flex-1 !px-2 !text-[10px]">Criar atividade</Button>
+            </>
+          ) : <span className="flex h-[35px] items-center text-[10px] text-gray-500 dark:text-gray-400">Selecione questões para montar uma atividade</span>}
+        </div>
+      </section>
 
-      {/* Filtros */}
       {showFilters && (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 mb-6">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <Input
-              placeholder="Buscar por título ou enunciado..."
-              value={filters.search || ''}
-              onChange={(e) => setFilters({ ...filters, search: e.target.value, page: 1 })}
-              leftIcon={<MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />}
-            />
-
-            <Select
-              label="Tipo"
-              value={filters.type || ''}
-              onChange={(e) => setFilters({ ...filters, type: e.target.value as QuestionType || undefined, page: 1 })}
-              options={[
-                { value: '', label: 'Todos os tipos' },
-                ...Object.values(QuestionType).map((type) => ({
-                  value: type,
-                  label: TYPE_LABELS[type],
-                })),
-              ]}
-            />
-
-            <Select
-              label="Dificuldade"
-              value={filters.difficulty || ''}
-              onChange={(e) => setFilters({ ...filters, difficulty: e.target.value as DifficultyLevel || undefined, page: 1 })}
-              options={[
-                { value: '', label: 'Todas dificuldades' },
-                ...Object.values(DifficultyLevel).map((difficulty) => ({
-                  value: difficulty,
-                  label: DIFFICULTY_LABELS[difficulty],
-                })),
-              ]}
-            />
-
-            <Select
-              label="Categoria"
-              value={filters.categoryId || ''}
-              onChange={(e) => setFilters({ ...filters, categoryId: e.target.value || undefined, page: 1 })}
-              options={[
-                { value: '', label: 'Todas categorias' },
-                ...(categoriesData?.data.map((category) => ({
-                  value: category.id,
-                  label: category.name,
-                })) || []),
-              ]}
-            />
-
-            <Select
-              label="Disciplina"
-              value={filters.subjectId || ''}
-              onChange={(e) => setFilters({ ...filters, subjectId: e.target.value || undefined, page: 1 })}
-              options={[
-                { value: '', label: 'Todas disciplinas' },
-                ...(subjectsData?.data.map((subject) => ({
-                  value: subject.id,
-                  label: subject.name,
-                })) || []),
-              ]}
-            />
+        <section className="mb-3 grid grid-cols-1 gap-3 rounded-[6px] border border-[#e3e5e9] bg-white p-[13px] dark:border-gray-700 dark:bg-gray-800 sm:grid-cols-2">
+          <div className="[&>div>span:first-child]:!mb-[5px] [&>div>span:first-child]:!text-[10px] [&>div>span:first-child]:!font-semibold">
+            <Select label="Tipo de questão" value={filters.type || ''} onChange={(event) => setFilters({ ...filters, type: (event.target.value as QuestionType) || undefined, page: 1 })} className="!h-[35px] !px-[10px] [&>span:first-of-type]:!text-[11px]" options={[{ value: '', label: 'Todos os tipos' }, ...Object.values(QuestionType).map((type) => ({ value: type, label: TYPE_LABELS[type] }))]} />
           </div>
-        </div>
+          <div className="[&>div>span:first-child]:!mb-[5px] [&>div>span:first-child]:!text-[10px] [&>div>span:first-child]:!font-semibold">
+            <Select label="Categoria" value={filters.categoryId || ''} onChange={(event) => setFilters({ ...filters, categoryId: event.target.value || undefined, page: 1 })} className="!h-[35px] !px-[10px] [&>span:first-of-type]:!text-[11px]" options={[{ value: '', label: 'Todas as categorias' }, ...(categoriesData?.data.map((category) => ({ value: category.id, label: category.name })) || [])]} />
+          </div>
+        </section>
       )}
 
-      {/* Lista de Questões */}
       {isLoading ? (
-        <div className="flex justify-center py-12">
-          <LoadingSpinner size="lg" text="Carregando questões..." />
-        </div>
+        <div className="flex justify-center rounded-[6px] border border-[#e3e5e9] bg-white py-12 dark:border-gray-700 dark:bg-gray-800"><LoadingSpinner size="lg" text="Carregando questões..." /></div>
       ) : questions.length === 0 ? (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-12 text-center">
-          <DocumentTextIcon className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-            Nenhuma questão encontrada
-          </h3>
-          <p className="text-gray-500 dark:text-gray-400 mb-4">
-            {filters.search || filters.type || filters.difficulty || filters.categoryId || filters.subjectId
-              ? 'Tente ajustar os filtros de busca'
-              : 'Não há questões públicas disponíveis no momento'}
-          </p>
-        </div>
+        <section className="rounded-[6px] border border-[#e3e5e9] bg-white p-10 text-center dark:border-gray-700 dark:bg-gray-800">
+          <DocumentTextIcon className="mx-auto mb-3 h-9 w-9 text-gray-400" />
+          <h2 className="text-sm font-semibold text-gray-900 dark:text-white">Nenhuma questão encontrada</h2>
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{filters.search || filters.type || filters.difficulty || filters.categoryId || filters.subjectId || filters.tags ? 'Ajuste os filtros para ampliar a busca.' : 'Não há questões públicas disponíveis no momento.'}</p>
+        </section>
       ) : (
-        <>
-          <div className="space-y-4 mb-6">
+        <section className="overflow-hidden rounded-[6px] border border-[#e3e5e9] bg-white dark:border-gray-700 dark:bg-gray-800">
+          <header className="border-b border-[#e3e5e9] px-4 py-3 dark:border-gray-700">
+            <h2 className="text-sm font-semibold text-[#29384a] dark:text-white">Questões de {selectedSubjectName || 'todas as disciplinas'}</h2>
+            <p className="mt-1 text-[10px] text-gray-500 dark:text-gray-400">Enunciado, série, tipo e dificuldade de cada item do acervo.</p>
+          </header>
+          <div className="space-y-2.5 p-3">
             {questions.map((question) => {
               const isSelected = selectedQuestions.has(question.id);
+              const seriesTag = question.tags?.find((tag) => /^\d{1,2}[º°o]?\s*(ano|série)/i.test(tag.trim()));
               return (
-                <div
-                  key={question.id}
-                  className={`bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 hover:shadow-md transition-all cursor-pointer border-2 ${
-                    isSelected
-                      ? 'border-blue-500 dark:border-blue-400'
-                      : 'border-transparent'
-                  }`}
-                  onClick={() => toggleSelection(question.id)}
-                >
-                  <div className="flex items-start justify-between mb-3">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        {isSelected && (
-                          <CheckCircleIcon className="h-6 w-6 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-                        )}
-                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                          {question.title}
-                        </h3>
-                        <Badge variant={DIFFICULTY_COLORS[question.difficulty]} size="sm">
-                          {DIFFICULTY_LABELS[question.difficulty]}
-                        </Badge>
-                        <Badge variant="info" size="sm">
-                          {TYPE_LABELS[question.type]}
-                        </Badge>
-                      </div>
-                      <p className="text-sm text-gray-600 dark:text-gray-400 mb-3 line-clamp-2">
-                        {question.statement}
-                      </p>
-                      <div className="flex items-center gap-3 text-sm flex-wrap">
-                        <span className="text-gray-500 dark:text-gray-400">
-                          {question.points} {question.points === 1 ? 'ponto' : 'pontos'}
-                        </span>
-                        {question.category && (
-                          <Badge variant="default" size="sm">
-                            {question.category.name}
-                          </Badge>
-                        )}
-                        {question.subject && (
-                          <Badge variant="default" size="sm">
-                            {question.subject.name}
-                          </Badge>
-                        )}
-                        {question.tags && question.tags.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {question.tags.slice(0, 3).map((tag, index) => (
-                              <span
-                                key={index}
-                                className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300"
-                              >
-                                #{tag}
-                              </span>
-                            ))}
-                            {question.tags.length > 3 && (
-                              <span className="text-xs text-gray-500">
-                                +{question.tags.length - 3}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
+                <article key={question.id} className={`rounded-[5px] border px-3.5 py-3 transition-colors ${isSelected ? 'border-primary-400 bg-primary-50/40 dark:border-primary-600 dark:bg-primary-900/10' : 'border-[#e3e5e9] hover:border-[#c7d0da] dark:border-gray-700 dark:hover:border-gray-600'}`}>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-[3px] bg-gray-100 px-1.5 py-1 text-[9px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">Q{question.id.slice(0, 4).toUpperCase()}</span>
+                    {seriesTag ? <span className="rounded-[3px] bg-gray-100 px-1.5 py-1 text-[9px] text-gray-600 dark:bg-gray-700 dark:text-gray-300">{seriesTag}</span> : null}
+                    <Badge variant={DIFFICULTY_COLORS[question.difficulty]} size="sm">{DIFFICULTY_LABELS[question.difficulty]}</Badge>
+                    <Badge variant="info" size="sm">{TYPE_LABELS[question.type]}</Badge>
+                    {question.subject?.name ? <span className="text-[9px] text-gray-500 dark:text-gray-400">{question.subject.name}</span> : null}
                   </div>
-
-                  <div className="flex gap-2">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handlePreview(question);
-                      }}
-                      className="flex-1 px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors flex items-center justify-center gap-2"
-                    >
-                      <EyeIcon className="h-4 w-4" />
-                      Visualizar
-                    </button>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleSelection(question.id);
-                      }}
-                      className={`flex-1 px-3 py-2 text-sm rounded-lg transition-colors flex items-center justify-center gap-2 ${
-                        isSelected
-                          ? 'text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20'
-                          : 'text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20'
-                      }`}
-                    >
-                      <CheckCircleIcon className="h-4 w-4" />
-                      {isSelected ? 'Remover' : 'Selecionar'}
+                  <h3 className="mt-2 text-[12px] font-semibold text-[#26364a] dark:text-white">{question.title}</h3>
+                  <p className="mt-1 line-clamp-2 text-[11px] leading-[1.5] text-gray-600 dark:text-gray-400">{question.statement}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-gray-500 dark:text-gray-400">
+                    <span>{question.points} {question.points === 1 ? 'ponto' : 'pontos'}</span>
+                    {question.category?.name ? <span>· {question.category.name}</span> : null}
+                    {question.tags?.filter((tag) => tag !== seriesTag).slice(0, 2).map((tag) => <span key={tag}>· {tag}</span>)}
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#edf0f2] pt-2.5 dark:border-gray-700">
+                    <Button variant="secondary" size="sm" onClick={() => handlePreview(question)} leftIcon={<EyeIcon className="h-4 w-4" />} className="!h-8 !text-[10px]">Visualizar</Button>
+                    <button type="button" onClick={() => toggleSelection(question.id)} className={`inline-flex h-8 items-center gap-1.5 rounded-[5px] px-2.5 text-[10px] font-semibold transition-colors ${isSelected ? 'text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-900/20' : 'text-primary-700 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-primary-900/20'}`}>
+                      <CheckCircleIcon className="h-4 w-4" />{isSelected ? 'Remover da atividade' : 'Selecionar para atividade'}
                     </button>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
-
-          {/* Paginação */}
           {totalPages > 1 && (
-            <div className="flex justify-center gap-2">
-              <Button
-                variant="secondary"
-                onClick={() => setFilters({ ...filters, page: (filters.page || 1) - 1 })}
-                disabled={filters.page === 1}
-              >
-                Anterior
-              </Button>
-              <div className="flex items-center px-4 text-sm text-gray-600 dark:text-gray-400">
-                Página {filters.page} de {totalPages}
-              </div>
-              <Button
-                variant="secondary"
-                onClick={() => setFilters({ ...filters, page: (filters.page || 1) + 1 })}
-                disabled={filters.page === totalPages}
-              >
-                Próxima
-              </Button>
-            </div>
+            <footer className="flex items-center justify-center gap-2 border-t border-[#e3e5e9] px-4 py-3 dark:border-gray-700">
+              <Button variant="secondary" size="sm" onClick={() => setFilters({ ...filters, page: (filters.page || 1) - 1 })} disabled={filters.page === 1}>Anterior</Button>
+              <span className="px-3 text-[10px] text-gray-600 dark:text-gray-400">Página {filters.page} de {totalPages}</span>
+              <Button variant="secondary" size="sm" onClick={() => setFilters({ ...filters, page: (filters.page || 1) + 1 })} disabled={filters.page === totalPages}>Próxima</Button>
+            </footer>
           )}
-        </>
+        </section>
       )}
 
       {/* Modal de Preview */}

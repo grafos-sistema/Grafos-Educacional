@@ -449,6 +449,7 @@ export default function CommunicationPage() {
   const currentRole = user?.activeProfile || user?.role;
   if (currentRole === UserRole.STUDENT) return <StudentCommunication />;
   if (currentRole === UserRole.PARENT) return <ResponsibleCommunicationPage />;
+  if (currentRole === UserRole.TEACHER) return <StudentCommunication canCreateAnnouncements />;
   return <CommunicationManagementPage />;
 }
 

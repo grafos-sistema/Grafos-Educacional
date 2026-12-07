@@ -1366,7 +1366,7 @@ export default function GradesPage() {
             )}
           </div>
           {composition?.status === 'APPROVED' ? (
-            <div className="flex flex-wrap items-center gap-[5px]">
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-[5px]">
               {activeAssessmentSlots.map((slot) => (
                 <span key={slot} className="rounded-[4px] border border-green-100 bg-green-50 px-[7px] py-[5px] text-[9px] font-medium text-green-800 dark:border-green-900 dark:bg-green-900/30 dark:text-green-200">
                   {slot} · {compositionWeightForSlot(composition, slot)}%
@@ -1377,11 +1377,6 @@ export default function GradesPage() {
           {!loadingComposition && composition?.status !== 'APPROVED' && composition?.status !== 'PENDING_APPROVAL' && selectedPeriodId ? (
             <Button size="sm" onClick={() => setShowCompositionModal(true)}>
               {composition?.status === 'CHANGES_REQUESTED' ? 'Reenviar para análise' : 'Definir composição'}
-            </Button>
-          ) : null}
-          {composition?.status === 'APPROVED' && selectedClassSubjectId ? (
-            <Button variant="secondary" size="sm" leftIcon={<PlusIcon className="h-4 w-4" />} onClick={openProposalModal}>
-              Propor avaliação
             </Button>
           ) : null}
         </div>
@@ -1431,7 +1426,7 @@ export default function GradesPage() {
         <>
           {/* Student List */}
           <div className="overflow-hidden border-t border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
-            <div className="flex justify-end border-b border-gray-100 px-3 py-2 dark:border-gray-700">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-b border-gray-100 px-3 py-2 dark:border-gray-700">
               <label className="relative block w-full max-w-[260px]">
                 <MagnifyingGlassIcon className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                 <input
@@ -1443,6 +1438,17 @@ export default function GradesPage() {
                   className="h-[30px] w-full rounded-[5px] border border-gray-200 bg-white pl-8 pr-2 text-[10px] text-gray-800 outline-none focus:border-primary-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
                 />
               </label>
+              {composition?.status === 'APPROVED' && selectedClassSubjectId ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="!h-[30px] !min-h-0 !px-2.5 !text-[10px]"
+                  leftIcon={<PlusIcon className="h-3.5 w-3.5" />}
+                  onClick={openProposalModal}
+                >
+                  Propor avaliação
+                </Button>
+              ) : null}
             </div>
             {filteredEnrollments && filteredEnrollments.length > 0 ? (
               <div className="overflow-x-auto">

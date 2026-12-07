@@ -77,6 +77,7 @@ export default function ReportsPage() {
     role === UserRole.SUPER_ADMIN_GLOBAL || role === UserRole.SUPER_ADMIN;
 
   const [tab, setTab] = useState<ReportTab>("grades");
+  const [teacherExportTab, setTeacherExportTab] = useState<ReportTab>("all");
   const [teacherReportDetail, setTeacherReportDetail] =
     useState<TeacherReportDetail | null>(null);
   const [institutionId, setInstitutionId] = useState("");
@@ -307,7 +308,7 @@ export default function ReportsPage() {
     try {
       const { blob, filename } = await reportsService.downloadPdf({
         ...filters,
-        tab,
+        tab: isTeacher ? teacherExportTab : tab,
         orientation,
       });
       replacePreviewUrl(URL.createObjectURL(blob));
@@ -575,19 +576,35 @@ export default function ReportsPage() {
               O que você precisa consultar?
             </h2>
             <p className="text-[10px] text-gray-500 dark:text-gray-400">
-              Os dados abaixo consideram somente turmas e disciplinas vinculadas ao seu perfil.
+              Os dados consideram somente turmas e disciplinas vinculadas ao seu perfil. Você pode gerar cada seção ou reunir tudo em um PDF.
             </p>
           </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={openPreview}
-            disabled={isPreparingPreview}
-            isLoading={isPreparingPreview}
-            leftIcon={<ArrowDownTrayIcon className="h-4 w-4" />}
-          >
-            Pré-visualizar
-          </Button>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-end">
+            <div className="w-full sm:w-[210px] [&>div>span:first-child]:!mb-[5px] [&>div>span:first-child]:!text-[10px] [&>div>span:first-child]:!font-semibold">
+              <Select
+                label="Conteúdo do PDF"
+                value={teacherExportTab}
+                onChange={(event) => setTeacherExportTab(event.target.value as ReportTab)}
+                className="!h-[35px] !px-[10px] [&>span:first-of-type]:!text-[11px]"
+                options={[
+                  { value: "all", label: "Todas as informações" },
+                  { value: "students", label: "Alunos e situação" },
+                  { value: "grades", label: "Notas e avaliações" },
+                  { value: "attendance", label: "Frequência" },
+                ]}
+              />
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={openPreview}
+              disabled={isPreparingPreview}
+              isLoading={isPreparingPreview}
+              leftIcon={<ArrowDownTrayIcon className="h-4 w-4" />}
+            >
+              Pré-visualizar PDF
+            </Button>
+          </div>
         </section>
 
         <div className="mb-[15px] grid grid-cols-1 gap-3 md:grid-cols-3">

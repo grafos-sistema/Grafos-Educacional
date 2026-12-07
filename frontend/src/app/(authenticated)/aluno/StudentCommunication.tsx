@@ -2,13 +2,14 @@
 
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDaysIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
+import { CalendarDaysIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { announcementsService } from '@/services/announcements.service';
 import { eventsService } from '@/services/events.service';
 import { Announcement, Event } from '@/types/communication.types';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { useAuthStore } from '@/stores/authStore';
 import { ResponsibleChildContext } from '@/components/parents/ResponsibleChildContext';
+import { AnnouncementComposerModal } from '@/components/communication/AnnouncementComposerModal';
 import styles from './student-portal.module.css';
 
 type Tab = 'announcements' | 'events';
@@ -86,7 +87,7 @@ function CalendarMonth({
   );
 }
 
-export default function StudentCommunication({ studentUserId, onChildChange }: { studentUserId?: string; onChildChange?: (childId: string) => void } = {}) {
+export default function StudentCommunication({ studentUserId, onChildChange, canCreateAnnouncements = false }: { studentUserId?: string; onChildChange?: (childId: string) => void; canCreateAnnouncements?: boolean } = {}) {
   const { user } = useAuthStore();
   const [activeTab, setActiveTab] = useState<Tab>('announcements');
   const [search, setSearch] = useState('');
@@ -94,8 +95,11 @@ export default function StudentCommunication({ studentUserId, onChildChange }: {
   const [calendarYear, setCalendarYear] = useState(() => new Date().getFullYear());
   const [calendarMonth, setCalendarMonth] = useState(() => new Date().getMonth());
   const [selectedEventDate, setSelectedEventDate] = useState<string | null>(null);
+  const [isComposerOpen, setIsComposerOpen] = useState(false);
+  const [composerMode, setComposerMode] = useState<'immediate' | 'scheduled'>('immediate');
+  const [showComposerOptions, setShowComposerOptions] = useState(false);
 
-  const { data: announcements = [], isLoading: loadingAnnouncements, isError: announcementsError } = useQuery({
+  const { data: announcements = [], isLoading: loadingAnnouncements, isError: announcementsError, refetch: refetchAnnouncements } = useQuery({
     queryKey: ['student-communications-announcements', user?.id],
     queryFn: () => announcementsService.findActiveForUser(),
     enabled: Boolean(user),
@@ -161,7 +165,19 @@ export default function StudentCommunication({ studentUserId, onChildChange }: {
               Próximos eventos <span>{eventCount}</span>
             </button>
           </div>
-          <label className={styles.searchField}><MagnifyingGlassIcon aria-hidden="true" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={activeTab === 'events' ? 'Buscar evento' : 'Buscar comunicado'} aria-label={activeTab === 'events' ? 'Buscar evento' : 'Buscar comunicado'} /></label>
+          <div className={styles.communicationToolbarActions}>
+            <label className={styles.searchField}><MagnifyingGlassIcon aria-hidden="true" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={activeTab === 'events' ? 'Buscar evento' : 'Buscar comunicado'} aria-label={activeTab === 'events' ? 'Buscar evento' : 'Buscar comunicado'} /></label>
+            {canCreateAnnouncements && activeTab === 'announcements' ? (
+              <div className={styles.createAnnouncementGroup}>
+                <button className={styles.createAnnouncementButton} type="button" onClick={() => { setComposerMode('immediate'); setIsComposerOpen(true); }}><PlusIcon aria-hidden="true" /> Novo comunicado</button>
+                <button className={styles.createAnnouncementMenuButton} type="button" aria-label="Opções de publicação" aria-expanded={showComposerOptions} onClick={() => setShowComposerOptions((open) => !open)}><ChevronDownIcon aria-hidden="true" /></button>
+                {showComposerOptions && <div className={styles.createAnnouncementMenu}>
+                  <button type="button" onClick={() => { setComposerMode('immediate'); setShowComposerOptions(false); setIsComposerOpen(true); }}>Enviar agora</button>
+                  <button type="button" onClick={() => { setComposerMode('scheduled'); setShowComposerOptions(false); setIsComposerOpen(true); }}>Programar comunicado</button>
+                </div>}
+              </div>
+            ) : null}
+          </div>
         </div>
 
         {activeTab === 'announcements' ? (
@@ -237,6 +253,7 @@ export default function StudentCommunication({ studentUserId, onChildChange }: {
           </div>
         )}
       </section>
+      {canCreateAnnouncements ? <AnnouncementComposerModal isOpen={isComposerOpen} mode={composerMode} onClose={() => { setIsComposerOpen(false); void refetchAnnouncements(); }} /> : null}
     </main>
   );
 }

@@ -629,7 +629,11 @@ export class ReportsService {
 
   async generatePdfReport(query: ReportExportQueryDto, currentUser: any) {
     this.requireMunicipalityForGlobalReport(currentUser, query);
-    const tab = query.tab === 'attendance' ? 'attendance' : 'grades';
+    const tab = query.tab || 'grades';
+    const isAll = tab === 'all';
+    const isStudents = tab === 'students' || isAll;
+    const isGrades = tab === 'grades' || isAll;
+    const isAttendance = tab === 'attendance' || isAll;
     const orientation =
       query.orientation === 'portrait' ? 'portrait' : 'landscape';
     const reportFilters = {
@@ -644,16 +648,32 @@ export class ReportsService {
       educationLevel: query.educationLevel,
       periodMode: query.periodMode,
       month: query.month,
-      ...(tab === 'attendance'
+      ...(isAttendance
         ? { startDate: query.startDate, endDate: query.endDate }
         : {}),
     };
-    const [overview, grades, attendance, labels] = await Promise.all([
+    const [overview, grades, attendance, labels, filterOptions] = await Promise.all([
       this.getOverviewReport(query, currentUser),
       this.getGradesReport(reportFilters, currentUser),
       this.getAttendanceReport(reportFilters, currentUser),
       this.getReportFilterLabels(query, currentUser),
+      isStudents ? this.getFilterOptions(currentUser, query) : Promise.resolve(null),
     ]);
+    const reportClassIds = new Set(overview.classes.map((item) => item.id));
+    const students = (filterOptions?.students ?? [])
+      .filter((student) =>
+        (!query.studentId || student.id === query.studentId) &&
+        student.classIds.some((classId) => reportClassIds.has(classId)),
+      )
+      .map((student) => ({
+        name: student.name,
+        registrationNumber: student.registrationNumber || '—',
+        classes: student.classIds
+          .filter((classId) => reportClassIds.has(classId))
+          .map((classId) => overview.classes.find((item) => item.id === classId)?.name)
+          .filter(Boolean)
+          .join(', '),
+      }));
     const reportInstitutionId = this.hasGlobalScope(currentUser)
       ? query.institutionId
       : currentUser.institutionId;
@@ -686,8 +706,13 @@ export class ReportsService {
 
     const template = this.loadReportTemplate();
     const html = template({
-      title:
-        tab === 'attendance' ? 'Relatório de Frequência' : 'Relatório de Notas',
+      title: isAll
+        ? 'Relatório completo da turma'
+        : tab === 'students'
+          ? 'Relatório de alunos'
+          : tab === 'attendance'
+            ? 'Relatório de Frequência'
+            : 'Relatório de Notas',
       generatedAt: new Date().toLocaleString('pt-BR'),
       tab,
       orientation,
@@ -707,7 +732,10 @@ export class ReportsService {
       },
       classes: overview.classes,
       teachers: overview.teachers,
+      isAll,
+      isStudents: tab === 'students',
       isGrades: tab === 'grades',
+      students,
       grades: grades.byStudent.map((student: any) => ({
         ...student,
         va1: this.formatNumber(student.va1, 1),

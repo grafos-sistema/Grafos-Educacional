@@ -3,10 +3,10 @@ import { IsDateString, IsIn, IsOptional } from 'class-validator';
 import { ReportScopeQueryDto } from './report-scope-query.dto';
 
 export class ReportExportQueryDto extends ReportScopeQueryDto {
-  @ApiPropertyOptional({ enum: ['grades', 'attendance'], default: 'grades' })
+  @ApiPropertyOptional({ enum: ['students', 'grades', 'attendance', 'all'], default: 'grades' })
   @IsOptional()
-  @IsIn(['grades', 'attendance'])
-  tab?: 'grades' | 'attendance';
+  @IsIn(['students', 'grades', 'attendance', 'all'])
+  tab?: 'students' | 'grades' | 'attendance' | 'all';
 
   @ApiPropertyOptional({
     enum: ['portrait', 'landscape'],

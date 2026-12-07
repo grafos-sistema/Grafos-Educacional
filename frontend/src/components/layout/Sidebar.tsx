@@ -27,7 +27,6 @@ import {
   XMarkIcon,
   ChevronDoubleLeftIcon,
   ChevronDoubleRightIcon,
-  TrophyIcon,
   TableCellsIcon,
 } from '@heroicons/react/24/outline';
 
@@ -80,7 +79,6 @@ const institutionAdminSectionConfig: Array<{
       'Grade de Horários',
       'Comunicados',
       'Comunicação',
-      'Rankings',
       'Banco de Questões',
       'Categorias de Questões',
     ],
@@ -113,7 +111,7 @@ const teacherSectionConfig: Array<{
   },
   {
     title: 'Avaliação',
-    itemNames: ['Notas', 'Rankings'],
+    itemNames: ['Notas'],
   },
   {
     title: 'Planejamento',
@@ -143,7 +141,7 @@ const coordinatorSectionConfig: Array<{
   },
   {
     title: 'Operação Acadêmica',
-    itemNames: ['Acompanhamento', 'Relatórios', 'Grade de Horários', 'Planos de Ensino', 'Observações', 'Rankings'],
+    itemNames: ['Acompanhamento', 'Relatórios', 'Grade de Horários', 'Planos de Ensino', 'Observações'],
   },
   {
     title: 'Comunicação',
@@ -161,7 +159,7 @@ const studentSectionConfig: Array<{
 }> = [
   { title: 'Visão Geral', itemNames: ['Dashboard'] },
   { title: 'Rotina Escolar', itemNames: ['Horários', 'Frequência', 'Comunicados'] },
-  { title: 'Vida Acadêmica', itemNames: ['Disciplinas', 'Notas', 'Rankings'] },
+  { title: 'Vida Acadêmica', itemNames: ['Disciplinas', 'Notas'] },
   { title: 'Conta', itemNames: ['Configurações'] },
 ];
 
@@ -368,24 +366,6 @@ const navigation: NavItem[] = [
       [UserRole.TEACHER]: '/professor/attendance',
       [UserRole.STUDENT]: '/aluno/attendance',
       [UserRole.PARENT]: '/responsaveis/attendance',
-    },
-  },
-  {
-    name: 'Rankings',
-    baseRoute: '/rankings',
-    icon: TrophyIcon,
-    roles: [UserRole.SUPER_ADMIN, UserRole.DIRECTOR, UserRole.INSTITUTION_ADMIN, UserRole.COORDINATOR, UserRole.TEACHER, UserRole.STUDENT],
-    excludedOriginalRoles: [UserRole.SUPER_ADMIN_GLOBAL],
-    pathMapping: {
-      [UserRole.SUPER_ADMIN]: '/admin/rankings',
-      [UserRole.DIRECTOR]: '/admin/rankings',
-      [UserRole.INSTITUTION_ADMIN]: '/admin/rankings',
-      [UserRole.COORDINATOR]: '/coordinator/rankings',
-      [UserRole.TEACHER]: '/professor/rankings',
-      [UserRole.STUDENT]: '/aluno/rankings',
-    },
-    displayNameMapping: {
-      [UserRole.TEACHER]: 'Rankings das Turmas',
     },
   },
   {

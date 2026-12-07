@@ -91,10 +91,17 @@ export class ReportsController {
     @CurrentUser() user: any,
   ) {
     const pdfBuffer = await this.reportsService.generatePdfReport(query, user);
+    const filenameSections = {
+      students: 'alunos',
+      grades: 'notas',
+      attendance: 'frequencia',
+      all: 'completo',
+    } as const;
+    const reportSection = filenameSections[query.tab || 'grades'];
 
     return {
       data: pdfBuffer.toString('base64'),
-      filename: `relatorio-${query.tab === 'attendance' ? 'frequencia' : 'notas'}-${query.orientation === 'portrait' ? 'retrato' : 'paisagem'}.pdf`,
+      filename: `relatorio-${reportSection}-${query.orientation === 'portrait' ? 'retrato' : 'paisagem'}.pdf`,
       mimeType: 'application/pdf',
     };
   }
