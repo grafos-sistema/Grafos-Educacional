@@ -1,11 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { UserRole } from '@/types/user.types';
 import {
-  ArrowLeftIcon,
   AcademicCapIcon,
   BookOpenIcon,
   UserGroupIcon,
@@ -15,10 +12,10 @@ import {
   ClipboardDocumentListIcon,
   EyeIcon,
   EyeSlashIcon,
-  PencilIcon,
   TrashIcon,
   CheckCircleIcon,
   ClockIcon,
+  QuestionMarkCircleIcon,
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '@/stores/authStore';
 import { classesService } from '@/services/classes.service';
@@ -38,7 +35,6 @@ import { Input } from '@/components/ui/Input';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/hooks/useToast';
-import { Tabs } from '@/components/ui/Tabs';
 import { useTeacherClassSubjects } from '@/hooks/useTeacherClassSubjects';
 import { calculateAssessmentScore } from '@/lib/grade-average';
 
@@ -99,7 +95,6 @@ const clampGradeValue = (value: string) => {
 };
 
 export default function GradesPage() {
-  const router = useRouter();
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
   const toast = useToast();
@@ -861,7 +856,7 @@ export default function GradesPage() {
   };
 
   return (
-    <div className="p-6">
+    <div className="mx-auto w-full max-w-[1540px] p-6">
       {/* Confirm Dialogs */}
       <ConfirmDialog
         isOpen={showConfirmDialog}
@@ -1191,85 +1186,63 @@ export default function GradesPage() {
         )}
       </Modal>
 
-      {/* Header */}
-      <div className="mb-6">
-        <Button
-          variant="ghost"
-          onClick={() => router.push('/professor/dashboard')}
-          leftIcon={<ArrowLeftIcon className="h-5 w-5" />}
-          className="mb-4"
-        >
-          Voltar
-        </Button>
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-              Gerenciar Notas
-            </h1>
-            <p className="text-gray-600 dark:text-gray-400">
-              Registre e gerencie as notas das avaliações dos alunos
-            </p>
-          </div>
-          {hasUnsavedChanges && activeTab === 'launch' && (
-            <div className="flex items-center gap-2 px-3 py-2 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
-              <ExclamationTriangleIcon className="h-5 w-5 text-yellow-600 dark:text-yellow-400" />
-              <span className="text-sm font-medium text-yellow-700 dark:text-yellow-300">
-                Alterações não salvas
-              </span>
-            </div>
-          )}
+      <header className="mb-5 flex items-end justify-between gap-4">
+        <div>
+          <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-primary-700 dark:text-primary-300">
+            Portal do professor
+          </span>
+          <h1 className="mt-1.5 text-[25px] font-semibold tracking-[-0.025em] text-gray-900 dark:text-white">
+            Notas
+          </h1>
+          <p className="mt-1.5 text-[13px] leading-5 text-gray-600 dark:text-gray-400">
+            Lance e consulte avaliações por turma, disciplina e período letivo.
+          </p>
         </div>
-      </div>
-
-      {/* Tabs */}
-      <Tabs
-        tabs={[
-          {
-            id: 'launch',
-            label: 'Lançar Notas',
-            icon: <PlusIcon className="h-5 w-5" />,
-          },
-          {
-            id: 'list',
-            label: 'Notas Lançadas',
-            icon: <ClipboardDocumentListIcon className="h-5 w-5" />,
-            badge: evaluations.length,
-          },
-        ]}
-        activeTab={activeTab}
-        onChange={setActiveTab}
-        className="mb-6"
-      />
+        <a
+          href="https://docs.grafoseducacional.com.br/documentacao"
+          target="_blank"
+          rel="noreferrer"
+          className="hidden h-9 items-center gap-2 rounded-[5px] border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-600 transition-colors hover:border-primary-200 hover:bg-primary-50 sm:inline-flex dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
+        >
+          <QuestionMarkCircleIcon className="h-4 w-4" />
+          Ajuda
+        </a>
+      </header>
 
       {/* Tab Content: Launch Grades */}
       {activeTab === 'launch' && (
         <>
-      {/* Seleção do lançamento */}
-      <div className="mb-6 rounded-lg border border-[#e0e0e0] bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-           <div>
-             <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-               Lançamento de notas
-             </h2>
-             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-               Primeiro escolha o período acadêmico. Depois da aprovação da composição, selecione a turma e a disciplina.
-             </p>
-           </div>
-           {composition?.status === 'APPROVED' && selectedClassSubjectId ? (
-             <Button
-               variant="secondary"
-               size="sm"
-               leftIcon={<PlusIcon className="h-4 w-4" />}
-               onClick={openProposalModal}
-             >
-               Propor avaliação
-             </Button>
-           ) : null}
-         </div>
+          <section className="mb-5 overflow-hidden rounded-[5px] border border-gray-200 bg-white shadow-none dark:border-gray-700 dark:bg-gray-800">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 bg-[#f7f8f9] px-3 py-3 dark:border-gray-700 dark:bg-gray-800">
+              <div role="tablist" aria-label="Visualização de notas" className="inline-flex items-center gap-[3px] rounded-[5px] border border-gray-200 bg-[#f7f8f9] p-[3px] dark:border-gray-700 dark:bg-gray-900">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="true"
+                  className="min-h-[29px] rounded-[4px] bg-white px-[10px] text-[11px] font-semibold text-primary-700 shadow-sm dark:bg-gray-700 dark:text-primary-300"
+                >
+                  Lançar notas
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  onClick={() => setActiveTab('list')}
+                  className="min-h-[29px] rounded-[4px] px-[10px] text-[11px] text-gray-500 transition hover:bg-white hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white"
+                >
+                  Notas lançadas <span className="ml-1 text-[10px]">{evaluations.length}</span>
+                </button>
+              </div>
+              {hasUnsavedChanges && (
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                  <ExclamationTriangleIcon className="h-4 w-4" /> Alterações não salvas
+                </span>
+              )}
+            </div>
 
-        <div className="mb-4 grid grid-cols-1 items-end gap-3 border-t border-[#e0e0e0] pt-4 dark:border-gray-700 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 items-end gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4 [&_button[aria-haspopup=listbox]]:!h-[35px] [&_button[aria-haspopup=listbox]]:!px-3 [&_button[aria-haspopup=listbox]]:!text-[11px] [&_button[aria-haspopup=listbox]]:!shadow-none">
           <Select
-            label="Período Acadêmico"
+            label="Período letivo"
             value={selectedPeriodId}
             onChange={(e) => {
               setSelectedPeriodId(e.target.value);
@@ -1347,7 +1320,7 @@ export default function GradesPage() {
                 setGradesData({});
               }}
               options={[
-                { value: 'REGULAR', label: 'VA regular' },
+              { value: 'REGULAR', label: 'Avaliações regulares' },
                 { value: 'SECOND_CALL', label: '2ª chamada / substitutiva' },
                 { value: 'RECOVERY', label: 'Recuperação' },
                 { value: 'FINAL', label: 'Nota final' },
@@ -1357,12 +1330,12 @@ export default function GradesPage() {
           ) : null}
         </div>
         {selectedPeriodId && !loadingEvaluations && composition?.status === 'APPROVED' && approvedEvaluations.length === 0 && (
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="border-t border-gray-100 px-4 py-2 text-[10px] text-gray-500 dark:border-gray-700 dark:text-gray-400">
             A composição foi aprovada. Agora a coordenação ou direção precisa liberar as avaliações que serão usadas em cada VA.
           </p>
         )}
         {selectedPeriodId && composition?.status === 'APPROVED' && launchKind === 'SECOND_CALL' ? (
-          <div className="mt-3 max-w-sm">
+          <div className="border-t border-gray-100 px-4 py-2 dark:border-gray-700 [&_button[aria-haspopup=listbox]]:!h-[35px] [&_button[aria-haspopup=listbox]]:!px-3 [&_button[aria-haspopup=listbox]]:!text-[11px] [&_button[aria-haspopup=listbox]]:!shadow-none">
             <Select
               label="VA substituída"
               value={replacementSlot}
@@ -1371,62 +1344,47 @@ export default function GradesPage() {
             />
           </div>
         ) : null}
-        {selectedPeriodId && composition?.status === 'APPROVED' && launchKind !== 'SECOND_CALL' ? (
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-            Este lançamento fica separado da composição regular do bimestre.
-          </p>
-        ) : null}
-       </div>
-
-       {selectedPeriodId && (
-         <div className="mb-6 rounded-lg border border-[#e0e0e0] bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-             <div>
-               <h2 className="text-base font-semibold text-gray-900 dark:text-white">
-                 Composição da nota do bimestre
-               </h2>
-               <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                 A composição é definida uma vez e analisada pela coordenação ou direção.
-               </p>
-             </div>
-             {composition?.status === 'CHANGES_REQUESTED' ? (
-               <Button size="sm" onClick={() => setShowCompositionModal(true)}>
-                 Ajustar composição
-               </Button>
-             ) : null}
-           </div>
-
-           {loadingComposition ? (
-             <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">Carregando composição...</p>
-           ) : composition?.status === 'APPROVED' ? (
-             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#e0e0e0] pt-4 text-sm dark:border-gray-700">
-               <span className="font-medium text-gray-900 dark:text-white">Composição aprovada</span>
-               <span className="text-gray-500 dark:text-gray-400">{composition.assessmentCount} {composition.assessmentCount === 1 ? 'VA' : 'VAs'}</span>
-               {activeAssessmentSlots.map((slot) => (
-                 <span key={slot} className="text-gray-500 dark:text-gray-400">
-                   {slot} {compositionWeightForSlot(composition, slot)}%
-                 </span>
-               ))}
-             </div>
-           ) : composition?.status === 'PENDING_APPROVAL' ? (
-             <p className="mt-4 border-t border-[#e0e0e0] pt-4 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-300">
-               Solicitação enviada. Aguarde a análise da coordenação ou direção.
-             </p>
-           ) : composition?.status === 'CHANGES_REQUESTED' ? (
-             <div className="mt-4 border-t border-[#e0e0e0] pt-4 text-sm dark:border-gray-700">
-               <p className="font-medium text-gray-900 dark:text-white">A composição precisa de ajustes.</p>
-               {composition.reviewNote ? <p className="mt-1 text-gray-600 dark:text-gray-300">{composition.reviewNote}</p> : null}
-             </div>
-           ) : (
-             <div className="mt-4 border-t border-[#e0e0e0] pt-4 dark:border-gray-700">
-               <p className="text-sm text-gray-600 dark:text-gray-300">Defina a quantidade de avaliações e seus pesos para começar o lançamento.</p>
-               <Button size="sm" className="mt-3" onClick={() => setShowCompositionModal(true)}>
-                 Definir composição
-               </Button>
-             </div>
-           )}
-         </div>
-       )}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 bg-[#fafbfc] px-4 py-3 dark:border-gray-700 dark:bg-gray-800/70">
+          <div className="min-w-0">
+            {loadingComposition && selectedPeriodId ? (
+              <span className="text-[10px] text-gray-500">Verificando composição do período...</span>
+            ) : composition?.status === 'APPROVED' ? (
+              <>
+                <span className="block text-[10px] text-gray-500">Composição aprovada</span>
+                <strong className="text-xs font-semibold text-gray-800 dark:text-gray-100">
+                  {composition.assessmentCount} {composition.assessmentCount === 1 ? 'avaliação' : 'avaliações'} · 100% do peso
+                </strong>
+              </>
+            ) : composition?.status === 'PENDING_APPROVAL' ? (
+              <span className="text-[11px] text-amber-700 dark:text-amber-300">Composição enviada · Aguardando aprovação da coordenação ou direção.</span>
+            ) : composition?.status === 'CHANGES_REQUESTED' ? (
+              <span className="text-[11px] text-amber-700 dark:text-amber-300">Composição devolvida para ajuste{composition.reviewNote ? ` · ${composition.reviewNote}` : ''}</span>
+            ) : selectedPeriodId ? (
+              <span className="text-[11px] text-gray-600 dark:text-gray-300">A composição deste período ainda não foi definida.</span>
+            ) : (
+              <span className="text-[10px] text-gray-500">Selecione um período para consultar a composição.</span>
+            )}
+          </div>
+          {composition?.status === 'APPROVED' ? (
+            <div className="flex flex-wrap items-center gap-[5px]">
+              {activeAssessmentSlots.map((slot) => (
+                <span key={slot} className="rounded-[4px] border border-green-100 bg-green-50 px-[7px] py-[5px] text-[9px] font-medium text-green-800 dark:border-green-900 dark:bg-green-900/30 dark:text-green-200">
+                  {slot} · {compositionWeightForSlot(composition, slot)}%
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {!loadingComposition && composition?.status !== 'APPROVED' && composition?.status !== 'PENDING_APPROVAL' && selectedPeriodId ? (
+            <Button size="sm" onClick={() => setShowCompositionModal(true)}>
+              {composition?.status === 'CHANGES_REQUESTED' ? 'Reenviar para análise' : 'Definir composição'}
+            </Button>
+          ) : null}
+          {composition?.status === 'APPROVED' && selectedClassSubjectId ? (
+            <Button variant="secondary" size="sm" leftIcon={<PlusIcon className="h-4 w-4" />} onClick={openProposalModal}>
+              Propor avaliação
+            </Button>
+          ) : null}
+        </div>
 
        {/* Content */}
        {!selectedPeriodId ? (
@@ -1471,120 +1429,75 @@ export default function GradesPage() {
         </div>
       ) : enrollments && enrollments.length > 0 ? (
         <>
-          {/* Resumo */}
-          <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div className="rounded-lg border border-[#e0e0e0] bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
-              <div className="mb-1 text-sm text-gray-600 dark:text-gray-400">
-                Alunos com nota
-              </div>
-              <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                {stats.filled} / {stats.total}
-              </div>
-            </div>
-            <div className="rounded-lg border border-[#e0e0e0] bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
-                 <div className="mb-1 text-sm text-gray-600 dark:text-gray-400">Nota acumulada</div>
-              <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                {stats.average}
-              </div>
-            </div>
-            <div className="rounded-lg border border-[#e0e0e0] bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
-              <div className="mb-1 text-sm text-gray-600 dark:text-gray-400">Regra do bimestre</div>
-                 <div className="text-lg font-bold text-gray-900 dark:text-white">
-                   Soma ponderada das VAs
-                 </div>
-            </div>
-          </div>
-
-          {/* Search */}
-          <div className="mb-4">
-            <div className="relative">
-              <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Buscar aluno por nome ou matrícula..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full rounded-[5px] border border-[#e3e5e9] bg-white py-2 pl-10 pr-4 text-gray-900 placeholder-gray-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:placeholder-gray-500 dark:focus:ring-primary-900/30"
-              />
-            </div>
-          </div>
-
           {/* Student List */}
-          <div className="overflow-hidden rounded-lg border border-[#e0e0e0] bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+          <div className="overflow-hidden border-t border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+            <div className="flex justify-end border-b border-gray-100 px-3 py-2 dark:border-gray-700">
+              <label className="relative block w-full max-w-[260px]">
+                <MagnifyingGlassIcon className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="search"
+                  aria-label="Buscar aluno"
+                  placeholder="Buscar aluno"
+                  value={searchTerm}
+                  onChange={(event) => setSearchTerm(event.target.value)}
+                  className="h-[30px] w-full rounded-[5px] border border-gray-200 bg-white pl-8 pr-2 text-[10px] text-gray-800 outline-none focus:border-primary-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                />
+              </label>
+            </div>
             {filteredEnrollments && filteredEnrollments.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[980px] text-sm">
-                  <thead className="border-b border-[#e0e0e0] bg-[#f6f6f6] text-left text-[11px] uppercase tracking-wide text-gray-700 dark:border-gray-700 dark:bg-gray-700/50 dark:text-gray-300">
+                <table className="w-full min-w-[650px] border-collapse text-left">
+                  <thead className="border-b border-gray-200 bg-[#f7f8fa] text-[9px] uppercase tracking-[0.07em] text-gray-500 dark:border-gray-700 dark:bg-gray-700/50 dark:text-gray-300">
                     <tr>
-                      <th className="px-4 py-3 font-medium">Aluno</th>
-                      <th className="px-4 py-3 font-medium">Matrícula</th>
-                       {launchKind === 'REGULAR' ? activeAssessmentSlots.map((slot) => (
-                         <th key={slot} className="px-4 py-3 text-center font-medium">
-                           <span className="block">{slot}</span>
-                           <span className="block text-[10px] font-normal normal-case tracking-normal text-gray-500">
-                             {assessmentWeights[slot]}%
-                           </span>
-                         </th>
-                       )) : (
-                         <th className="px-4 py-3 text-center font-medium">
-                           {launchKind === 'SECOND_CALL' ? `2ª chamada (${replacementSlot})` : launchKind === 'RECOVERY' ? 'Recuperação' : 'Final'}
-                         </th>
-                       )}
-                      <th className="px-4 py-3 text-center font-medium">Média atual</th>
-                      <th className="px-4 py-3 font-medium">Situação</th>
-                      <th className="px-4 py-3 font-medium">Observações</th>
+                      <th className="px-3.5 py-3 font-semibold">Aluno</th>
+                      {launchKind === 'REGULAR' ? activeAssessmentSlots.map((slot) => (
+                        <th key={slot} className="px-3 py-3 text-center font-semibold">{slot} · {assessmentWeights[slot]}%</th>
+                      )) : (
+                        <th className="px-3 py-3 text-center font-semibold">
+                          {launchKind === 'SECOND_CALL' ? `2ª chamada (${replacementSlot})` : launchKind === 'RECOVERY' ? 'Recuperação' : 'Final'}
+                        </th>
+                      )}
+                      <th className="px-3 py-3 text-center font-semibold">Média</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredEnrollments.map((enrollment) => {
                       const entry = gradesData[enrollment.studentId] ?? createEmptyGradeEntry();
-                       const average = launchKind === 'REGULAR'
-                         ? calculateAssessmentScore(
-                             { VA1: entry.va1, VA2: entry.va2, VA3: entry.va3, VA4: entry.va4 },
-                             activeAssessmentSlots,
-                             assessmentWeights,
-                           )
-                         : entry.special === '' ? null : Number(entry.special);
-                       const hasAllGrades = activeAssessmentSlots.every((slot) => {
-                         const value = entry[slotToField[slot]];
-                         return value !== '' && Number.isFinite(Number(value));
-                       });
-                       const isApproved = hasAllGrades && average !== null && average >= 6;
-                       const isFailed = hasAllGrades && average !== null && average < 6;
+                      const average = launchKind === 'REGULAR'
+                        ? calculateAssessmentScore(
+                            { VA1: entry.va1, VA2: entry.va2, VA3: entry.va3, VA4: entry.va4 },
+                            activeAssessmentSlots,
+                            assessmentWeights,
+                          )
+                        : entry.special === '' ? null : Number(entry.special);
                       const studentName = `${enrollment.student?.firstName || ''} ${enrollment.student?.lastName || ''}`.trim();
 
                       return (
                         <tr
                           key={enrollment.id}
-                          className="border-b border-[#e0e0e0] odd:bg-[#fff] even:bg-[#f6f6f6] hover:bg-blue-50 last:border-b-0 dark:border-gray-700 dark:odd:bg-gray-800 dark:even:bg-gray-800/80 dark:hover:bg-gray-700/50"
+                          className="border-b border-gray-200 last:border-b-0 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-700/30"
                         >
-                          <td className="px-4 py-3 align-middle">
-                            <div className="flex min-w-[220px] items-center gap-3">
-                              {enrollment.student?.avatar ? (
-                                <img
-                                  src={enrollment.student.avatar}
-                                  alt={`Foto de ${studentName}`}
-                                  className="h-9 w-9 shrink-0 rounded-full object-cover"
+                          <td className="px-3.5 py-2.5 align-middle">
+                            <div className="min-w-[180px]">
+                              <strong className="block truncate text-[11px] font-semibold text-[#2b394c] dark:text-white">{studentName || 'Aluno sem nome'}</strong>
+                              <small className="mt-1 block text-[9px] text-gray-500 dark:text-gray-400">{selectedSubject?.class?.name || 'Turma selecionada'}</small>
+                              <details className="mt-1 text-[9px] text-gray-500">
+                                <summary className="w-fit cursor-pointer">Observação</summary>
+                                <Input
+                                  aria-label={`Observação de ${studentName}`}
+                                  placeholder="Opcional"
+                                  value={entry.observations}
+                                  onChange={(event) => handleObservationsChange(enrollment.studentId, event.target.value)}
+                                  className="mt-1 max-w-[220px]"
                                 />
-                              ) : (
-                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-purple-500 text-xs font-semibold text-white">
-                                  {enrollment.student?.firstName?.[0]}
-                                  {enrollment.student?.lastName?.[0]}
-                                </div>
-                              )}
-                              <span className="truncate font-medium text-gray-900 dark:text-white">
-                                {studentName || 'Aluno sem nome'}
-                              </span>
+                              </details>
                             </div>
-                          </td>
-                          <td className="px-4 py-3 text-gray-600 dark:text-gray-300">
-                            {enrollment.student?.registrationNumber || 'Não informada'}
                           </td>
                           {launchKind === 'REGULAR' ? activeAssessmentSlots.map((slot) => {
                             const field = slotToField[slot];
                             const evaluation = evaluationsBySlot.get(slot);
                             return (
-                              <td key={slot} className="px-4 py-3 text-center align-middle">
+                              <td key={slot} className="px-3 py-2.5 text-center align-middle">
                                 <Input
                                   type="number"
                                   aria-label={`${slot} de ${studentName}`}
@@ -1597,12 +1510,12 @@ export default function GradesPage() {
                                   min="0"
                                   max="10"
                                   step="0.1"
-                                  className="mx-auto w-20 text-center"
+                                  className="mx-auto !h-[29px] !w-[58px] !rounded-[4px] !px-[7px] !text-center !text-[11px] !shadow-none"
                                 />
                               </td>
                             );
                           }) : (
-                            <td className="px-4 py-3 text-center align-middle">
+                            <td className="px-3 py-2.5 text-center align-middle">
                               <Input
                                 type="number"
                                 aria-label={`${launchKind} de ${studentName}`}
@@ -1612,36 +1525,12 @@ export default function GradesPage() {
                                 min="0"
                                 max="10"
                                 step="0.1"
-                                className="mx-auto w-20 text-center"
+                                className="mx-auto !h-[29px] !w-[58px] !rounded-[4px] !px-[7px] !text-center !text-[11px] !shadow-none"
                               />
                             </td>
                           )}
-                          <td className="px-4 py-3 text-center font-semibold text-gray-900 dark:text-white">
-                            {average === null ? '—' : average.toFixed(2)}
-                          </td>
-                          <td className="px-4 py-3">
-                            <span
-                              className={
-                                isApproved
-                                  ? 'font-medium text-green-700 dark:text-green-400'
-                                  : isFailed
-                                    ? 'font-medium text-red-700 dark:text-red-400'
-                                    : 'text-gray-500 dark:text-gray-400'
-                              }
-                            >
-                              {isApproved ? 'Aprovado' : isFailed ? 'Reprovado' : 'Pendente'}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3">
-                            <Input
-                              aria-label={`Observação de ${studentName}`}
-                              placeholder="Observação (opcional)..."
-                              value={entry.observations}
-                              onChange={(e) =>
-                                handleObservationsChange(enrollment.studentId, e.target.value)
-                              }
-                              className="min-w-[190px]"
-                            />
+                          <td className="px-3 py-2.5 text-center text-[12px] font-semibold text-green-700 dark:text-green-300">
+                            {average === null ? '—' : average.toFixed(1)}
                           </td>
                         </tr>
                       );
@@ -1650,9 +1539,9 @@ export default function GradesPage() {
                 </table>
               </div>
             ) : (
-              <div className="p-12 text-center">
+              <div className="p-8 text-center">
                 <UserGroupIcon className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+                <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-2">
                   Nenhum aluno encontrado
                 </h3>
                 <p className="text-gray-500 dark:text-gray-400">
@@ -1663,17 +1552,24 @@ export default function GradesPage() {
           </div>
 
           {/* Save Button */}
-          <div className="mt-6 flex justify-end gap-3">
-            <Button variant="secondary" onClick={handleClear} disabled={saveMutation.isPending}>
-              Limpar
-            </Button>
-            <Button
+          <div className="flex items-center justify-between gap-3 border-t border-gray-200 px-4 py-3 dark:border-gray-700">
+            <span className="text-[10px] text-gray-500 dark:text-gray-400">
+              {launchKind === 'REGULAR' ? 'Avaliações regulares' : launchKind === 'SECOND_CALL' ? '2ª chamada' : launchKind === 'RECOVERY' ? 'Recuperação' : 'Final'}
+              {' · '}{periods.find((period) => period.id === selectedPeriodId)?.name}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" size="sm" onClick={handleClear} disabled={saveMutation.isPending}>
+                Limpar
+              </Button>
+              <Button
+                size="sm"
               onClick={handleSaveClick}
               disabled={saveMutation.isPending || stats.filled === 0}
               isLoading={saveMutation.isPending}
             >
-              Salvar Notas ({stats.filled})
-            </Button>
+              Salvar notas
+              </Button>
+            </div>
           </div>
         </>
       ) : (
@@ -1687,18 +1583,36 @@ export default function GradesPage() {
           </p>
         </div>
       )}
+          </section>
         </>
       )}
 
       {/* Tab Content: List Grades */}
       {activeTab === 'list' && (
         <>
-          {/* Filters */}
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 mb-6">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-              Filtros
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <section className="mb-5 overflow-hidden rounded-[5px] border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+            <div className="border-b border-gray-200 bg-[#f7f8f9] px-3 py-3 dark:border-gray-700 dark:bg-gray-800">
+              <div role="tablist" aria-label="Visualização de notas" className="inline-flex items-center gap-[3px] rounded-[5px] border border-gray-200 bg-[#f7f8f9] p-[3px] dark:border-gray-700 dark:bg-gray-900">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  onClick={() => setActiveTab('launch')}
+                  className="min-h-[29px] rounded-[4px] px-[10px] text-[11px] text-gray-500 transition hover:bg-white hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white"
+                >
+                  Lançar notas
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="true"
+                  className="min-h-[29px] rounded-[4px] bg-white px-[10px] text-[11px] font-semibold text-primary-700 shadow-sm dark:bg-gray-700 dark:text-primary-300"
+                >
+                  Notas lançadas <span className="ml-1 text-[10px]">{evaluations.length}</span>
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4 [&_button[aria-haspopup=listbox]]:!h-[35px] [&_button[aria-haspopup=listbox]]:!px-3 [&_button[aria-haspopup=listbox]]:!text-[11px] [&_button[aria-haspopup=listbox]]:!shadow-none">
               <Select
                 label="Turma"
                 value={listFilterClassId}
@@ -1771,7 +1685,7 @@ export default function GradesPage() {
                 ]}
               />
             </div>
-          </div>
+          </section>
 
           {/* Content */}
           {loadingLaunchedGrades ? (

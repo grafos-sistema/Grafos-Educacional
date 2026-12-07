@@ -11,12 +11,15 @@ import {
   BookOpenIcon,
   CalendarDaysIcon,
   ChartBarIcon,
+  CheckCircleIcon,
+  ChevronRightIcon,
   PrinterIcon,
+  QuestionMarkCircleIcon,
   UserGroupIcon,
   UsersIcon,
+  XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
 import { MonthPicker } from "@/components/ui/MonthPicker";
 import { Select } from "@/components/ui/Select";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
@@ -30,6 +33,7 @@ import {
 
 type ReportTab = "grades" | "attendance";
 type PeriodMode = "monthly" | "bimonthly" | "annual";
+type TeacherReportDetail = "students" | "grades" | "attendance";
 
 const allowedRoles = [
   UserRole.SUPER_ADMIN_GLOBAL,
@@ -73,6 +77,8 @@ export default function ReportsPage() {
     role === UserRole.SUPER_ADMIN_GLOBAL || role === UserRole.SUPER_ADMIN;
 
   const [tab, setTab] = useState<ReportTab>("grades");
+  const [teacherReportDetail, setTeacherReportDetail] =
+    useState<TeacherReportDetail | null>(null);
   const [institutionId, setInstitutionId] = useState("");
   const [institutionUnitId, setInstitutionUnitId] = useState("");
   const [classId, setClassId] = useState("");
@@ -221,7 +227,7 @@ export default function ReportsPage() {
     queryFn: () => reportsService.getGrades(filters),
     enabled: Boolean(
       user &&
-        tab === "grades" &&
+        (tab === "grades" || isTeacher) &&
         allowedRoles.includes(role as UserRole) &&
         reportScopeReady,
     ),
@@ -236,7 +242,7 @@ export default function ReportsPage() {
     queryFn: () => reportsService.getAttendance(filters),
     enabled: Boolean(
       user &&
-        tab === "attendance" &&
+        (tab === "attendance" || isTeacher) &&
         allowedRoles.includes(role as UserRole) &&
         reportScopeReady,
     ),
@@ -254,6 +260,29 @@ export default function ReportsPage() {
   const selectedPeriod = academicPeriods.find(
     (period) => period.id === academicPeriodId,
   );
+  const selectedSubject = subjects.find((subject) => subject.id === subjectId);
+  const selectedPeriodLabel = selectedPeriod
+    ? periodYears.size > 1
+      ? `${selectedPeriod.name} • ${selectedPeriod.academicYear.name}`
+      : selectedPeriod.name
+    : "Todos os períodos";
+  const teacherPeriodSummary = [
+    selectedClass?.name || "Todas as turmas",
+    selectedSubject?.name || "Todas as disciplinas",
+    selectedPeriodLabel,
+  ].join(" · ");
+  const gradeRows = gradesReport?.byStudent ?? [];
+  const assessmentSlotCount = (["va1", "va2", "va3", "va4"] as const).filter(
+    (slot) => gradeRows.some((student) => student[slot] !== null),
+  ).length;
+  const studentsAtOrAboveMinimum = gradeRows.filter(
+    (student) => Number(student.average) >= 6,
+  ).length;
+  const teacherAttendanceRate = attendanceReport?.summary.attendanceRate;
+  const roundedPercentage = (value: number | string | null | undefined) =>
+    value === null || value === undefined || value === ""
+      ? "—"
+      : `${Math.round(Number(value)).toLocaleString("pt-BR")}%`;
 
   const refresh = () => {
     refetchOverview();
@@ -407,6 +436,363 @@ export default function ReportsPage() {
             </p>
           )}
         </main>
+      </div>
+    );
+  }
+
+  if (isTeacher) {
+    const reportCards: Array<{
+      id: TeacherReportDetail;
+      title: string;
+      helper: string;
+      value: string;
+      icon: typeof UserGroupIcon;
+    }> = [
+      {
+        id: "students",
+        title: "Alunos e situação",
+        helper: "Matrículas, turma e situação escolar",
+        value: loadingOverview || !overview
+          ? "—"
+          : `${overview.summary.students} alunos`,
+        icon: UserGroupIcon,
+      },
+      {
+        id: "grades",
+        title: "Notas e avaliações",
+        helper: "Médias, AVs e resultados do período",
+        value: loadingGrades
+          ? "—"
+          : `${assessmentSlotCount} avaliações`,
+        icon: ChartBarIcon,
+      },
+      {
+        id: "attendance",
+        title: "Frequência",
+        helper: "Presenças, faltas e percentual da turma",
+        value: loadingAttendance || !attendanceReport?.summary.totalRecords
+          ? "—"
+          : `${roundedPercentage(teacherAttendanceRate)} de presença`,
+        icon: CheckCircleIcon,
+      },
+    ];
+
+    return (
+      <div className="mx-auto w-full max-w-[1540px] p-6">
+        <div className="mb-[19px] flex items-end justify-between gap-4">
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-primary-600">
+              Portal do professor
+            </span>
+            <h1 className="mt-1.5 text-[25px] font-semibold tracking-[-0.025em] text-gray-900 dark:text-white">
+              Relatórios
+            </h1>
+            <p className="mt-1.5 max-w-[760px] text-[13px] leading-5 text-gray-600 dark:text-gray-400">
+              Gere consultas práticas das turmas e períodos vinculados a você.
+            </p>
+          </div>
+
+          <a
+            href="https://docs.grafoseducacional.com.br/documentacao"
+            target="_blank"
+            rel="noreferrer"
+            className="hidden h-9 items-center gap-2 rounded-[5px] border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-600 transition-colors hover:border-green-200 hover:bg-green-50 sm:inline-flex dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
+          >
+            <QuestionMarkCircleIcon className="h-4 w-4" />
+            Ajuda
+          </a>
+        </div>
+
+        <section className="mb-[13px] grid grid-cols-1 gap-3 rounded-[6px] border border-[#e3e5e9] bg-white p-[14px] dark:border-gray-700 dark:bg-gray-800 md:grid-cols-3">
+          <div className="[&>div>span:first-child]:!mb-[5px] [&>div>span:first-child]:!text-[10px] [&>div>span:first-child]:!font-semibold">
+            <Select
+              label="Turma"
+              value={classId}
+              onChange={(event) => {
+                handleClassChange(event.target.value);
+                setTeacherReportDetail(null);
+              }}
+              disabled={loadingFilterOptions}
+              className="!h-[35px] !px-[10px] [&>span:first-of-type]:!text-[11px]"
+              options={[
+                {
+                  value: "",
+                  label: loadingFilterOptions ? "Carregando..." : "Todas as turmas",
+                },
+                ...classes.map((item) => ({
+                  value: item.id,
+                  label: `${item.name}${item.shift ? ` • ${item.shift}` : ""}`,
+                })),
+              ]}
+            />
+          </div>
+          <div className="[&>div>span:first-child]:!mb-[5px] [&>div>span:first-child]:!text-[10px] [&>div>span:first-child]:!font-semibold">
+            <Select
+              label="Disciplina"
+              value={subjectId}
+              onChange={(event) => {
+                setSubjectId(event.target.value);
+                setTeacherReportDetail(null);
+              }}
+              disabled={loadingClassSubjects || loadingFilterOptions || !classId && !subjects.length}
+              className="!h-[35px] !px-[10px] [&>span:first-of-type]:!text-[11px]"
+              options={[
+                { value: "", label: "Todas as disciplinas" },
+                ...subjects.map((item) => ({ value: item.id, label: item.name })),
+              ]}
+            />
+          </div>
+          <div className="[&>div>span:first-child]:!mb-[5px] [&>div>span:first-child]:!text-[10px] [&>div>span:first-child]:!font-semibold">
+            <Select
+              label="Período letivo"
+              value={academicPeriodId}
+              onChange={(event) => {
+                setAcademicPeriodId(event.target.value);
+                setTeacherReportDetail(null);
+              }}
+              disabled={loadingFilterOptions}
+              className="!h-[35px] !px-[10px] [&>span:first-of-type]:!text-[11px]"
+              options={[
+                { value: "", label: "Todos os períodos" },
+                ...academicPeriods.map((period) => ({
+                  value: period.id,
+                  label:
+                    periodYears.size > 1
+                      ? `${period.name} • ${period.academicYear.name}`
+                      : period.name,
+                })),
+              ]}
+            />
+          </div>
+        </section>
+
+        <section className="mb-[13px] flex flex-col items-start justify-between gap-4 rounded-[6px] border border-[#e3e5e9] bg-white p-[15px] dark:border-gray-700 dark:bg-gray-800 sm:flex-row sm:items-center">
+          <div>
+            <span className="text-[9px] font-bold uppercase tracking-[0.15em] text-primary-600">
+              Relatórios da minha turma
+            </span>
+            <h2 className="mb-[3px] mt-[5px] text-base font-semibold text-[#26364a] dark:text-white">
+              O que você precisa consultar?
+            </h2>
+            <p className="text-[10px] text-gray-500 dark:text-gray-400">
+              Os dados abaixo consideram somente turmas e disciplinas vinculadas ao seu perfil.
+            </p>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={openPreview}
+            disabled={isPreparingPreview}
+            isLoading={isPreparingPreview}
+            leftIcon={<ArrowDownTrayIcon className="h-4 w-4" />}
+          >
+            Pré-visualizar
+          </Button>
+        </section>
+
+        <div className="mb-[15px] grid grid-cols-1 gap-3 md:grid-cols-3">
+          {reportCards.map(({ id, title, helper, value, icon: Icon }) => {
+            const isExpanded = teacherReportDetail === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-expanded={isExpanded}
+                onClick={() => {
+                  setTeacherReportDetail(isExpanded ? null : id);
+                  if (id === "grades") setTab("grades");
+                  if (id === "attendance") setTab("attendance");
+                }}
+                className={`group relative grid min-h-[150px] gap-2 rounded-[6px] border bg-white p-[15px] text-left transition-colors hover:border-[#b7d6c1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:bg-gray-800 ${isExpanded ? "border-primary-400 dark:border-primary-500" : "border-[#e3e5e9] dark:border-gray-700"}`}
+              >
+                <span className="grid h-[30px] w-[30px] place-items-center rounded-[5px] bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-300">
+                  <Icon className="h-4 w-4" />
+                </span>
+                <strong className="text-xs font-semibold text-[#29384a] dark:text-white">
+                  {title}
+                </strong>
+                <small className="text-[10px] text-gray-500 dark:text-gray-400">
+                  {helper}
+                </small>
+                <b className="text-[10px] font-semibold text-gray-600 dark:text-gray-300">
+                  {value}
+                </b>
+                <ChevronRightIcon className="absolute right-[14px] top-[17px] h-4 w-4 text-gray-400 transition-transform group-hover:translate-x-0.5" />
+              </button>
+            );
+          })}
+        </div>
+
+        <section className="overflow-hidden rounded-[6px] border border-[#e3e5e9] bg-white dark:border-gray-700 dark:bg-gray-800">
+          <div className="border-b border-[#e3e5e9] px-[17px] py-[13px]">
+            <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
+              Resumo do período
+            </h2>
+            <p className="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
+              {teacherPeriodSummary}
+            </p>
+          </div>
+          <div className="grid grid-cols-1 px-[18px] py-[14px] md:grid-cols-3">
+            <div className="grid gap-[7px] border-b border-[#eef0f3] py-[9px] md:border-b-0 md:border-r md:px-[14px] md:py-1 md:pl-0 dark:border-gray-700">
+              <span className="text-[10px] text-gray-500 dark:text-gray-400">
+                Média da turma
+              </span>
+              <strong className="text-base font-semibold text-[#26364a] dark:text-white">
+                {loadingGrades || !gradesReport || !gradesReport.summary.totalGrades
+                  ? "—"
+                  : formatScore(gradesReport.summary.averageScore)}
+              </strong>
+            </div>
+            <div className="grid gap-[7px] border-b border-[#eef0f3] py-[9px] md:border-b-0 md:border-r md:px-[14px] md:py-1 dark:border-gray-700">
+              <span className="text-[10px] text-gray-500 dark:text-gray-400">
+                Alunos com média igual ou acima de 6
+              </span>
+              <strong className="text-base font-semibold text-[#26364a] dark:text-white">
+                {loadingGrades || loadingOverview
+                  ? "—"
+                  : `${studentsAtOrAboveMinimum} de ${overview?.summary.students ?? 0}`}
+              </strong>
+            </div>
+            <div className="grid gap-[7px] py-[9px] md:px-[14px] md:py-1 md:pr-0">
+              <span className="text-[10px] text-gray-500 dark:text-gray-400">
+                Frequência média
+              </span>
+              <strong className="text-base font-semibold text-[#26364a] dark:text-white">
+                {loadingAttendance || !attendanceReport?.summary.totalRecords
+                  ? "—"
+                  : roundedPercentage(teacherAttendanceRate)}
+              </strong>
+            </div>
+          </div>
+        </section>
+
+        {teacherReportDetail ? (
+          <section className="mt-4 overflow-hidden rounded-[6px] border border-[#e3e5e9] bg-white dark:border-gray-700 dark:bg-gray-800">
+            <div className="flex items-start justify-between gap-3 border-b border-[#e3e5e9] px-4 py-3 dark:border-gray-700">
+              <div>
+                <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
+                  {reportCards.find((card) => card.id === teacherReportDetail)?.title}
+                </h2>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  {teacherPeriodSummary}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Fechar detalhes"
+                onClick={() => setTeacherReportDetail(null)}
+                className="rounded-[5px] p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"
+              >
+                <XMarkIcon className="h-4 w-4" />
+              </button>
+            </div>
+
+            {teacherReportDetail === "students" ? (
+              loadingFilterOptions ? (
+                <div className="p-8"><LoadingSpinner size="lg" text="Carregando alunos..." /></div>
+              ) : students.length ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[620px] text-sm">
+                    <thead className="bg-[#f6f7f8] text-left text-[10px] uppercase tracking-wide text-gray-500 dark:bg-gray-700/50 dark:text-gray-300">
+                      <tr>
+                        <th className="px-4 py-3">Aluno</th>
+                        <th className="px-4 py-3">Matrícula</th>
+                        <th className="px-4 py-3">Turma(s)</th>
+                        <th className="px-4 py-3">Situação</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {students.map((student) => (
+                        <tr key={student.id} className="border-t border-[#eef0f3] dark:border-gray-700">
+                          <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">{student.name}</td>
+                          <td className="px-4 py-3 text-gray-600 dark:text-gray-300">{student.registrationNumber || "—"}</td>
+                          <td className="px-4 py-3 text-gray-600 dark:text-gray-300">
+                            {student.classIds
+                              .map((id) => classes.find((item) => item.id === id)?.name)
+                              .filter(Boolean)
+                              .join(", ") || "—"}
+                          </td>
+                          <td className="px-4 py-3 text-gray-600 dark:text-gray-300">Matrícula ativa</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="p-8 text-center text-sm text-gray-500">Nenhum aluno encontrado para os filtros selecionados.</div>
+              )
+            ) : teacherReportDetail === "grades" ? (
+              loadingGrades ? (
+                <div className="p-8"><LoadingSpinner size="lg" text="Carregando notas..." /></div>
+              ) : gradeRows.length ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[820px] text-sm">
+                    <thead className="bg-[#f6f7f8] text-left text-[10px] uppercase tracking-wide text-gray-500 dark:bg-gray-700/50 dark:text-gray-300">
+                      <tr>
+                        <th className="px-4 py-3">Aluno</th>
+                        {(["VA1", "VA2", "VA3", "VA4"] as const).map((slot) => <th key={slot} className="px-3 py-3 text-center">{slot}</th>)}
+                        <th className="px-3 py-3 text-center">2ª chamada</th>
+                        <th className="px-3 py-3 text-center">Recuperação</th>
+                        <th className="px-3 py-3 text-center">Final</th>
+                        <th className="px-3 py-3 text-center">Média</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {gradeRows.map((student) => (
+                        <tr key={student.studentId} className="border-t border-[#eef0f3] dark:border-gray-700">
+                          <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">{student.studentName}</td>
+                          <td className="px-3 py-3 text-center">{formatScore(student.va1)}</td>
+                          <td className="px-3 py-3 text-center">{formatScore(student.va2)}</td>
+                          <td className="px-3 py-3 text-center">{formatScore(student.va3)}</td>
+                          <td className="px-3 py-3 text-center">{formatScore(student.va4)}</td>
+                          <td className="px-3 py-3 text-center">{student.secondCall ? formatScore(student.secondCall.score) : "—"}</td>
+                          <td className="px-3 py-3 text-center">{formatScore(student.recovery)}</td>
+                          <td className="px-3 py-3 text-center">{formatScore(student.final)}</td>
+                          <td className="px-3 py-3 text-center font-semibold">{formatScore(student.average)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="p-8 text-center text-sm text-gray-500">Nenhuma nota encontrada para os filtros selecionados.</div>
+              )
+            ) : loadingAttendance ? (
+              <div className="p-8"><LoadingSpinner size="lg" text="Carregando frequência..." /></div>
+            ) : attendanceReport?.byStudent.length ? (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[700px] text-sm">
+                  <thead className="bg-[#f6f7f8] text-left text-[10px] uppercase tracking-wide text-gray-500 dark:bg-gray-700/50 dark:text-gray-300">
+                    <tr>
+                      <th className="px-4 py-3">Aluno</th>
+                      <th className="px-3 py-3 text-center">Aulas</th>
+                      <th className="px-3 py-3 text-center">Presenças</th>
+                      <th className="px-3 py-3 text-center">Faltas</th>
+                      <th className="px-3 py-3 text-center">Atrasos</th>
+                      <th className="px-3 py-3 text-center">Justificadas</th>
+                      <th className="px-3 py-3 text-center">Frequência</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {attendanceReport.byStudent.map((student) => (
+                      <tr key={student.studentId} className="border-t border-[#eef0f3] dark:border-gray-700">
+                        <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">{student.studentName}</td>
+                        <td className="px-3 py-3 text-center">{student.total}</td>
+                        <td className="px-3 py-3 text-center">{student.present}</td>
+                        <td className="px-3 py-3 text-center">{student.absent}</td>
+                        <td className="px-3 py-3 text-center">{student.late}</td>
+                        <td className="px-3 py-3 text-center">{student.excused}</td>
+                        <td className="px-3 py-3 text-center font-semibold">{roundedPercentage(student.attendanceRate)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="p-8 text-center text-sm text-gray-500">Nenhum registro de frequência encontrado para os filtros selecionados.</div>
+            )}
+          </section>
+        ) : null}
       </div>
     );
   }

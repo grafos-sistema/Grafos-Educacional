@@ -1,237 +1,146 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { UserRole } from '@/types/user.types';
 import {
-  ArrowLeftIcon,
+  ArrowRightIcon,
   BookOpenIcon,
+  QuestionMarkCircleIcon,
   UserGroupIcon,
-  ClockIcon,
-  MagnifyingGlassIcon,
 } from '@heroicons/react/24/outline';
-import { useAuthStore } from '@/stores/authStore';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
-import { Input } from '@/components/ui/Input';
-import { useState } from 'react';
 import { useTeacherClassSubjects } from '@/hooks/useTeacherClassSubjects';
-import { formatScheduleLoad } from '@/lib/schedule-load';
 
 export default function MyClassesPage() {
   const router = useRouter();
-  const { user } = useAuthStore();
-  const [searchTerm, setSearchTerm] = useState('');
-  const { data: teacherSubjects = [], isLoading: loadingSubjects } = useTeacherClassSubjects();
+  const { data: teacherSubjects = [], isLoading } = useTeacherClassSubjects();
+
+  type TeacherSubject = (typeof teacherSubjects)[number];
+  type ClassWithSubjects = {
+    class: TeacherSubject['class'];
+    subjects: TeacherSubject[];
+  };
 
   const classesWithSubjects = Object.values(
-    teacherSubjects.reduce<Record<string, { class: (typeof teacherSubjects)[number]['class']; subjects: typeof teacherSubjects }>>(
-      (acc, item) => {
-        if (!acc[item.classId]) {
-          acc[item.classId] = {
-            class: item.class,
-            subjects: [],
-          };
-        }
+    teacherSubjects.reduce<Record<string, ClassWithSubjects>>((groups, assignment) => {
+      const group = groups[assignment.classId] ?? {
+        class: assignment.class,
+        subjects: [],
+      };
 
-        if (!acc[item.classId].subjects.some((subject) => subject.subjectId === item.subjectId)) {
-          acc[item.classId].subjects.push(item);
-        }
+      if (!group.subjects.some((subject) => subject.subjectId === assignment.subjectId)) {
+        group.subjects.push(assignment);
+      }
 
-        return acc;
-      },
-      {}
-    )
+      groups[assignment.classId] = group;
+      return groups;
+    }, {}),
   );
 
-  // Filtrar por busca
-  const filteredClasses = classesWithSubjects.filter((item: any) => {
-    if (!searchTerm) return true;
-    const searchLower = searchTerm.toLowerCase();
-    return (
-      item.class.name.toLowerCase().includes(searchLower) ||
-      item.class.grade.toLowerCase().includes(searchLower) ||
-      item.subjects.some((s: any) => s.subject?.name.toLowerCase().includes(searchLower))
-    );
-  });
-
-  const isLoading = loadingSubjects;
-  const hasNoDistributedClasses = !loadingSubjects && teacherSubjects.length === 0;
-
   return (
-    <div className="p-6">
-      {/* Header */}
-      <div className="mb-6">
-        <Button
-          variant="ghost"
-          onClick={() => router.push('/professor/dashboard')}
-          leftIcon={<ArrowLeftIcon className="h-5 w-5" />}
-          className="mb-4"
-        >
-          Voltar
-        </Button>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-          Minhas Turmas
-        </h1>
-        <p className="text-gray-600 dark:text-gray-400">
-          Turmas em que suas disciplinas foram distribuídas pela Direção ou Coordenação
-        </p>
-      </div>
-
-      {hasNoDistributedClasses && (
-        <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          <p className="font-medium">Nenhuma turma distribuída para você ainda.</p>
-          <p className="mt-1 text-amber-800">
-            A Direção ou a Coordenação precisa vincular suas disciplinas às turmas para que elas apareçam aqui.
+    <div className="mx-auto w-full max-w-[1540px] p-6">
+      <div className="mb-[23px] flex items-end justify-between gap-4">
+        <div>
+          <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-primary-600">
+            Portal do professor
+          </span>
+          <h1 className="mt-1.5 text-[25px] font-semibold tracking-[-0.025em] text-gray-900 dark:text-white">
+            Minhas Turmas
+          </h1>
+          <p className="mt-1.5 max-w-[760px] text-[13px] leading-5 text-gray-600 dark:text-gray-400">
+            Encontre suas turmas, alunos e rotinas pedagógicas em um só lugar.
           </p>
         </div>
-      )}
 
-      {/* Busca */}
-      <div className="mb-6 flex items-center gap-4">
-        <div className="flex-1">
-          <Input
-            placeholder="Buscar por turma ou disciplina..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            leftIcon={<MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />}
-          />
-        </div>
+        <a
+          href="https://docs.grafoseducacional.com.br/documentacao"
+          target="_blank"
+          rel="noreferrer"
+          className="hidden h-9 items-center gap-2 rounded-[5px] border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-600 transition-colors hover:border-green-200 hover:bg-green-50 sm:inline-flex dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
+        >
+          <QuestionMarkCircleIcon className="h-4 w-4" />
+          Ajuda
+        </a>
       </div>
 
-      {/* Lista de Turmas */}
       {isLoading ? (
         <div className="flex justify-center py-12">
           <LoadingSpinner size="lg" text="Carregando turmas..." />
         </div>
-      ) : filteredClasses.length > 0 ? (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          {filteredClasses.map((item: any, index: number) => (
-            <div
-              key={`${item.class?.id}-${index}`}
-              className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 sm:p-5"
-            >
-              {/* Cabeçalho da Turma */}
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                    <UserGroupIcon className="h-6 w-6 text-purple-600 dark:text-purple-400" />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                      {item.class.name}
-                    </h3>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
-                      {item.class.course?.name} • {item.class.grade}
-                      {item.class.shift && ` • ${item.class.shift}`}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Badge variant={item.class.isActive ? 'success' : 'error'}>
-                    {item.class.isActive ? 'Ativo' : 'Inativo'}
-                  </Badge>
-                  <span className="text-sm text-gray-600 dark:text-gray-400">
-                    {item.class._count?.enrollments || 0} alunos
+      ) : classesWithSubjects.length > 0 ? (
+        <div className="grid grid-cols-1 gap-[14px] min-[621px]:grid-cols-2 min-[851px]:grid-cols-3">
+          {classesWithSubjects.map(({ class: classData, subjects }, index) => {
+            const classDescription = [
+              classData.course?.name,
+              classData.shift,
+            ]
+              .filter((value): value is string => Boolean(value?.trim()))
+              .join(' · ');
+
+            return (
+              <article
+                key={classData.id}
+                className="rounded-[6px] border border-gray-200 bg-white p-[17px] dark:border-gray-700 dark:bg-gray-800"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="grid h-[31px] w-[31px] place-items-center rounded-[5px] bg-green-50 text-[11px] font-bold text-green-700 dark:bg-green-900/30 dark:text-green-300">
+                    {index + 1}
+                  </span>
+                  <span className="inline-flex min-h-[21px] items-center rounded-[4px] bg-gray-100 px-[7px] py-[3px] text-[9px] font-semibold text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                    {classData.isActive ? 'Ativa' : 'Inativa'}
                   </span>
                 </div>
-              </div>
 
-              {/* Disciplinas da Turma */}
-              <div className="space-y-2">
-                {(item.subjects || []).map((subject: any) => {
-                  const isAssignedToMe = subject.teacherId === user?.teacherProfile?.id;
-                  return (
-                    <button
-                      key={subject.id}
-                      onClick={() => router.push(`/professor/classes/${subject.classId}?subject=${subject.id}`)}
-                      className="w-full flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-left"
+                <h2 className="mb-[3px] mt-[13px] text-[15px] font-semibold text-[#1d2b3c] dark:text-white">
+                  {classData.name}
+                </h2>
+                <p className="m-0 text-[10px] text-gray-500 dark:text-gray-400">
+                  {classDescription || 'Informações da turma'}
+                </p>
+
+                <div className="my-[14px] flex flex-wrap gap-4 border-y border-gray-100 py-[11px] text-[10px] text-gray-600 dark:border-gray-700 dark:text-gray-300">
+                  <span className="inline-flex items-center gap-[5px]">
+                    <UserGroupIcon className="h-[14px] w-[14px] text-gray-400" />
+                    {classData._count?.enrollments ?? 0} alunos
+                  </span>
+                  <span className="inline-flex items-center gap-[5px]">
+                    <BookOpenIcon className="h-[14px] w-[14px] text-gray-400" />
+                    {subjects.length} disciplinas
+                  </span>
+                </div>
+
+                <div className="flex min-h-[26px] flex-wrap gap-[5px]">
+                  {subjects.map((assignment) => (
+                    <span
+                      key={assignment.subjectId}
+                      className="rounded-[4px] border border-gray-100 bg-gray-50 px-[7px] py-[5px] text-[9px] text-gray-600 dark:border-gray-700 dark:bg-gray-700/60 dark:text-gray-300"
                     >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className="p-2 rounded-lg"
-                          style={{
-                            backgroundColor: subject.subject?.color
-                              ? `${subject.subject.color}20`
-                              : '#E5E7EB',
-                          }}
-                        >
-                          <BookOpenIcon
-                            className="h-5 w-5"
-                            style={{ color: subject.subject?.color || '#6B7280' }}
-                          />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium text-gray-900 dark:text-white">
-                              {subject.subject?.name}
-                            </span>
-                            {isAssignedToMe && (
-                              <Badge variant="success" size="sm">
-                                Atribuído a mim
-                              </Badge>
-                            )}
-                          </div>
-                          {subject.subject?.code && (
-                            <div className="text-sm text-gray-500 dark:text-gray-400">
-                              Código: {subject.subject.code}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-                        <ClockIcon className="h-4 w-4" />
-                        {formatScheduleLoad(subject.scheduledMinutes, subject.scheduledClassCount)}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+                      {assignment.subject?.name || 'Disciplina'}
+                    </span>
+                  ))}
+                </div>
 
-              {/* Ações da Turma */}
-              <div className="flex gap-2 mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => router.push(`/professor/classes/${item.class.id}`)}
+                <button
+                  type="button"
+                  onClick={() => router.push(`/professor/classes/${classData.id}`)}
+                  className="mt-[14px] flex w-full items-center justify-between border-0 border-t border-gray-100 bg-transparent pt-[10px] text-left text-[11px] font-semibold text-green-700 transition-colors hover:text-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2 dark:border-gray-700 dark:text-green-300"
                 >
-                  Ver Detalhes
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => router.push(`/professor/attendance?class=${item.class.id}`)}
-                >
-                  Lançar Frequência
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => router.push(`/professor/grades?class=${item.class.id}`)}
-                >
-                  Lançar Notas
-                </Button>
-              </div>
-            </div>
-          ))}
+                  <span>Abrir turma</span>
+                  <ArrowRightIcon className="h-[15px] w-[15px]" />
+                </button>
+              </article>
+            );
+          })}
         </div>
       ) : (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-12 text-center">
-          <BookOpenIcon className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-            {searchTerm ? 'Nenhum resultado encontrado' : 'Nenhuma turma disponível'}
-          </h3>
-          <p className="text-gray-500 dark:text-gray-400 mb-4">
-            {searchTerm
-              ? 'Tente buscar com outros termos'
-              : 'Não há turmas com as disciplinas que você leciona'}
+        <section className="rounded-[6px] border border-gray-200 bg-white px-6 py-12 text-center dark:border-gray-700 dark:bg-gray-800">
+          <UserGroupIcon className="mx-auto mb-3 h-10 w-10 text-gray-400" />
+          <h2 className="text-base font-semibold text-gray-900 dark:text-white">
+            Nenhuma turma disponível
+          </h2>
+          <p className="mx-auto mt-1 max-w-lg text-sm text-gray-500 dark:text-gray-400">
+            Quando a Direção ou a Coordenação vincular turmas às suas disciplinas, elas aparecerão aqui.
           </p>
-          {!searchTerm && (
-            <p className="text-sm text-gray-400 dark:text-gray-500">
-              Verifique se as disciplinas estão configuradas corretamente
-            </p>
-          )}
-        </div>
+        </section>
       )}
     </div>
   );
