@@ -637,7 +637,7 @@ export default function LessonPlansPage() {
           <Select label="Período" value={selectedAcademicPeriodId} onChange={(event) => setSelectedAcademicPeriodId(event.target.value)} className="!h-[35px] !px-[10px] [&>span:first-of-type]:!text-[11px]" options={academicPeriodFilterOptions} />
         </div>
         <div className="[&>div>span:first-child]:!mb-[5px] [&>div>span:first-child]:!text-[10px] [&>div>span:first-child]:!font-semibold">
-          <Input label="Buscar plano" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Título, turma ou disciplina" leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />} className="!h-[35px] !px-[10px] !text-[11px]" />
+          <Input label="Buscar plano" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Título, turma ou disciplina" leftIcon={<MagnifyingGlassIcon className="h-4 w-4" />} className="!h-[35px] !pl-11 !pr-[10px] !text-[11px]" />
         </div>
         <div className="flex items-end">
           <Button onClick={handleNewPlan} leftIcon={<PlusIcon className="h-4 w-4" />} className="h-[35px] w-full !px-3 !text-[11px]">Novo plano</Button>

@@ -28,7 +28,7 @@ import {
 } from '@heroicons/react/24/outline';
 import styles from './preview.module.css';
 
-type DetailKind = 'generic' | 'class' | 'subject' | 'content' | 'activity' | 'question' | 'announcement';
+type DetailKind = 'generic' | 'subject' | 'content' | 'activity' | 'question' | 'announcement';
 type DetailData = { className?: string; subject?: string; date?: string; note?: string; due?: string; status?: string; count?: string; audience?: string; prompt?: string; options?: string[]; answer?: string; skill?: string };
 type DetailState = { title: string; text: string; kind: DetailKind; data?: DetailData };
 export type SectionId = 'dashboard' | 'schedule' | 'classes' | 'subjects' | 'attendance' | 'contents' | 'activities' | 'reports' | 'grades' | 'rankings' | 'plans' | 'questions' | 'communication' | 'settings';
@@ -58,6 +58,33 @@ const LESSONS = [
 ];
 
 const ROSTER = ['Lucas Viana Brito', 'Beatriz Viana Brito', 'Arthur Coutinho Xavier', 'Yasmin Sousa Barbosa', 'Heloísa Pinheiro Brito', 'Vinícius Teles Farias'];
+const CLASS_DETAILS = [
+  {
+    className: CLASSES[0], course: 'Ensino Fundamental II', grade: '9º Ano', shift: 'Matutino', students: 28, attendance: '92%',
+    subjects: [
+      { name: 'Matemática', code: 'MAT', lessons: 4, content: 'Frações equivalentes' },
+      { name: 'Língua Portuguesa', code: 'LPO', lessons: 4, content: 'Leitura de crônica' },
+      { name: 'Geografia', code: 'GEO', lessons: 3, content: 'Urbanização brasileira' },
+      { name: 'Ciências', code: 'CIE', lessons: 3, content: 'Sistema respiratório' },
+    ],
+  },
+  {
+    className: CLASSES[1], course: 'Ensino Fundamental I', grade: '5º Ano', shift: 'Vespertino', students: 32, attendance: '95%',
+    subjects: [
+      { name: 'Arte', code: 'ART', lessons: 2, content: 'Composição e cores' },
+      { name: 'Língua Portuguesa', code: 'LPO', lessons: 5, content: 'Produção textual' },
+      { name: 'Geografia', code: 'GEO', lessons: 3, content: 'Paisagens do município' },
+    ],
+  },
+  {
+    className: CLASSES[2], course: 'Ensino Fundamental II', grade: '8º Ano', shift: 'Matutino', students: 26, attendance: '90%',
+    subjects: [
+      { name: 'Ciências', code: 'CIE', lessons: 4, content: 'Ciclos da água' },
+      { name: 'História', code: 'HIS', lessons: 3, content: 'Brasil Império' },
+      { name: 'Matemática', code: 'MAT', lessons: 4, content: 'Potenciação' },
+    ],
+  },
+];
 const CONTENTS = [
   { title: 'Frações equivalentes e comparação', className: CLASSES[0], subject: 'Matemática', date: '04 dez 2026', note: 'Representação de frações na reta numérica e resolução de situações-problema.' },
   { title: 'Leitura e interpretação de crônica', className: CLASSES[1], subject: 'Língua Portuguesa', date: '03 dez 2026', note: 'Leitura compartilhada, identificação do narrador e discussão das marcas de humor.' },
@@ -155,6 +182,7 @@ export default function TeacherPortalPreview({ initialSection = 'dashboard' }: {
   const [eventMonth, setEventMonth] = useState(new Date(2026, 11, 1));
   const [selectedEventDate, setSelectedEventDate] = useState('2026-12-09');
   const [attendance, setAttendance] = useState<Record<string, string>>({ 'Lucas Viana Brito': 'Presente', 'Beatriz Viana Brito': 'Presente', 'Arthur Coutinho Xavier': 'Atrasado', 'Yasmin Sousa Barbosa': 'Presente', 'Heloísa Pinheiro Brito': 'Justificado', 'Vinícius Teles Farias': 'Ausente' });
+  const [openedClass, setOpenedClass] = useState<string | null>(null);
   const [detail, setDetail] = useState<DetailState | null>(null);
   const [announcementOpen, setAnnouncementOpen] = useState(false);
   const [notice, setNotice] = useState('');
@@ -189,7 +217,64 @@ export default function TeacherPortalPreview({ initialSection = 'dashboard' }: {
     </section>
   );
 
-  const renderClasses = () => <div className={styles.classGrid}>{CLASSES.map((className, index) => <article className={styles.classCard} key={className}><div className={styles.classCardHead}><span className={styles.classMark}>{index + 1}</span><span className={styles.statusPill}>Ativa</span></div><h2>{className}</h2><p>{index === 0 ? 'Ensino Fundamental II · Matutino' : index === 1 ? 'Ensino Fundamental I · Vespertino' : 'Ensino Fundamental II · Matutino'}</p><div className={styles.classMeta}><span><UserGroupIcon/> {index === 0 ? '28' : index === 1 ? '32' : '26'} alunos</span><span><BookOpenIcon/> {index === 0 ? '4' : '3'} disciplinas</span></div><div className={styles.tagLine}>{(index === 0 ? ['Matemática', 'Língua Portuguesa', 'Geografia'] : index === 1 ? ['Arte', 'Língua Portuguesa'] : ['Ciências', 'História']).map((name) => <span key={name}>{name}</span>)}</div><button className={styles.cardAction} onClick={() => openDetail(`Turma ${className}`, 'Resumo da turma, alunos matriculados, horários e rotinas pedagógicas aparecem reunidos nesta visão.', 'class', { className })}>Abrir turma <ArrowRightIcon/></button></article>)}</div>;
+  const renderClassDetail = () => {
+    if (!openedClass) return null;
+    const classInfo = CLASS_DETAILS.find((item) => item.className === openedClass) ?? CLASS_DETAILS[0];
+    const classLessons = LESSONS.filter((lesson) => lesson.className === openedClass);
+    const rosterCount = classInfo.students;
+
+    return <div className={styles.classDetailPage}>
+      <div className={styles.classDetailToolbar}>
+        <button className={styles.buttonSecondary} onClick={() => setOpenedClass(null)}><ChevronLeftIcon/> Voltar às turmas</button>
+        <div>
+          <button className={styles.buttonSecondary} onClick={() => { setSelectedClass(openedClass); setSelectedSubject(classInfo.subjects[0].name); setOpenedClass(null); setActive('attendance'); }}>Registrar frequência</button>
+          <button className={styles.buttonPrimary} onClick={() => { setSelectedClass(openedClass); setSelectedSubject(classInfo.subjects[0].name); setOpenedClass(null); setActive('grades'); }}>Lançar notas</button>
+        </div>
+      </div>
+
+      <section className={styles.classDetailHero}>
+        <div className={styles.classDetailIdentity}>
+          <span className={styles.classDetailIcon}><UserGroupIcon/></span>
+          <div><span className={styles.classDetailKicker}><i/> TURMA ATIVA · {classInfo.shift.toUpperCase()}</span><h2>{openedClass}</h2><p>{classInfo.course} · {classInfo.grade} · Turno {classInfo.shift}</p></div>
+        </div>
+        <p className={styles.classDetailSummary}>Consulte as disciplinas, acompanhe a rotina da turma e acesse rapidamente os registros pedagógicos.</p>
+      </section>
+
+      <div className={styles.classDetailStats}>
+        <article><span className={styles.classDetailStatIcon}><UserGroupIcon/></span><div><small>Alunos matriculados</small><strong>{classInfo.students}</strong></div></article>
+        <article><span className={styles.classDetailStatIcon}><BookOpenIcon/></span><div><small>Disciplinas vinculadas</small><strong>{classInfo.subjects.length}</strong></div></article>
+        <article><span className={styles.classDetailStatIcon}><CalendarDaysIcon/></span><div><small>Aulas nesta semana</small><strong>{classLessons.length}</strong></div></article>
+        <article><span className={styles.classDetailStatIcon}><CheckCircleIcon/></span><div><small>Frequência média</small><strong>{classInfo.attendance}</strong></div></article>
+      </div>
+
+      <div className={styles.classDetailColumns}>
+        <section className={styles.classDetailPanel}>
+          <SectionHeading title="Disciplinas da turma" description="Acesse o acompanhamento de cada componente curricular."/>
+          <div className={styles.classDetailSubjectList}>{classInfo.subjects.map((subject) => <article className={styles.classDetailSubject} key={subject.code}>
+            <span className={styles.classDetailSubjectIcon}><BookOpenIcon/></span>
+            <div><strong>{subject.name}</strong><small>{subject.code} · {subject.lessons} aulas por semana</small><span>Último conteúdo: {subject.content}</span></div>
+            <button className={styles.iconButton} aria-label={`Ver detalhes de ${subject.name}`} onClick={() => openDetail(subject.name, `Acompanhamento de ${subject.name} para ${openedClass}: ${subject.lessons} aulas semanais. Último conteúdo registrado: ${subject.content}.`, 'subject', { className: openedClass, subject: subject.name })}><ChevronRightIcon/></button>
+          </article>)}</div>
+        </section>
+
+        <section className={styles.classDetailPanel}>
+          <SectionHeading title="Próximas aulas" description="Horários previstos na semana letiva." action={<button className={styles.linkButton} onClick={() => { setSelectedClass(openedClass); setActive('schedule'); }}>Ver grade <ArrowRightIcon/></button>}/>
+          {classLessons.length ? <div className={styles.classLessonList}>{classLessons.map((lesson) => <article key={`${lesson.day}-${lesson.time}-${lesson.subject}`}><div><strong>{lesson.day}</strong><small>{lesson.time}–{lesson.end}</small></div><span className={styles.classLessonRail}/><div><strong>{lesson.subject}</strong><small>{lesson.room} · {lesson.date}</small></div></article>)}</div> : <div className={styles.classDetailEmpty}>Nenhuma aula prevista nesta semana.</div>}
+        </section>
+      </div>
+
+      <section className={styles.classDetailPanel}>
+        <SectionHeading title="Alunos da turma" description={`A turma tem ${rosterCount} alunos matriculados.`} action={<span className={styles.sampleLabel}>Amostra demonstrativa · {Math.min(ROSTER.length, rosterCount)} de {rosterCount}</span>}/>
+        <div className={styles.classRosterGrid}>{ROSTER.slice(0, Math.min(6, rosterCount)).map((student, index) => <article key={student}><span className={styles.personInitial}>{student.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span><div><strong>{student}</strong><small>{index === 3 ? 'Acompanhamento pedagógico' : 'Matrícula ativa'}</small></div><span className={styles.rosterStatus}><i/> Ativo</span></article>)}</div>
+        <p className={styles.classDetailDisclaimer}>Esta tela é uma prévia visual; nomes e indicadores são demonstrativos.</p>
+      </section>
+    </div>;
+  };
+
+  const renderClasses = () => openedClass ? renderClassDetail() : <div className={styles.classGrid}>{CLASSES.map((className, index) => {
+    const classInfo = CLASS_DETAILS[index];
+    return <article className={styles.classCard} key={className}><div className={styles.classCardHead}><span className={styles.classMark}>{index + 1}</span><span className={styles.statusPill}>Ativa</span></div><h2>{className}</h2><p>{classInfo.course} · {classInfo.shift}</p><div className={styles.classMeta}><span><UserGroupIcon/> {classInfo.students} alunos</span><span><BookOpenIcon/> {classInfo.subjects.length} disciplinas</span></div><div className={styles.tagLine}>{classInfo.subjects.slice(0, 3).map(({ name }) => <span key={name}>{name}</span>)}</div><button className={styles.cardAction} onClick={() => { setSelectedClass(className); setOpenedClass(className); }}>Abrir turma <ArrowRightIcon/></button></article>;
+  })}</div>;
 
   const renderSubjects = () => <section className={styles.panel}><div className={styles.panelToolbar}><FilterSelect label="Turma" value={selectedClass} onChange={setSelectedClass} options={CLASSES}/><span className={styles.resultNote}>6 disciplinas atribuídas</span></div><div className={styles.subjectList}>{SUBJECTS.slice(0, 5).map((subject, index) => <article className={styles.subjectRow} key={subject}><span className={styles.subjectSymbol}><BookOpenIcon/></span><div className={styles.subjectMain}><strong>{subject}</strong><small>{selectedClass} · {index === 0 ? '4 aulas nesta semana' : `${3 + (index % 2)} aulas nesta semana`}</small></div><div className={styles.subjectMetric}><small>Alunos</small><strong>{index === 1 ? '28' : '32'}</strong></div><div className={styles.subjectMetric}><small>Último conteúdo</small><strong>{index % 2 ? '04 dez' : '03 dez'}</strong></div><button className={styles.iconButton} aria-label={`Abrir ${subject}`} onClick={() => openDetail(subject, `Visão da disciplina para ${selectedClass}: planejamento, conteúdos ministrados, frequência e avaliações.`, 'subject', { className: selectedClass, subject })}><ChevronRightIcon/></button></article>)}</div></section>;
 
@@ -363,15 +448,14 @@ export default function TeacherPortalPreview({ initialSection = 'dashboard' }: {
       <div className={styles.workspace}>
         <header className={styles.topbar}><div className={styles.topbarLeft}><button className={styles.menuButton} aria-label="Abrir menu" onClick={() => setMobileNavOpen(true)}><ListBulletIcon/></button><span className={styles.brandMarkSmall}>G</span><strong>Grafos</strong></div><div className={styles.topbarRight}><span className={styles.previewLabel}>PREVIEW LOCAL · DADOS DEMONSTRATIVOS</span><button className={styles.bellButton} aria-label="Notificações"><BellIcon/><i/></button><span className={styles.avatar}>MC</span><span className={styles.profileName}>Mariana Teixeira Coelho</span><ChevronDownIcon className={styles.profileChevron}/></div></header>
         <main id="main-content" className={styles.mainContent}>
-          <div className={styles.breadcrumb}><HomeIcon/><span>Home</span><ChevronRightIcon/><span>Professor</span><ChevronRightIcon/><strong>{currentItem.label}</strong></div>
-          <div className={styles.pageHeading}><div><span className={styles.eyebrow}>PORTAL DO PROFESSOR</span><h1>{TITLES[active]}</h1><p>{DESCRIPTIONS[active]}</p></div>{active !== 'dashboard' && active !== 'settings' && <button className={styles.helpButton} onClick={() => openDetail('Ajuda rápida', `Nesta área você pode consultar e organizar ${TITLES[active].toLocaleLowerCase('pt-BR')}.`)}><QuestionMarkCircleIcon/> Ajuda</button>}</div>
+          <div className={styles.breadcrumb}><HomeIcon/><span>Home</span><ChevronRightIcon/><span>Professor</span><ChevronRightIcon/>{active === 'classes' && openedClass ? <><button className={styles.breadcrumbBack} onClick={() => setOpenedClass(null)}>Minhas Turmas</button><ChevronRightIcon/><strong>Turma</strong></> : <strong>{currentItem.label}</strong>}</div>
+          <div className={styles.pageHeading}><div><span className={styles.eyebrow}>{active === 'classes' && openedClass ? 'DETALHES DA TURMA' : 'PORTAL DO PROFESSOR'}</span><h1>{active === 'classes' && openedClass ? openedClass : TITLES[active]}</h1><p>{active === 'classes' && openedClass ? 'Acompanhe os alunos, as disciplinas e a rotina desta turma.' : DESCRIPTIONS[active]}</p></div>{active !== 'dashboard' && active !== 'settings' && !(active === 'classes' && openedClass) && <button className={styles.helpButton} onClick={() => openDetail('Ajuda rápida', `Nesta área você pode consultar e organizar ${TITLES[active].toLocaleLowerCase('pt-BR')}.`)}><QuestionMarkCircleIcon/> Ajuda</button>}</div>
           {renderSection()}
           <footer className={styles.footer}>© 2026 Grafos · Ambiente de demonstração</footer>
         </main>
       </div>
       {announcementOpen && <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAnnouncementOpen(false); }}><section className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="announcement-modal-title"><header><div><h2 id="announcement-modal-title">Novo comunicado</h2><p>Escreva um aviso claro para sua turma.</p></div><button className={styles.iconButton} aria-label="Fechar" onClick={() => setAnnouncementOpen(false)}><XMarkIcon/></button></header><div className={styles.modalBody}><div className={styles.modalGrid}><FilterSelect label="Turma" value={selectedClass} onChange={setSelectedClass} options={CLASSES}/><FilterSelect label="Destinatários" value="Alunos da turma" options={['Alunos da turma', 'Responsáveis', 'Alunos e responsáveis']}/></div><label className={styles.formField}>Título do comunicado<input placeholder="Ex.: Revisão para a avaliação"/></label><label className={styles.formField}>Mensagem<textarea rows={5} placeholder="Informe o que a turma precisa saber..."/></label><div className={styles.modalGrid}><FilterSelect label="Publicação" value="Publicar agora" options={['Publicar agora', 'Agendar publicação']}/><label className={styles.formField}>Data do evento<input type="date" defaultValue="2026-12-09"/></label></div><label className={styles.checkField}><input type="checkbox"/> Marcar como evento no calendário</label></div><footer><button className={styles.buttonSecondary} onClick={() => setAnnouncementOpen(false)}>Cancelar</button><button className={styles.buttonPrimary} onClick={() => { setAnnouncementOpen(false); setNotice('Demonstração: comunicado preenchido e pronto para publicação.'); }}>Salvar rascunho</button><button className={styles.buttonPrimary} onClick={() => { setAnnouncementOpen(false); setNotice('Demonstração: comunicado pronto para publicação.'); }}>Publicar</button></footer></section></div>}
       {detail && <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDetail(null); }}><section className={`${styles.modal} ${styles.detailModal}`} role="dialog" aria-modal="true" aria-labelledby="detail-modal-title"><header><div><span className={styles.eyebrow}>{detail.kind === 'question' ? 'BANCO DE QUESTÕES' : detail.kind === 'announcement' ? 'COMUNICADO' : 'DETALHES'}</span><h2 id="detail-modal-title">{detail.title}</h2></div><button className={styles.iconButton} aria-label="Fechar" onClick={() => setDetail(null)}><XMarkIcon/></button></header><div className={styles.modalBody}><p>{detail.text}</p>
-        {detail.kind === 'class' && <><div className={styles.detailMetaGrid}><div className={styles.detailMetaCard}><span>Alunos</span><strong>28</strong></div><div className={styles.detailMetaCard}><span>Disciplinas</span><strong>4</strong></div><div className={styles.detailMetaCard}><span>Frequência média</span><strong>92%</strong></div></div><section className={styles.detailSection}><h3>Disciplinas da turma</h3><div className={styles.detailTagList}>{['Matemática', 'Língua Portuguesa', 'Geografia', 'Ciências'].map((item) => <span key={item}>{item}</span>)}</div></section><section className={styles.detailSection}><h3>Alunos da turma <small>Amostra · 4 de 28</small></h3><div className={styles.detailPeople}>{ROSTER.slice(0, 4).map((student, index) => <div key={student}><span className={styles.personInitial}>{student.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span><span><strong>{student}</strong><small>{index < 3 ? 'Matrícula ativa' : 'Acompanhamento pedagógico'}</small></span></div>)}</div></section></>}
         {detail.kind === 'subject' && <><div className={styles.detailMetaGrid}><div className={styles.detailMetaCard}><span>Turma</span><strong>{detail.data?.className}</strong></div><div className={styles.detailMetaCard}><span>Alunos vinculados</span><strong>28</strong></div><div className={styles.detailMetaCard}><span>Aulas nesta semana</span><strong>4</strong></div></div><section className={styles.detailSection}><h3>Acompanhamento</h3><div className={styles.detailInfoRows}><div><span>Média da turma</span><strong>7,4</strong></div><div><span>Frequência média</span><strong>92%</strong></div><div><span>Último conteúdo</span><strong>Frações equivalentes · 04 dez</strong></div><div><span>Próxima avaliação</span><strong>09 dez · AV4</strong></div></div></section></>}
         {detail.kind === 'content' && <><div className={styles.detailMetaGrid}><div className={styles.detailMetaCard}><span>Turma</span><strong>{detail.data?.className}</strong></div><div className={styles.detailMetaCard}><span>Disciplina</span><strong>{detail.data?.subject}</strong></div><div className={styles.detailMetaCard}><span>Data da aula</span><strong>{detail.data?.date}</strong></div></div><section className={styles.detailSection}><h3>Conteúdo registrado</h3><p>{detail.data?.note}</p><div className={styles.detailCallout}>Registro vinculado à aula e disponível para consulta no histórico da turma.</div></section></>}
         {detail.kind === 'activity' && <><div className={styles.detailMetaGrid}><div className={styles.detailMetaCard}><span>Turma</span><strong>{detail.data?.className}</strong></div><div className={styles.detailMetaCard}><span>Prazo</span><strong>{detail.data?.due}</strong></div><div className={styles.detailMetaCard}><span>Situação</span><strong>{detail.data?.status}</strong></div></div><section className={styles.detailSection}><h3>Participação dos alunos</h3><p>{detail.data?.count}</p><div className={styles.detailCallout}>A atividade está vinculada à turma selecionada. Aqui o professor acompanha o prazo e as entregas.</div></section></>}

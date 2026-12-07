@@ -68,6 +68,8 @@
 .breadcrumb svg { width: 15px; height: 15px; }
 .breadcrumb svg:nth-of-type(n+2) { width: 13px; height: 13px; color: #a0a8b2; }
 .breadcrumb strong { color: var(--ink); font-weight: 600; }
+.breadcrumbBack { padding: 0; border: 0; color: #687586; background: transparent; font: inherit; cursor: pointer; }
+.breadcrumbBack:hover { color: var(--green-dark); text-decoration: underline; }
 .pageHeading { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 23px; }
 .eyebrow { color: var(--green); font-size: 10px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
 .pageHeading h1 { margin: 6px 0 0; color: #111d2c; font-size: 25px; font-weight: 650; letter-spacing: -.025em; }
@@ -167,6 +169,57 @@
 .tagLine span, .weightChips span { padding: 5px 7px; border: 1px solid var(--line-soft); border-radius: 4px; color: #677486; background: #fafbfc; font-size: 9px; }
 .cardAction { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 14px; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line-soft); color: var(--green-dark); background: transparent; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
 .cardAction svg { width: 15px; height: 15px; }
+.classDetailPage { display: grid; gap: 14px; }
+.classDetailToolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.classDetailToolbar > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.classDetailToolbar > button svg { width: 15px; height: 15px; }
+.classDetailHero { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 21px 23px; border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: 6px; background: white; }
+.classDetailIdentity { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.classDetailIcon { display: grid; width: 48px; height: 48px; flex: 0 0 48px; place-items: center; border-radius: 6px; color: var(--green-dark); background: var(--green-soft); }
+.classDetailIcon svg { width: 23px; height: 23px; }
+.classDetailKicker { display: flex; align-items: center; gap: 6px; color: var(--green-dark); font-size: 9px; font-weight: 700; letter-spacing: .11em; }
+.classDetailKicker i, .rosterStatus i { width: 6px; height: 6px; border-radius: 50%; background: #2e9a55; }
+.classDetailIdentity h2 { margin: 5px 0 3px; color: #1d2b3c; font-size: 20px; font-weight: 650; }
+.classDetailIdentity p { margin: 0; color: #748193; font-size: 11px; }
+.classDetailSummary { max-width: 310px; margin: 0; color: #697688; font-size: 11px; line-height: 1.55; }
+.classDetailStats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
+.classDetailStats > article { display: flex; align-items: center; gap: 11px; min-width: 0; min-height: 76px; padding: 13px; border: 1px solid var(--line); border-radius: 6px; background: white; }
+.classDetailStatIcon { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; border-radius: 5px; color: var(--green-dark); background: var(--green-soft); }
+.classDetailStatIcon svg { width: 17px; height: 17px; }
+.classDetailStats > article > div { display: grid; gap: 4px; min-width: 0; }
+.classDetailStats small { overflow: hidden; color: #7c8897; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.classDetailStats strong { color: #27374a; font-size: 17px; font-weight: 650; }
+.classDetailColumns { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,.85fr); gap: 14px; align-items: start; }
+.classDetailPanel { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: white; }
+.classDetailSubjectList { padding: 0 17px; }
+.classDetailSubject { display: grid; grid-template-columns: 34px minmax(0,1fr) 32px; align-items: center; gap: 10px; min-height: 72px; border-bottom: 1px solid var(--line-soft); }
+.classDetailSubject:last-child { border-bottom: 0; }
+.classDetailSubjectIcon { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 5px; color: #657386; background: #f1f3f6; }
+.classDetailSubjectIcon svg { width: 17px; height: 17px; }
+.classDetailSubject > div { display: grid; gap: 4px; min-width: 0; }
+.classDetailSubject strong { color: #29384a; font-size: 11px; }
+.classDetailSubject small, .classDetailSubject > div > span { overflow: hidden; color: #7d8997; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.classDetailSubject .iconButton { width: 30px; min-width: 30px; min-height: 30px; }
+.classLessonList { padding: 3px 17px; }
+.classLessonList article { display: grid; grid-template-columns: 62px 10px minmax(0,1fr); align-items: center; gap: 10px; min-height: 62px; border-bottom: 1px solid var(--line-soft); }
+.classLessonList article:last-child { border-bottom: 0; }
+.classLessonList article > div { display: grid; gap: 4px; }
+.classLessonList article > div:first-child strong { color: #425166; font-size: 10px; }
+.classLessonList article > div:first-child small, .classLessonList article > div:last-child small { color: #8792a0; font-size: 9px; }
+.classLessonList article > div:last-child strong { color: #29384a; font-size: 10px; }
+.classLessonRail { position: relative; width: 8px; height: 8px; border: 2px solid #fff; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 1px #b8d9c2; }
+.classLessonRail::before { position: absolute; top: 7px; left: 2px; width: 1px; height: 47px; background: #dce9df; content: ''; }
+.classLessonList article:last-child .classLessonRail::before { display: none; }
+.classDetailEmpty { padding: 30px 16px; color: #7b8796; font-size: 11px; text-align: center; }
+.classRosterGrid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; padding: 14px 17px 7px; }
+.classRosterGrid article { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 9px; border: 1px solid var(--line-soft); border-radius: 5px; }
+.classRosterGrid article > div { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.classRosterGrid strong { overflow: hidden; color: #344357; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.classRosterGrid small { color: #8792a0; font-size: 9px; }
+.rosterStatus { display: inline-flex; align-items: center; gap: 5px; color: #36734a; font-size: 9px; }
+.rosterStatus i { width: 5px; height: 5px; }
+.sampleLabel { color: #7c8897; font-size: 9px; white-space: nowrap; }
+.classDetailDisclaimer { margin: 0; padding: 0 17px 13px; color: #8a95a3; font-size: 9px; }
 .panelToolbar > .filter { flex-basis: 220px; }
 .resultNote { color: #788494; font-size: 10px; }
 .subjectList { padding: 0 17px; }
@@ -429,6 +482,7 @@
   .settingsGrid { grid-template-columns: 1fr; }
   .attendanceOverview, .eventsLayout { grid-template-columns: 1fr; }
   .attendanceCalendar, .eventsCalendar { border-right: 0; border-bottom: 1px solid var(--line-soft); }
+  .classDetailColumns { grid-template-columns: 1fr; }
 }
 @media (max-width: 620px) {
   .mainContent { padding: 16px 13px 22px; }
@@ -468,6 +522,19 @@
   .weekLesson small { font-size: 8px; }
   .agendaRow { grid-template-columns: 52px 75px minmax(0,1fr) 30px; gap: 7px; }
   .classGrid { grid-template-columns: 1fr; }
+  .classDetailToolbar { align-items: stretch; flex-direction: column; }
+  .classDetailToolbar > div { display: grid; grid-template-columns: 1fr 1fr; }
+  .classDetailToolbar > div button { min-width: 0; padding: 0 7px; font-size: 10px; }
+  .classDetailHero { align-items: flex-start; flex-direction: column; padding: 16px; }
+  .classDetailSummary { max-width: none; padding-left: 62px; }
+  .classDetailStats { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+  .classDetailStats > article { min-height: 66px; padding: 9px; gap: 8px; }
+  .classDetailStatIcon { width: 30px; height: 30px; flex-basis: 30px; }
+  .classDetailStats small { font-size: 8px; }
+  .classRosterGrid { grid-template-columns: 1fr; padding-right: 10px; padding-left: 10px; }
+  .sampleLabel { white-space: normal; text-align: right; }
+  .classDetailSubjectList, .classLessonList { padding-right: 10px; padding-left: 10px; }
+  .classDetailSubject > div > span { max-width: 200px; }
   .subjectList { padding: 0 10px; }
   .subjectRow { grid-template-columns: 34px minmax(0,1fr) 28px; gap: 8px; padding: 9px 0; }
   .subjectMetric { display: none; }
