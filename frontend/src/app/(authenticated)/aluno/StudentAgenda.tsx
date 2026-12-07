@@ -12,9 +12,10 @@ import {
 } from '@heroicons/react/24/outline';
 import { DatePickerInput } from '@/components/ui/DatePickerInput';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { useAuthStore } from '@/stores/authStore';
 import { classSchedulesService } from '@/services/class-schedules.service';
 import { enrollmentsService } from '@/services/enrollments.service';
+import { useLearnerPortalTarget } from './shared/useLearnerPortalTarget';
+import { ResponsibleChildContext } from '@/components/parents/ResponsibleChildContext';
 import styles from './student-portal.module.css';
 
 const DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
@@ -34,27 +35,30 @@ function weekDays(value: string) {
 
 interface StudentAgendaProps {
   view: 'dashboard' | 'schedule';
+  studentUserId?: string;
 }
 
-export default function StudentAgenda({ view }: StudentAgendaProps) {
+export default function StudentAgenda({ view, studentUserId }: StudentAgendaProps) {
   const router = useRouter();
-  const { user } = useAuthStore();
-  const studentId = user?.studentProfile?.id;
+  const { learner, studentId, isLoading: loadingLearner, isError: learnerError } = useLearnerPortalTarget(studentUserId);
   const [selectedDate, setSelectedDate] = useState(() => dateValue(new Date()));
   const userSelectedDate = useRef(false);
   const initialDateAdjusted = useRef(false);
 
-  const { data: enrollment, isLoading: loadingEnrollment, isError: enrollmentError } = useQuery({
+  const { data: ownEnrollment, isLoading: loadingEnrollment, isError: enrollmentError } = useQuery({
     queryKey: ['student-agenda-enrollment', studentId],
     queryFn: async () => {
       if (!studentId) return null;
       const response = await enrollmentsService.findAll({ studentId, isActive: true, limit: 1000 });
       return response.data.find((item) => item.class) ?? null;
     },
-    enabled: Boolean(studentId),
+    enabled: Boolean(studentId && !studentUserId),
   });
 
-  const classId = enrollment?.classId;
+  const enrollment = studentUserId
+    ? learner?.studentProfile?.classEnrollments?.find((item) => item.class)
+    : ownEnrollment;
+  const classId = enrollment?.classId ?? enrollment?.class?.id;
   const { data: schedules = [], isLoading: loadingSchedules, isError: scheduleError } = useQuery({
     queryKey: ['student-agenda-schedules', classId],
     queryFn: () => classId ? classSchedulesService.getClassSchedulesFromApi(classId) : Promise.resolve([]),
@@ -86,8 +90,8 @@ export default function StudentAgenda({ view }: StudentAgendaProps) {
       .sort((a, b) => a.startTime.localeCompare(b.startTime));
   }, [schedules, selectedDay]);
   const classLabel = enrollment?.class?.name;
-  const shiftLabel = enrollment?.class?.shift;
-  const studentName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'estudante';
+  const shiftLabel = (enrollment?.class as { shift?: string } | undefined)?.shift;
+  const studentName = [learner?.firstName, learner?.lastName].filter(Boolean).join(' ') || 'estudante';
   const headingDate = selectedDay.toLocaleDateString('pt-BR', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
   });
@@ -104,8 +108,8 @@ export default function StudentAgenda({ view }: StudentAgendaProps) {
     setSelectedDate(value);
   };
 
-  const isLoading = loadingEnrollment || loadingSchedules || !selectedDate;
-  const hasError = enrollmentError || scheduleError;
+  const isLoading = loadingLearner || loadingEnrollment || loadingSchedules || !selectedDate;
+  const hasError = learnerError || enrollmentError || scheduleError;
 
   return (
     <main className={`${styles.portal} ${styles.main}`}>
@@ -121,6 +125,7 @@ export default function StudentAgenda({ view }: StudentAgendaProps) {
           </div>
         )}
       </div>
+      {studentUserId && <ResponsibleChildContext childId={studentUserId} />}
 
       {isLoading ? (
         <section className={`${styles.panel} ${styles.emptySchedule}`}><LoadingSpinner size="lg" text="Carregando sua agenda..." /></section>
@@ -207,8 +212,8 @@ export default function StudentAgenda({ view }: StudentAgendaProps) {
             </section>
             <section className={styles.shortcuts}>
               <h2>Acesso rápido</h2>
-              <button type="button" onClick={() => router.push('/aluno/grades')}><ClipboardDocumentCheckIcon aria-hidden="true" /><span>Consultar notas</span><ChevronRightIcon aria-hidden="true" /></button>
-              <button type="button" onClick={() => router.push('/aluno/subjects')}><BookOpenIcon aria-hidden="true" /><span>Ver disciplinas</span><ChevronRightIcon aria-hidden="true" /></button>
+              <button type="button" onClick={() => router.push(studentUserId ? `/responsaveis/children/${studentUserId}/grades` : '/aluno/grades')}><ClipboardDocumentCheckIcon aria-hidden="true" /><span>Consultar notas</span><ChevronRightIcon aria-hidden="true" /></button>
+              <button type="button" onClick={() => router.push(studentUserId ? `/responsaveis/children/${studentUserId}/subjects` : '/aluno/subjects')}><BookOpenIcon aria-hidden="true" /><span>Ver disciplinas</span><ChevronRightIcon aria-hidden="true" /></button>
             </section>
             <section className={styles.weekNote}>
               <strong>Precisa consultar outra data?</strong>

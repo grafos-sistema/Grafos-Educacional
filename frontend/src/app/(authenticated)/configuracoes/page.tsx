@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { useToast } from '@/hooks/useToast';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { UserRole } from '@/types/user.types';
 
 const roleLabels: Record<string, string> = {
   SUPER_ADMIN_GLOBAL: 'Super Admin Global',
@@ -120,6 +121,54 @@ export default function ConfiguracoesPage() {
           ou entre novamente no sistema.
         </div>
       </div>
+    );
+  }
+
+  const activeRole = user.activeProfile ?? user.role;
+  if (activeRole === UserRole.STUDENT || activeRole === UserRole.PARENT) {
+    const roleLabel = roleLabels[activeRole] ?? 'Usuário';
+
+    return (
+      <main className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+        <header>
+          <div className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-700 dark:text-primary-300">CONTA</div>
+          <h1 className="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">Configurações</h1>
+          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">Gerencie seus dados de acesso e a segurança da conta.</p>
+        </header>
+
+        <section className="rounded-[5px] border border-gray-200 bg-white p-4 sm:p-5 dark:border-gray-700 dark:bg-gray-800">
+          <div className="mb-4 flex items-center gap-3 border-b border-gray-200 pb-4 dark:border-gray-700">
+            <span className="rounded-[5px] bg-gray-100 p-2 text-gray-600 dark:bg-gray-700 dark:text-gray-300"><UserCircleIcon className="h-5 w-5" aria-hidden="true" /></span>
+            <div><h2 className="font-semibold text-gray-900 dark:text-white">Informações da conta</h2><p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">Dados do perfil de {roleLabel.toLocaleLowerCase('pt-BR')}.</p></div>
+          </div>
+          <dl className="divide-y divide-gray-100 dark:divide-gray-700">
+            <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"><dt className="text-sm text-gray-500 dark:text-gray-400">Nome</dt><dd className="text-sm font-medium text-gray-900 dark:text-white">{user.firstName} {user.lastName}</dd></div>
+            <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"><dt className="text-sm text-gray-500 dark:text-gray-400">E-mail</dt><dd className="flex flex-wrap items-center gap-2 text-sm font-medium text-gray-900 dark:text-white">{user.email}<Badge variant={user.emailVerified ? 'success' : 'warning'} size="sm">{user.emailVerified ? 'Verificado' : 'Não verificado'}</Badge></dd></div>
+            <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"><dt className="text-sm text-gray-500 dark:text-gray-400">Perfil</dt><dd className="text-sm font-medium text-gray-900 dark:text-white">{roleLabel}</dd></div>
+            <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"><dt className="text-sm text-gray-500 dark:text-gray-400">Status</dt><dd><Badge variant={user.isActive ? 'success' : 'error'} size="sm">{user.isActive ? 'Conta ativa' : 'Conta inativa'}</Badge></dd></div>
+          </dl>
+          <div className="mt-4 border-t border-gray-200 pt-4 dark:border-gray-700"><Button variant="secondary" onClick={() => router.push('/perfil')}>Editar perfil</Button></div>
+        </section>
+
+        <section className="rounded-[5px] border border-gray-200 bg-white p-4 sm:p-5 dark:border-gray-700 dark:bg-gray-800">
+          <div className="mb-4 flex items-center gap-3 border-b border-gray-200 pb-4 dark:border-gray-700">
+            <span className="rounded-[5px] bg-gray-100 p-2 text-gray-600 dark:bg-gray-700 dark:text-gray-300"><LockClosedIcon className="h-5 w-5" aria-hidden="true" /></span>
+            <div><h2 className="font-semibold text-gray-900 dark:text-white">Segurança</h2><p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">Altere a senha usada para acessar sua conta.</p></div>
+          </div>
+          <form onSubmit={handleChangePassword} className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <Input label="Senha atual" type="password" autoComplete="current-password" value={passwordData.currentPassword} onChange={(event) => setPasswordData({ ...passwordData, currentPassword: event.target.value })} required leftIcon={<LockClosedIcon className="h-5 w-5 text-gray-400" />} />
+              <span className="hidden md:block" aria-hidden="true" />
+              <Input label="Nova senha" type="password" autoComplete="new-password" value={passwordData.newPassword} onChange={(event) => setPasswordData({ ...passwordData, newPassword: event.target.value })} required minLength={6} leftIcon={<LockClosedIcon className="h-5 w-5 text-gray-400" />} />
+              <Input label="Confirmar nova senha" type="password" autoComplete="new-password" value={passwordData.confirmPassword} onChange={(event) => setPasswordData({ ...passwordData, confirmPassword: event.target.value })} required minLength={6} leftIcon={<ShieldCheckIcon className="h-5 w-5 text-gray-400" />} />
+            </div>
+            <div className="flex flex-wrap justify-end gap-2 border-t border-gray-200 pt-4 dark:border-gray-700">
+              <Button type="button" variant="secondary" onClick={() => setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' })} disabled={changePasswordMutation.isPending}>Limpar</Button>
+              <Button type="submit" isLoading={changePasswordMutation.isPending} disabled={changePasswordMutation.isPending}>Salvar nova senha</Button>
+            </div>
+          </form>
+        </section>
+      </main>
     );
   }
 

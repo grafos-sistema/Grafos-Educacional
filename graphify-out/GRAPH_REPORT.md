@@ -1,101 +1,101 @@
-# Graph Report - Grafos-Educacional  (2026-09-04)
+# Graph Report - Grafos-Portal-Parity-20261206  (2026-12-06)
 
 ## Corpus Check
-- 726 files · ~1,105,570 words
+- 770 files · ~3,365,966 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 5021 nodes · 11222 edges · 368 communities (253 shown, 115 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 72 edges (avg confidence: 0.78)
+- 5353 nodes · 11856 edges · 389 communities (262 shown, 127 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 69 edges (avg confidence: 0.78)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f2f6f991`
+- Built from commit: `67527934`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - user.types.ts
 - app.module.ts
-- LessonPlansController
-- Select.tsx
-- AssignmentsController
+- CreateLessonPlanDto
+- services/rankings.service.ts
 - CreateAssignmentDto
+- LearnerSubjectDetailsPortal.tsx
 - ActivitiesController
 - ActivitiesService
-- questions/page.tsx
 - useAuthStore
-- CreateEventDto
+- Button.tsx
+- events.controller.ts
 - auth.ts
 - StudentsController
 - ExamsService
-- TeachersController
+- CreateTeacherDto
 - ParentStudentsService
 - DatePickerInput.tsx
-- AttendancesController
+- api.ts
 - SchedulesService
 - ClassSubjectRequestsService
 - services/exams.service.ts
-- TeacherSubjectsController
+- CreateAnnouncementDto
 - CreateCourseDto
 - PrismaService
 - CreateLessonContentDto
 - dependencies
 - devDependencies
 - GradeCompositionsController
-- questions.controller.ts
+- CreateQuestionDto
 - EnrollmentsService
 - devDependencies
 - teacher-schedules/page.tsx
 - UsersController
 - scripts
 - CreateClassSubjectDto
-- ParentsController
+- MonitoringDashboard.tsx
 - EnrollmentsController
-- ReportsController
+- ReportsService
 - announcements/page.tsx
 - AttendancesService
 - professor/subject-requests/page.tsx
-- InstitutionsService
+- InstitutionsController
 - SAEBDescriptorsService
 - coordenador/ideb/page.tsx
 - CreateAcademicYearDto
 - ObservationsService
-- ClassesService
+- classes.controller.ts
 - activities.controller.ts
 - AnnouncementComposerModal.tsx
-- cn
+- useAuth
 - CoursesController
 - CreateIDEBTargetDto
 - 20260624015306_initial_schema.sql
 - ApiResponse
 - QuestionsController
-- AcademicPeriodsController
+- CreateAcademicPeriodDto
 - ApiOperation
-- ParentsService
-- professor/grades/page.tsx
+- ParentsController
+- EvaluationManagementPage.tsx
 - question-categories.controller.ts
 - authStore.ts
 - SubjectsController
 - AuthController
 - GradesController
 - jwt-auth.guard.ts
-- EventComposerModal.tsx
+- RichTextEditor.tsx
 - dependencies
 - reset-test-database.ts
 - services/institutions.service.ts
 - TenantScopeGuard
 - InstitutionGuard
 - DashboardService
-- RankingsService
-- EvaluationsController
-- class-options.ts
+- RankingsController
+- ObservationsController
+- common.types.ts
 - EventsController
 - framer-motion
 - compilerOptions
 - AuthContext.tsx
 - QuestionCategoriesController
-- api.ts
+- EventComposerModal.tsx
 - NotificationsController
 - 20260624021210_integrate_auth_users.sql
 - public.can_write_attendance
@@ -106,34 +106,34 @@
 - Public
 - support-tickets/page.tsx
 - SkipOwnership
-- CreateGradeDto
+- BulkGradeDto
 - scripts
 - audit-supabase-rls.mjs
 - PerformanceInterceptor
 - Sidebar.tsx
 - src/app/layout.tsx
-- TeacherSubjectsService
+- TeacherSubjectsController
 - public.current_student_is_assigned_to_exam
 - date.validator.ts
-- LessonContentsController
+- StudentAgenda.tsx
 - CreateUserDto
 - scripts
 - CreateSubjectDto
 - ErrorBoundary.tsx
 - StudentFormTabs.tsx
 - @supabase/supabase-js
-- services/events.service.ts
-- institutions.controller.ts
+- LearnerAttendancePortal.tsx
+- CreateInstitutionDto
 - compilerOptions
 - compilerOptions
 - manifest.json
 - auth.controller.ts
 - AuthService
-- CreateAcademicPeriodDto
+- InstitutionsService
 - jest
 - CurrentUserPayload
 - CacheService
-- useAuth
+- LoginHelpModal.tsx
 - AnnouncementsService
 - recharts
 - IDEBService
@@ -141,7 +141,7 @@
 - public.class_enrollments
 - middleware.ts
 - public.exam_assignments
-- CreateTeacherDto
+- CreateAttendanceDto
 - devDependencies
 - public-create-support-ticket/index.ts
 - database.types.ts
@@ -152,19 +152,19 @@
 - GRAFOS EDUCACIONAL
 - configuration.ts
 - InstitutionLoginForm.tsx
-- @headlessui/react
+- questions/page.tsx
 - react
 - ExportService
-- UpcomingEventsQueryDto
-- BulkGradeDto
+- cache-manager
+- preview-institucional/InstitutionalSections.tsx
 - PublicRegisterDto
-- TeachersService
+- app/InstitutionalSections.tsx
 - public.academic_periods
 - public.evaluations
 - IDEBController
 - BulkUserImportModal.tsx
 - public.class_schedules
-- events/events.service.ts
+- RankingsService
 - subject-colors.ts
 - exclude
 - vercel-postbuild-fix.mjs
@@ -174,7 +174,7 @@
 - create-invite/index.ts
 - 20260802120000_phase1_auth_roles.sql
 - nest-cli.json
-- subjects/subjects.service.ts
+- professor/page.tsx
 - bootstrap-global-admin.ts
 - PASSO-A-PASSO-DETALHADO.md
 - EventCalendar.tsx
@@ -185,15 +185,15 @@
 - date-fns
 - JwtStrategy
 - AchievementsController
-- SkeletonLoader.tsx
+- app/DashboardUI.tsx
 - EventsService
-- AcademicPeriodsService
-- app/[institution]/page.tsx
+- preview-institucional/page.tsx
+- QuestionsService
 - academic-years/[id]/page.tsx
 - deno-ambient.d.ts
 - onboard/index.ts
 - react-imask
-- Button.tsx
+- services/classes.service.ts
 - @tiptap/extension-placeholder
 - react-dom
 - @tiptap/extension-underline
@@ -207,41 +207,56 @@
 - InstitutionFormTabs.tsx
 - @tiptap/react
 - AchievementsService
-- services/rankings.service.ts
-- CalendarQueryDto
+- CreateTeacherAttendanceDto
+- StudentCommunication.tsx
 - address-utils.ts
 - frontend/tailwind.config.ts
 - landing/app/layout.tsx
 - landing/postcss.config.mjs
 - public.can_access_institution
-- calculateScheduleLoad
-- institutions/[id]/edit/page.tsx
+- preview-institucional/RoutineFeatureVisual.tsx
+- app/RoutineFeatureVisual.tsx
 - docker-entrypoint.sh
-- api-url.ts
+- getApiBaseUrl
 - CacheInterceptor
 - CreateGradeCompositionDto
-- parent-students.controller.ts
+- QueryActivityDto
 - public.grades
-- grade-level.validator.ts
-- AvatarCropModal.tsx
+- validators/index.ts
+- activities.module.ts
 - ChangePasswordDto
 - public.grade_compositions
-- LoginDto
+- TeacherAttendancesService
 - @heroui/react
-- auth.module.ts
+- tenant-scope.guard.ts
 - communication/page.tsx
-- CalculateIDEBDto
+- AddQuestionDto
 - AppModule
 - frontend/AGENTS.md
 - public.grade_compositions
 - frontend/eslint.config.mjs
 - frontend/next.config.ts
 - frontend/postcss.config.mjs
-- @supabase/supabase-js
+- clsx
+- landing/app/page.tsx
 - landing/next.config.ts
 - landing/tailwind.config.ts
 - public.institution_invites
-- clsx
+- QueryQuestionDto
+- services/observations.service.ts
+- .uploadImage
+- super-admin/page.tsx
+- services/enrollments.service.ts
+- student-registration-preview-brief.md
+- @tiptap/extension-text-align
+- public.lesson_plans
+- public.grades
+- public.institutions
+- public.institution_units
+- public.institutions
+- public.lesson_plans
+- public.institution_units
+- public.user_institutions
 - public.can_manage_academic_year
 - public.achievements
 - public.activities
@@ -260,7 +275,6 @@
 - public.institution_documents
 - public.institution_units
 - public.lesson_contents
-- public.lesson_plans
 - public.notifications
 - public.points_transactions
 - public.question_categories
@@ -312,81 +326,77 @@
 - RegisterDto
 
 ## God Nodes (most connected - your core abstractions)
-1. `ApiResponse` - 230 edges
-2. `useAuthStore` - 156 edges
-3. `CurrentUserPayload` - 97 edges
-4. `Button()` - 96 edges
-5. `PrismaService` - 90 edges
+1. `ApiResponse` - 231 edges
+2. `useAuthStore` - 159 edges
+3. `CurrentUserPayload` - 99 edges
+4. `PrismaService` - 90 edges
+5. `Button()` - 86 edges
 6. `SkipOwnership()` - 69 edges
 7. `UserRole` - 69 edges
-8. `Badge()` - 57 edges
-9. `Select` - 57 edges
-10. `LoadingSpinner()` - 56 edges
+8. `LoadingSpinner()` - 58 edges
+9. `Select` - 58 edges
+10. `Input` - 54 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `ResetPasswordPage()` --calls--> `useAuthStore`  [EXTRACTED]
-  frontend/src/app/(auth)/reset-password/page.tsx → frontend/src/stores/authStore.ts
-- `AdminRankingsPage()` --calls--> `useAuthStore`  [EXTRACTED]
-  frontend/src/app/(authenticated)/admin/rankings/page.tsx → frontend/src/stores/authStore.ts
-- `NewUserPageContentProps` --references--> `UserRole`  [EXTRACTED]
-  frontend/src/app/(authenticated)/admin/users/new/page.tsx → frontend/src/types/user.types.ts
-- `StudentAttendancePage()` --calls--> `useAuthStore`  [EXTRACTED]
-  frontend/src/app/(authenticated)/aluno/attendance/page.tsx → frontend/src/stores/authStore.ts
-- `CoordinatorDashboardPage()` --calls--> `useAuthStore`  [EXTRACTED]
-  frontend/src/app/(authenticated)/coordinator/dashboard/page.tsx → frontend/src/stores/authStore.ts
+- `AdminLoginPage()` --calls--> `useAuth()`  [EXTRACTED]
+  frontend/src/app/(auth)/login/admin/page.tsx → frontend/src/contexts/AuthContext.tsx
+- `AlunoLogin()` --calls--> `useAuth()`  [EXTRACTED]
+  frontend/src/app/(auth)/login/aluno/page.tsx → frontend/src/contexts/AuthContext.tsx
+- `PortalProfessorLogin()` --calls--> `useAuth()`  [EXTRACTED]
+  frontend/src/app/(auth)/login/professor/page.tsx → frontend/src/contexts/AuthContext.tsx
+- `PaisLoginPage()` --calls--> `useAuth()`  [EXTRACTED]
+  frontend/src/app/(auth)/login/responsaveis/page.tsx → frontend/src/contexts/AuthContext.tsx
+- `SuperAdminLoginPage()` --calls--> `useAuth()`  [EXTRACTED]
+  frontend/src/app/(auth)/login/super-admin/page.tsx → frontend/src/contexts/AuthContext.tsx
 
 ## Import Cycles
 - None detected.
 
-## Communities (368 total, 115 thin omitted)
+## Communities (389 total, 127 thin omitted)
 
 ### Community 0 - "user.types.ts"
-Cohesion: 0.04
-Nodes (51): AdminDashboard(), AlunoDashboard(), ConfiguracoesPage(), getMutationErrorMessage(), roleLabels, CoordinatorDashboardPage(), ParentChildrenPage(), PaisDashboard() (+43 more)
+Cohesion: 0.05
+Nodes (46): genderLabels, roleLabels, UserDetailPage(), EditInstitutionPage(), EditInstitutionPageProps, normalizeIsActive(), NewInstitutionPage(), normalizeIsActive() (+38 more)
 
 ### Community 1 - "app.module.ts"
 Cohesion: 0.04
-Nodes (75): AcademicPeriodsModule, Module, AcademicYearsModule, Module, AchievementsModule, Module, AnnouncementsModule, Module (+67 more)
+Nodes (73): AcademicPeriodsModule, Module, AcademicYearsModule, Module, AchievementsModule, Module, AnnouncementsModule, Module (+65 more)
 
-### Community 2 - "LessonPlansController"
+### Community 2 - "CreateLessonPlanDto"
 Cohesion: 0.06
-Nodes (35): CreateLessonPlanDto, ApiProperty, IsDateString, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength (+27 more)
+Nodes (40): CreateLessonPlanDto, LessonPlanPeriodSectionDto, ApiProperty, IsArray, IsDateString, IsNotEmpty, IsOptional, IsString (+32 more)
 
-### Community 3 - "Select.tsx"
-Cohesion: 0.06
-Nodes (37): ResetPasswordPage(), AdminRankingsPage(), periodLabels, periodOptions, periodLabels, periodOptions, CoordinatorRankingsPage(), periodLabels (+29 more)
+### Community 3 - "services/rankings.service.ts"
+Cohesion: 0.07
+Nodes (34): AdminRankingsPage(), periodLabels, periodOptions, nameForDisplay(), periodLabels, periodOptions, positionChange(), StudentRankingsPage() (+26 more)
 
-### Community 4 - "AssignmentsController"
-Cohesion: 0.13
-Nodes (17): AssignmentsController, ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiTags, Body, Controller (+9 more)
+### Community 4 - "CreateAssignmentDto"
+Cohesion: 0.05
+Nodes (45): AssignmentsController, ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiTags, Body, Controller (+37 more)
 
-### Community 5 - "CreateAssignmentDto"
-Cohesion: 0.06
-Nodes (28): AssignmentResponseDto, ApiProperty, CreateAssignmentDto, ApiProperty, IsDateString, IsNotEmpty, IsNumber, IsOptional (+20 more)
+### Community 5 - "LearnerSubjectDetailsPortal.tsx"
+Cohesion: 0.09
+Nodes (28): LearnerGradeDetailsPortal(), formatDate(), LearnerGradesPortal(), periodKeyOf(), formatDate(), LearnerSubjectDetailsPortal(), LearnerSubjectsPortal(), useLearnerPortalTarget() (+20 more)
 
 ### Community 6 - "ActivitiesController"
 Cohesion: 0.24
-Nodes (16): ActivitiesController, ApiBearerAuth, ApiOperation, ApiParam, ApiTags, Body, Controller, CurrentUser (+8 more)
+Nodes (15): ActivitiesController, ApiBearerAuth, ApiOperation, ApiParam, ApiTags, Body, Controller, CurrentUser (+7 more)
 
-### Community 7 - "ActivitiesService"
-Cohesion: 0.16
-Nodes (4): ActivitiesService, Injectable, PdfService, Injectable
+### Community 8 - "useAuthStore"
+Cohesion: 0.07
+Nodes (49): PendingApprovalPage(), profileTypeLabels, SelectProfilePage(), SubjectsPage(), ConfiguracoesPage(), getMutationErrorMessage(), roleLabels, CoordinatorLessonPlansPage() (+41 more)
 
-### Community 8 - "questions/page.tsx"
+### Community 9 - "Button.tsx"
 Cohesion: 0.05
-Nodes (67): CoordinatorLessonPlansPage(), statusColors, statusLabels, CoordinatorObservationsPage(), priorityColors, priorityLabels, typeLabels, statusColors (+59 more)
+Nodes (58): EditClassPage(), AdminDashboard(), CoordinatorDashboardPage(), genderLabels, ProfessorClassDetailsPage(), ProfessorDashboard(), MySubjectsPage(), ClassStudentsManager() (+50 more)
 
-### Community 9 - "useAuthStore"
-Cohesion: 0.06
-Nodes (49): PendingApprovalPage(), profileTypeLabels, SelectProfilePage(), SubjectsPage(), StudentSchedulePage(), CoordinatorTeacherDetailPage(), formatDate(), genderLabels (+41 more)
-
-### Community 10 - "CreateEventDto"
-Cohesion: 0.12
-Nodes (18): CreateEventDto, EventAttachmentDto, ApiProperty, ApiPropertyOptional, IsArray, IsBoolean, IsDateString, IsEnum (+10 more)
+### Community 10 - "events.controller.ts"
+Cohesion: 0.05
+Nodes (48): CalendarQueryDto, ApiProperty, ApiPropertyOptional, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID (+40 more)
 
 ### Community 11 - "auth.ts"
 Cohesion: 0.11
-Nodes (24): ChangePasswordFormData, changePasswordSchema, ForgotPasswordFormData, forgotPasswordSchema, LoginFormData, RegisterFormData, registerSchema, ResetPasswordFormData (+16 more)
+Nodes (23): ChangePasswordFormData, changePasswordSchema, ForgotPasswordFormData, forgotPasswordSchema, RegisterFormData, registerSchema, ResetPasswordFormData, resetPasswordSchema (+15 more)
 
 ### Community 12 - "StudentsController"
 Cohesion: 0.08
@@ -396,21 +406,21 @@ Nodes (31): CreateStudentDto, ApiProperty, IsNotEmpty, IsOptional, IsString, IsU
 Cohesion: 0.10
 Nodes (12): ExamsController, Body, Controller, Get, Param, Post, Query, Roles (+4 more)
 
-### Community 14 - "TeachersController"
-Cohesion: 0.19
-Nodes (15): TeachersController, ApiBearerAuth, ApiOperation, ApiQuery, ApiTags, Body, Controller, Delete (+7 more)
+### Community 14 - "CreateTeacherDto"
+Cohesion: 0.06
+Nodes (31): CreateTeacherDto, ApiProperty, IsArray, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength (+23 more)
 
 ### Community 15 - "ParentStudentsService"
-Cohesion: 0.07
-Nodes (27): CreateParentStudentDto, ApiProperty, IsBoolean, IsNotEmpty, IsOptional, IsString, IsUUID, ApiProperty (+19 more)
+Cohesion: 0.06
+Nodes (29): CreateParentStudentDto, ApiProperty, IsBoolean, IsNotEmpty, IsOptional, IsString, IsUUID, ParentStudentResponseDto (+21 more)
 
 ### Community 16 - "DatePickerInput.tsx"
 Cohesion: 0.16
 Nodes (21): buildDateWithTime(), DatePickerInput, DatePickerInputProps, formatDateTimeLocalValue(), formatDisplayDate(), formatIsoDate(), formatTimeLabel(), getDatePart() (+13 more)
 
-### Community 17 - "AttendancesController"
-Cohesion: 0.19
-Nodes (18): AttendancesController, ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiTags, Body, CacheTTL (+10 more)
+### Community 17 - "api.ts"
+Cohesion: 0.07
+Nodes (24): api, apiBaseUrl, AUTH_ROUTES_THAT_REQUIRE_RELOGIN, TODO: Fix circular dependency with authService, FriendlyErrorInfo, questionImageUploadService, AttendanceReport, GradesReport (+16 more)
 
 ### Community 18 - "SchedulesService"
 Cohesion: 0.07
@@ -424,25 +434,25 @@ Nodes (29): ClassSubjectRequestsController, ApiBearerAuth, ApiOperation, ApiQuer
 Cohesion: 0.08
 Nodes (26): PageProps, examTypeColors, examTypeLabels, PageProps, proficiencyLabels, examTypeLabels, PageProps, statusColors (+18 more)
 
-### Community 21 - "TeacherSubjectsController"
-Cohesion: 0.22
-Nodes (14): TeacherSubjectsController, ApiBearerAuth, ApiOperation, ApiTags, Body, Controller, CurrentUser, Delete (+6 more)
+### Community 21 - "CreateAnnouncementDto"
+Cohesion: 0.10
+Nodes (22): AnnouncementPriority, CreateAnnouncementDto, ApiProperty, ApiPropertyOptional, IsArray, IsDateString, IsEnum, IsNotEmpty (+14 more)
 
 ### Community 22 - "CreateCourseDto"
 Cohesion: 0.10
 Nodes (15): CoursesService, Injectable, CourseResponseDto, ApiProperty, CreateCourseDto, ApiProperty, IsNotEmpty, IsOptional (+7 more)
 
 ### Community 23 - "PrismaService"
-Cohesion: 0.07
-Nodes (12): CachedInstitutions, RequestLike, localAdmin, RequestFixture, JwtPayload, calculateGradeAverage(), GradeValue, InstitutionCaller (+4 more)
+Cohesion: 0.06
+Nodes (12): AttendanceActor, DAY_OF_WEEK, JwtPayload, managerRoles, managerRoles, calculateGradeAverage(), GradeValue, InstitutionCaller (+4 more)
 
 ### Community 24 - "CreateLessonContentDto"
-Cohesion: 0.11
-Nodes (15): CreateLessonContentDto, ApiProperty, IsDateString, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength (+7 more)
+Cohesion: 0.07
+Nodes (28): CreateLessonContentDto, ApiProperty, IsDateString, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength (+20 more)
 
 ### Community 25 - "dependencies"
 Cohesion: 0.06
-Nodes (31): axios, dependencies, axios, @heroicons/react, @hookform/resolvers, jwt-decode, lucide-react, next (+23 more)
+Nodes (31): axios, dependencies, axios, @headlessui/react, @heroicons/react, @hookform/resolvers, jwt-decode, lucide-react (+23 more)
 
 ### Community 26 - "devDependencies"
 Cohesion: 0.04
@@ -452,21 +462,21 @@ Nodes (45): devDependencies, dotenv, eslint, eslint-config-prettier, @eslint/js,
 Cohesion: 0.13
 Nodes (19): RequestChangesGradeCompositionDto, ApiPropertyOptional, IsOptional, IsString, MaxLength, GradeCompositionsController, ApiBearerAuth, ApiOperation (+11 more)
 
-### Community 28 - "questions.controller.ts"
-Cohesion: 0.07
-Nodes (27): ALLOWED_MIME_TYPES, QUESTION_IMAGES_DIRECTORY, questionImageMulterConfig, CreateQuestionDto, OptionDto, ApiProperty, ApiPropertyOptional, ArrayMinSize (+19 more)
+### Community 28 - "CreateQuestionDto"
+Cohesion: 0.15
+Nodes (15): CreateQuestionDto, OptionDto, ApiProperty, ApiPropertyOptional, ArrayMinSize, IsArray, IsEnum, IsNotEmpty (+7 more)
 
 ### Community 29 - "EnrollmentsService"
-Cohesion: 0.19
-Nodes (6): TransferEnrollmentDto, ApiProperty, IsNotEmpty, IsUUID, EnrollmentsService, Injectable
+Cohesion: 0.07
+Nodes (22): BulkCreateEnrollmentDto, ApiProperty, ArrayUnique, IsArray, IsNotEmpty, IsUUID, CreateEnrollmentDto, ApiProperty (+14 more)
 
 ### Community 30 - "devDependencies"
 Cohesion: 0.06
 Nodes (33): devDependencies, autoprefixer, eslint, eslint-config-next, jsdom, postcss, tailwindcss, @testing-library/jest-dom (+25 more)
 
 ### Community 31 - "teacher-schedules/page.tsx"
-Cohesion: 0.14
-Nodes (26): AdminGradeView, AdminScheduleTab, TeacherSchedulesPage(), SchedulesManagementPage(), ViewMode, EnrichedScheduleItem, ProfessorMySchedulePage(), DAY_LABELS (+18 more)
+Cohesion: 0.12
+Nodes (30): AdminGradeView, AdminScheduleTab, TeacherSchedulesPage(), SchedulesManagementPage(), ViewMode, EnrichedScheduleItem, ProfessorMySchedulePage(), allowedRoles (+22 more)
 
 ### Community 32 - "UsersController"
 Cohesion: 0.16
@@ -477,36 +487,36 @@ Cohesion: 0.05
 Nodes (39): concurrently, author, description, devDependencies, concurrently, supabase, engines, node (+31 more)
 
 ### Community 34 - "CreateClassSubjectDto"
-Cohesion: 0.09
-Nodes (20): ClassSubjectsController, ApiBearerAuth, ApiOperation, ApiTags, Body, Controller, Delete, Param (+12 more)
+Cohesion: 0.11
+Nodes (18): ClassSubjectsController, ApiBearerAuth, ApiOperation, ApiTags, Body, Controller, Delete, Param (+10 more)
 
-### Community 35 - "ParentsController"
-Cohesion: 0.18
-Nodes (16): ParentsController, ApiBearerAuth, ApiOperation, ApiQuery, ApiTags, Body, Controller, Delete (+8 more)
+### Community 35 - "MonitoringDashboard.tsx"
+Cohesion: 0.09
+Nodes (17): FilterButtonProps, formatPercent(), MetricCardProps, MonitoredStudent, MonitoringDashboard(), MonitoringPeriod, previewClass, previewClassesData (+9 more)
 
 ### Community 36 - "EnrollmentsController"
-Cohesion: 0.15
+Cohesion: 0.18
 Nodes (15): EnrollmentsController, ApiBearerAuth, ApiOperation, ApiQuery, ApiTags, Body, Controller, Delete (+7 more)
 
-### Community 37 - "ReportsController"
-Cohesion: 0.10
-Nodes (23): AttendanceReportQueryDto, ApiPropertyOptional, IsDateString, IsOptional, IsUUID, GradesReportQueryDto, ApiPropertyOptional, IsOptional (+15 more)
+### Community 37 - "ReportsService"
+Cohesion: 0.08
+Nodes (32): AttendanceReportQueryDto, ApiPropertyOptional, IsDateString, IsOptional, GradesReportQueryDto, ReportExportQueryDto, ApiPropertyOptional, IsDateString (+24 more)
 
 ### Community 38 - "announcements/page.tsx"
-Cohesion: 0.15
-Nodes (21): AnnouncementFormState, AnnouncementsPage(), formatDate(), getDefaultScheduledDateTime(), getErrorMessage(), getInitialFilters(), getPriorityVariant(), getUserDisplayName() (+13 more)
+Cohesion: 0.11
+Nodes (23): AnnouncementFormState, AnnouncementsPage(), formatDate(), getDefaultScheduledDateTime(), getErrorMessage(), getInitialFilters(), getPriorityVariant(), getUserDisplayName() (+15 more)
 
 ### Community 39 - "AttendancesService"
-Cohesion: 0.06
-Nodes (27): AttendancesService, Injectable, AttendanceResponseDto, ApiProperty, BulkAttendanceDto, StudentAttendanceDto, ApiProperty, ArrayMinSize (+19 more)
+Cohesion: 0.07
+Nodes (34): AttendancesController, ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiTags, Body, CacheTTL (+26 more)
 
 ### Community 40 - "professor/subject-requests/page.tsx"
 Cohesion: 0.27
 Nodes (11): CoordinatorSubjectRequestsPage(), SubjectRequestsPage(), ApproveRequestDto, approveSubjectRequest(), cancelSubjectRequest(), ClassSubjectRequest, createSubjectRequest(), CreateSubjectRequestDto (+3 more)
 
-### Community 41 - "InstitutionsService"
-Cohesion: 0.10
-Nodes (19): InstitutionsController, ApiBearerAuth, ApiOperation, ApiQuery, ApiTags, Body, Controller, CurrentUser (+11 more)
+### Community 41 - "InstitutionsController"
+Cohesion: 0.18
+Nodes (17): InstitutionsController, ApiBearerAuth, ApiOperation, ApiQuery, ApiTags, Body, Controller, CurrentUser (+9 more)
 
 ### Community 42 - "SAEBDescriptorsService"
 Cohesion: 0.09
@@ -521,32 +531,32 @@ Cohesion: 0.06
 Nodes (34): AcademicYearsController, ApiBearerAuth, ApiOperation, ApiQuery, ApiTags, Body, Controller, Delete (+26 more)
 
 ### Community 45 - "ObservationsService"
-Cohesion: 0.06
-Nodes (36): CreateObservationDto, ApiProperty, IsBoolean, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength (+28 more)
+Cohesion: 0.08
+Nodes (20): CreateObservationDto, ApiProperty, IsBoolean, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength (+12 more)
 
-### Community 46 - "ClassesService"
-Cohesion: 0.09
-Nodes (15): ClassesService, Injectable, ClassResponseDto, ApiProperty, CreateClassDto, ApiProperty, IsBoolean, IsInt (+7 more)
+### Community 46 - "classes.controller.ts"
+Cohesion: 0.08
+Nodes (21): ClassSubjectsModule, Module, ClassesModule, Module, ClassesService, Injectable, ClassResponseDto, ApiProperty (+13 more)
 
 ### Community 47 - "activities.controller.ts"
-Cohesion: 0.06
-Nodes (35): ActivitiesModule, Module, AddQuestionDto, ApiProperty, ApiPropertyOptional, IsNotEmpty, IsNumber, IsOptional (+27 more)
+Cohesion: 0.13
+Nodes (17): CreateActivityDto, ApiProperty, ApiPropertyOptional, IsDateString, IsNotEmpty, IsNumber, IsOptional, IsString (+9 more)
 
 ### Community 48 - "AnnouncementComposerModal.tsx"
-Cohesion: 0.16
-Nodes (20): AnnouncementComposerModal(), AnnouncementComposerModalProps, AnnouncementFormState, getDefaultScheduledDateTime(), getInitialForm(), roleOptionMap, Institution, InstitutionSwitcher() (+12 more)
+Cohesion: 0.11
+Nodes (28): AnnouncementComposerModal(), AnnouncementComposerModalProps, AnnouncementFormState, getDefaultScheduledDateTime(), getInitialForm(), roleOptionMap, Institution, InstitutionSwitcher() (+20 more)
 
-### Community 49 - "cn"
-Cohesion: 0.09
-Nodes (21): NotificationsPage(), BreadcrumbItem, Breadcrumbs(), getHomeHref(), HIDDEN_SEGMENTS, ROUTE_LABELS, HeaderProps, NotificationsBell() (+13 more)
+### Community 49 - "useAuth"
+Cohesion: 0.12
+Nodes (16): NotificationsPage(), Header(), HeaderProps, NotificationsBell(), ProfileOption, ProfileSwitcher(), Button(), ButtonProps (+8 more)
 
 ### Community 50 - "CoursesController"
 Cohesion: 0.15
 Nodes (15): CoursesController, ApiBearerAuth, ApiOperation, ApiQuery, ApiTags, Body, Controller, Delete (+7 more)
 
 ### Community 51 - "CreateIDEBTargetDto"
-Cohesion: 0.21
-Nodes (11): IsValidGradeLevel(), CreateIDEBTargetDto, ApiProperty, ApiPropertyOptional, IsInt, IsNumber, IsOptional, IsString (+3 more)
+Cohesion: 0.29
+Nodes (10): CreateIDEBTargetDto, ApiProperty, ApiPropertyOptional, IsInt, IsNumber, IsOptional, IsString, Max (+2 more)
 
 ### Community 52 - "20260624015306_initial_schema.sql"
 Cohesion: 0.08
@@ -557,24 +567,24 @@ Cohesion: 0.21
 Nodes (16): ClassesController, ApiBearerAuth, ApiOperation, ApiQuery, ApiTags, Body, Controller, Delete (+8 more)
 
 ### Community 54 - "QuestionsController"
-Cohesion: 0.13
-Nodes (21): QuestionsController, ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiParam, ApiTags, Body (+13 more)
+Cohesion: 0.17
+Nodes (16): QuestionsController, ApiBearerAuth, ApiOperation, ApiParam, ApiTags, Body, Controller, CurrentUser (+8 more)
 
-### Community 55 - "AcademicPeriodsController"
-Cohesion: 0.15
-Nodes (15): AcademicPeriodsController, ApiBearerAuth, ApiOperation, ApiQuery, ApiTags, Body, Controller, Delete (+7 more)
+### Community 55 - "CreateAcademicPeriodDto"
+Cohesion: 0.06
+Nodes (34): AcademicPeriodsController, ApiBearerAuth, ApiOperation, ApiQuery, ApiTags, Body, Controller, Delete (+26 more)
 
 ### Community 56 - "ApiOperation"
-Cohesion: 0.29
-Nodes (11): Cache(), ApiOperation, ApiParam, ApiQuery, CurrentUser, Delete, Get, Param (+3 more)
+Cohesion: 0.33
+Nodes (10): Cache(), ApiOperation, ApiParam, ApiQuery, CurrentUser, Delete, Get, Param (+2 more)
 
-### Community 57 - "ParentsService"
-Cohesion: 0.07
-Nodes (21): CreateParentDto, ParentRelationship, ApiProperty, IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID (+13 more)
+### Community 57 - "ParentsController"
+Cohesion: 0.06
+Nodes (37): CreateParentDto, ParentRelationship, ApiProperty, IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID (+29 more)
 
-### Community 58 - "professor/grades/page.tsx"
-Cohesion: 0.09
-Nodes (28): AssessmentSlot, assessmentSlots, clampGradeValue(), createEmptyGradeEntry(), getDefaultAssessmentWeights(), GradeEntry, GradesPage(), normalizeAssessmentSlot() (+20 more)
+### Community 58 - "EvaluationManagementPage.tsx"
+Cohesion: 0.12
+Nodes (18): compositionStatusLabel(), EvaluationManagementPage(), evaluationStatusLabel(), formatDate(), personName(), PersonSummary, slots, types (+10 more)
 
 ### Community 59 - "question-categories.controller.ts"
 Cohesion: 0.12
@@ -582,39 +592,39 @@ Nodes (15): CreateQuestionCategoryDto, ApiProperty, IsNotEmpty, IsOptional, IsSt
 
 ### Community 60 - "authStore.ts"
 Cohesion: 0.09
-Nodes (63): AlunosPage(), CoordenadoresPage(), DiretoresPage(), formatDate(), GlobalAdminsPage(), splitFullName(), ProfessoresPage(), SecretariosPage() (+55 more)
+Nodes (62): AcademicYearsPage(), AlunosPage(), ClassesPage(), CoordenadoresPage(), CoursesPage(), DiretoresPage(), formatDate(), GlobalAdminsPage() (+54 more)
 
 ### Community 61 - "SubjectsController"
-Cohesion: 0.16
+Cohesion: 0.18
 Nodes (15): SubjectsController, ApiBearerAuth, ApiOperation, ApiQuery, ApiTags, Body, Controller, Delete (+7 more)
 
 ### Community 62 - "AuthController"
-Cohesion: 0.22
-Nodes (14): AuthController, ApiOkResponse, ApiOperation, ApiTags, Body, Controller, CurrentUser, Get (+6 more)
+Cohesion: 0.20
+Nodes (16): AuthController, ApiOkResponse, ApiOperation, ApiTags, Body, Controller, CurrentUser, Get (+8 more)
 
 ### Community 63 - "GradesController"
-Cohesion: 0.19
+Cohesion: 0.18
 Nodes (18): GradesController, ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiTags, Body, CacheTTL (+10 more)
 
 ### Community 64 - "jwt-auth.guard.ts"
-Cohesion: 0.33
-Nodes (7): CurrentUser, Roles(), ROLES_KEY, JwtAuthGuard, Injectable, RolesGuard, Injectable
+Cohesion: 0.24
+Nodes (10): CurrentUser, Roles(), ROLES_KEY, JwtAuthGuard, Injectable, RolesGuard, Injectable, ALLOWED_MIME_TYPES (+2 more)
 
-### Community 65 - "EventComposerModal.tsx"
-Cohesion: 0.17
-Nodes (13): AUDIENCE_OPTIONS, buildInitialForm(), EVENT_TYPE_OPTIONS, EventComposerModal(), EventFormState, SCHOOL_LOCATIONS, toDateInput(), toIsoDate() (+5 more)
+### Community 65 - "RichTextEditor.tsx"
+Cohesion: 0.40
+Nodes (3): RichTextEditor(), RichTextEditorProps, ToolbarButtonProps
 
 ### Community 66 - "dependencies"
 Cohesion: 0.04
-Nodes (47): dependencies, bcrypt, cache-manager, cache-manager-redis-yet, class-transformer, class-validator, express, handlebars (+39 more)
+Nodes (47): dependencies, bcrypt, cache-manager-redis-yet, class-transformer, class-validator, express, handlebars, helmet (+39 more)
 
 ### Community 67 - "reset-test-database.ts"
 Cohesion: 0.21
 Nodes (16): AuthUser, clearAuthUsers(), clearPublicDatabase(), countRows(), getGlobalAdmins(), getProtectedInstitutionIds(), GlobalAdmin, listAuthUsers() (+8 more)
 
 ### Community 68 - "services/institutions.service.ts"
-Cohesion: 0.14
-Nodes (16): InstitutionUnitFormValues, BASE_SUBJECT_CATALOG, BaseSubjectDefinition, fetchInstitutionUnits(), fetchInstitutionWithUnits(), normalizeDigits(), normalizeInstitutionPayload(), normalizeText() (+8 more)
+Cohesion: 0.13
+Nodes (17): BASE_SUBJECT_CATALOG, BaseSubjectDefinition, fetchInstitutionUnits(), fetchInstitutionWithUnits(), NormalizedUnitPayload, normalizeInstitutionPayload(), normalizeOptionalDigits(), normalizeOptionalText() (+9 more)
 
 ### Community 70 - "InstitutionGuard"
 Cohesion: 0.29
@@ -624,20 +634,20 @@ Nodes (3): InstitutionGuard, SKIP_INSTITUTION_CHECK_KEY, Injectable
 Cohesion: 0.15
 Nodes (11): DashboardController, ApiBearerAuth, ApiOperation, ApiTags, Controller, CurrentUser, Get, Roles (+3 more)
 
-### Community 72 - "RankingsService"
-Cohesion: 0.12
-Nodes (15): RankingsController, ApiBearerAuth, ApiOperation, ApiQuery, ApiTags, Controller, CurrentUser, Get (+7 more)
+### Community 72 - "RankingsController"
+Cohesion: 0.22
+Nodes (13): RankingsController, ApiBearerAuth, ApiOperation, ApiQuery, ApiTags, Controller, CurrentUser, Get (+5 more)
 
-### Community 73 - "EvaluationsController"
-Cohesion: 0.20
-Nodes (14): EvaluationsController, ApiBearerAuth, ApiOperation, ApiQuery, ApiTags, Body, Controller, CurrentUser (+6 more)
-
-### Community 74 - "class-options.ts"
+### Community 73 - "ObservationsController"
 Cohesion: 0.19
-Nodes (14): NewClassPage(), buildClassName(), classSectionOptions, classSeriesByCourseLevel, CourseSeriesConfig, fundamentalGrades, fundamentalOneGrades, fundamentalTwoGrades (+6 more)
+Nodes (16): ObservationsController, ApiBearerAuth, ApiOperation, ApiParam, ApiTags, Body, Controller, CurrentUser (+8 more)
+
+### Community 74 - "common.types.ts"
+Cohesion: 0.14
+Nodes (15): PaginationProps, LessonContentsFilterParams, lessonContentsService, LessonPlansFilterParams, PaginatedResponse, PaginationMeta, SearchParams, CreateLessonContentDto (+7 more)
 
 ### Community 75 - "EventsController"
-Cohesion: 0.19
+Cohesion: 0.21
 Nodes (16): EventsController, ApiBearerAuth, ApiOperation, ApiParam, ApiTags, Body, Controller, CurrentUser (+8 more)
 
 ### Community 77 - "compilerOptions"
@@ -646,18 +656,18 @@ Nodes (22): compilerOptions, allowSyntheticDefaultImports, baseUrl, declaration,
 
 ### Community 78 - "AuthContext.tsx"
 Cohesion: 0.14
-Nodes (11): AppProviders(), AuthProviders(), createQueryClient(), ErrorDialogProvider(), AuthContext, AuthContextType, AuthProvider(), useKeyboardFocus() (+3 more)
+Nodes (12): AppProviders(), AuthProviders(), createQueryClient(), ErrorDialogProvider(), AuthContext, AuthContextType, AuthProvider(), useKeyboardFocus() (+4 more)
 
 ### Community 79 - "QuestionCategoriesController"
 Cohesion: 0.17
 Nodes (15): QuestionCategoriesController, ApiBearerAuth, ApiOperation, ApiParam, ApiTags, Body, Controller, Delete (+7 more)
 
-### Community 80 - "api.ts"
-Cohesion: 0.09
-Nodes (26): AcademicYearsPage(), EditClassPage(), ClassesPage(), NewCoursePage(), CoursesPage(), api, apiBaseUrl, AUTH_ROUTES_THAT_REQUIRE_RELOGIN (+18 more)
+### Community 80 - "EventComposerModal.tsx"
+Cohesion: 0.14
+Nodes (19): NewCoursePage(), AUDIENCE_OPTIONS, buildInitialForm(), EVENT_TYPE_OPTIONS, EventComposerModal(), EventComposerModalProps, EventFormState, SCHOOL_LOCATIONS (+11 more)
 
 ### Community 81 - "NotificationsController"
-Cohesion: 0.15
+Cohesion: 0.16
 Nodes (15): NotificationsController, ApiBearerAuth, ApiOperation, ApiQuery, ApiTags, Controller, CurrentUser, Delete (+7 more)
 
 ### Community 82 - "20260624021210_integrate_auth_users.sql"
@@ -673,12 +683,12 @@ Cohesion: 0.25
 Nodes (4): DocSection, legacySections, DocumentationSection, documentationSections
 
 ### Community 85 - "CreateEvaluationDto"
-Cohesion: 0.07
-Nodes (23): CreateEvaluationDto, ApiProperty, ApiPropertyOptional, IsBoolean, IsDateString, IsEnum, IsNumber, IsOptional (+15 more)
+Cohesion: 0.06
+Nodes (37): CreateEvaluationDto, ApiProperty, ApiPropertyOptional, IsBoolean, IsDateString, IsEnum, IsNumber, IsOptional (+29 more)
 
 ### Community 86 - "TeacherAttendancesController"
-Cohesion: 0.10
-Nodes (23): CreateTeacherAttendanceDto, ApiProperty, IsDateString, IsOptional, IsString, IsUUID, TeacherAttendanceResponseDto, ApiProperty (+15 more)
+Cohesion: 0.19
+Nodes (15): TeacherAttendancesController, ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiTags, Body, Controller (+7 more)
 
 ### Community 88 - "Public"
 Cohesion: 0.22
@@ -689,12 +699,12 @@ Cohesion: 0.23
 Nodes (10): formatCpf(), formatDateTime(), getStatusBadgeVariant(), SuperAdminSupportTicketsPage(), SupportTicketRow, supportTicketsService, CreateSupportTicketInput, SupportTicket (+2 more)
 
 ### Community 90 - "SkipOwnership"
-Cohesion: 0.10
-Nodes (21): InstitutionAdminGuard, Injectable, TeacherGuard, Injectable, ALLOWED_MIME_TYPES, multerConfig, CurrentUser, Roles() (+13 more)
+Cohesion: 0.08
+Nodes (26): AuthModule, Global, Module, InstitutionAdminGuard, Injectable, OwnershipGuard, SKIP_OWNERSHIP_KEY, Injectable (+18 more)
 
-### Community 91 - "CreateGradeDto"
-Cohesion: 0.10
-Nodes (17): CreateGradeDto, ApiProperty, IsDateString, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID (+9 more)
+### Community 91 - "BulkGradeDto"
+Cohesion: 0.06
+Nodes (34): BulkGradeDto, StudentGradeDto, ApiProperty, IsArray, IsDateString, IsEnum, IsNotEmpty, IsNumber (+26 more)
 
 ### Community 92 - "scripts"
 Cohesion: 0.10
@@ -705,56 +715,56 @@ Cohesion: 0.29
 Nodes (7): addPublicTable(), createdTables, migrationFiles, migrationsDirectory, missingRls, normalizeIdentifier(), rlsEnabledTables
 
 ### Community 95 - "Sidebar.tsx"
-Cohesion: 0.08
-Nodes (21): AuthenticatedContent(), AuthenticatedLayoutShell(), AuthenticatedNavigationContext, AuthenticatedNavigationContextValue, AuthenticatedNavigationProvider(), defaultAuthenticatedNavigationValue, useAuthenticatedNavigation(), AuthenticatedPageSkeleton() (+13 more)
+Cohesion: 0.07
+Nodes (28): AuthenticatedContent(), AuthenticatedLayoutShell(), AuthenticatedNavigationContext, AuthenticatedNavigationContextValue, AuthenticatedNavigationProvider(), defaultAuthenticatedNavigationValue, useAuthenticatedNavigation(), AuthenticatedPageSkeleton() (+20 more)
 
 ### Community 96 - "src/app/layout.tsx"
 Cohesion: 0.17
-Nodes (13): inter, metadata, municipalityConfig, RootLayout(), viewport, Home(), SkipNav(), LegacyServiceWorkerCleanup() (+5 more)
+Nodes (12): inter, metadata, municipalityConfig, RootLayout(), viewport, PublicHeader(), SkipNav(), LegacyServiceWorkerCleanup() (+4 more)
 
-### Community 97 - "TeacherSubjectsService"
-Cohesion: 0.09
-Nodes (17): BulkCreateTeacherSubjectDto, CreateTeacherSubjectDto, ApiProperty, IsNotEmpty, IsUUID, DistributeSubjectDto, ApiProperty, ArrayMinSize (+9 more)
+### Community 97 - "TeacherSubjectsController"
+Cohesion: 0.07
+Nodes (31): BulkCreateTeacherSubjectDto, CreateTeacherSubjectDto, ApiProperty, IsNotEmpty, IsUUID, DistributeSubjectDto, ApiProperty, ArrayMinSize (+23 more)
 
 ### Community 98 - "public.current_student_is_assigned_to_exam"
 Cohesion: 0.40
 Nodes (3): public.current_student_is_assigned_to_exam(), public.class_enrollments, public.exam_assignments
 
 ### Community 99 - "date.validator.ts"
-Cohesion: 0.15
-Nodes (6): IsAfterConstraint, IsDateInRangeConstraint, IsFutureDateConstraint, IsPastDate(), IsPastDateConstraint, ValidatorConstraint
+Cohesion: 0.14
+Nodes (7): IsAfter(), IsAfterConstraint, IsDateInRangeConstraint, IsFutureDateConstraint, IsPastDate(), IsPastDateConstraint, ValidatorConstraint
 
-### Community 100 - "LessonContentsController"
-Cohesion: 0.16
-Nodes (15): LessonContentsController, ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiTags, Body, Controller (+7 more)
+### Community 100 - "StudentAgenda.tsx"
+Cohesion: 0.14
+Nodes (13): dateValue(), DAYS, pad(), readDate(), StudentAgenda(), StudentAgendaProps, weekDays(), ClassSchedule (+5 more)
 
 ### Community 101 - "CreateUserDto"
-Cohesion: 0.17
-Nodes (12): CreateUserDto, ApiProperty, IsArray, IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString (+4 more)
+Cohesion: 0.12
+Nodes (15): CreateUserDto, ApiProperty, IsArray, IsBoolean, IsEmail, IsEnum, IsNotEmpty, IsOptional (+7 more)
 
 ### Community 102 - "scripts"
 Cohesion: 0.20
 Nodes (10): scripts, build, dev, lint, lint:check, start, test, test:ci (+2 more)
 
 ### Community 103 - "CreateSubjectDto"
-Cohesion: 0.15
-Nodes (11): CreateSubjectDto, ApiProperty, IsArray, IsBoolean, IsNotEmpty, IsOptional, IsString, IsUUID (+3 more)
+Cohesion: 0.08
+Nodes (19): calculateScheduleLoad(), ScheduleSlot, timeToMinutes(), CreateSubjectDto, ApiProperty, IsArray, IsBoolean, IsNotEmpty (+11 more)
 
 ### Community 104 - "ErrorBoundary.tsx"
 Cohesion: 0.18
 Nodes (3): ErrorBoundary, Props, State
 
 ### Community 105 - "StudentFormTabs.tsx"
-Cohesion: 0.04
-Nodes (60): genderOptions, profileTypeOptions, RegisterPage(), buildSteps(), genderOptions, institutionLocation(), InstitutionOption, relationshipOptions (+52 more)
+Cohesion: 0.03
+Nodes (80): genderOptions, profileTypeOptions, ResetPasswordPage(), buildSteps(), genderOptions, institutionLocation(), InstitutionOption, relationshipOptions (+72 more)
 
-### Community 107 - "services/events.service.ts"
-Cohesion: 0.24
-Nodes (8): AcademicYearRow, ALLOWED_EVENT_ATTACHMENT_TYPES, EventRow, findEventsForGlobalAdmins(), findUpcomingEventsForGlobalAdmins(), withSignedAttachmentUrls(), EventFilters, UpdateEventDto
+### Community 107 - "LearnerAttendancePortal.tsx"
+Cohesion: 0.19
+Nodes (12): dateLabel(), LearnerAttendancePortal(), periodKeyOf(), todayValue(), Attendance, AttendanceAvailability, AttendanceFilters, AttendanceStats (+4 more)
 
-### Community 108 - "institutions.controller.ts"
-Cohesion: 0.11
-Nodes (17): SuperAdminGuard, Injectable, CreateInstitutionDto, ApiProperty, IsEmail, IsNotEmpty, IsOptional, IsString (+9 more)
+### Community 108 - "CreateInstitutionDto"
+Cohesion: 0.13
+Nodes (14): CreateInstitutionDto, ApiProperty, IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MaxLength (+6 more)
 
 ### Community 109 - "compilerOptions"
 Cohesion: 0.06
@@ -769,12 +779,8 @@ Cohesion: 0.14
 Nodes (13): background_color, categories, description, display, icons, name, orientation, short_name (+5 more)
 
 ### Community 114 - "auth.controller.ts"
-Cohesion: 0.12
-Nodes (9): AuthResponseDto, ApiProperty, RefreshTokenDto, ApiProperty, IsNotEmpty, IsString, PaginatedResponseDto, ApiStandardResponses() (+1 more)
-
-### Community 116 - "CreateAcademicPeriodDto"
-Cohesion: 0.13
-Nodes (14): AcademicPeriodResponseDto, ApiProperty, CreateAcademicPeriodDto, ApiProperty, IsEnum, IsInt, IsNotEmpty, IsOptional (+6 more)
+Cohesion: 0.14
+Nodes (12): AuthResponseDto, ApiProperty, LoginDto, ApiProperty, IsEmail, IsNotEmpty, IsString, MinLength (+4 more)
 
 ### Community 117 - "jest"
 Cohesion: 0.15
@@ -788,13 +794,13 @@ Nodes (5): CurrentUserPayload, GradeCompositionsService, Injectable, GradesServi
 Cohesion: 0.17
 Nodes (6): CacheModule, Global, Module, CacheService, Injectable, Inject
 
-### Community 121 - "useAuth"
-Cohesion: 0.06
-Nodes (28): AdminLoginPage(), DIARY_ROWS, FEATURES, LoginFormData, loginSchema, PERKS, STUDENTS, AlunoLogin() (+20 more)
+### Community 121 - "LoginHelpModal.tsx"
+Cohesion: 0.10
+Nodes (20): AdminLoginPage(), DIARY_ROWS, FEATURES, LoginFormData, loginSchema, PERKS, STUDENTS, AlunoLogin() (+12 more)
 
 ### Community 122 - "AnnouncementsService"
-Cohesion: 0.06
-Nodes (41): AnnouncementsController, ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiTags, Body, Controller (+33 more)
+Cohesion: 0.10
+Nodes (19): AnnouncementsController, ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiTags, Body, Controller (+11 more)
 
 ### Community 128 - "AllExceptionsFilter"
 Cohesion: 0.22
@@ -804,9 +810,9 @@ Nodes (4): AllExceptionsFilter, Catch, HttpExceptionFilter, Catch
 Cohesion: 0.21
 Nodes (10): authRoutes, checkRoleAccess(), config, getRedirectPathByRole(), middleware(), publicRoutes, roleRoutes, sharedAuthenticatedRoutes (+2 more)
 
-### Community 132 - "CreateTeacherDto"
-Cohesion: 0.16
-Nodes (10): CreateTeacherDto, ApiProperty, IsArray, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength (+2 more)
+### Community 132 - "CreateAttendanceDto"
+Cohesion: 0.14
+Nodes (12): AttendanceResponseDto, ApiProperty, CreateAttendanceDto, ApiProperty, IsDateString, IsEnum, IsNotEmpty, IsOptional (+4 more)
 
 ### Community 134 - "devDependencies"
 Cohesion: 0.05
@@ -841,40 +847,40 @@ Cohesion: 0.15
 Nodes (12): ALUNO, Completed tasks, Conteúdos, COORDENADOR, DIRETOR, GRAFOS EDUCACIONAL, INSTITUIÇÕES, Pending Tasks (+4 more)
 
 ### Community 146 - "InstitutionLoginForm.tsx"
-Cohesion: 0.21
-Nodes (11): Institution, InstitutionLoginForm(), InstitutionLoginFormProps, getInstitution(), Institution, InstitutionLoginPage(), LoginPage(), useAccessibleForm() (+3 more)
+Cohesion: 0.18
+Nodes (14): getMunicipalitySlug(), getUnitLoginData(), PublicUnitLoginData, SchoolLoginPage(), Institution, InstitutionLoginForm(), InstitutionLoginFormProps, SelectedUnit (+6 more)
+
+### Community 147 - "questions/page.tsx"
+Cohesion: 0.08
+Nodes (38): DIFFICULTY_COLORS, DIFFICULTY_LABELS, QuestionBankPage(), TYPE_LABELS, COLORS, DIFFICULTY_COLORS, DIFFICULTY_LABELS, TYPE_LABELS (+30 more)
 
 ### Community 149 - "ExportService"
-Cohesion: 0.16
-Nodes (7): CommonModule, Global, Module, ExportColumn, ExportService, Injectable, Header()
+Cohesion: 0.17
+Nodes (6): CommonModule, Global, Module, ExportColumn, ExportService, Injectable
 
-### Community 151 - "UpcomingEventsQueryDto"
-Cohesion: 0.20
-Nodes (9): ApiPropertyOptional, IsNumber, IsOptional, IsString, IsUUID, Max, Min, Type (+1 more)
-
-### Community 152 - "BulkGradeDto"
-Cohesion: 0.19
-Nodes (15): BulkGradeDto, StudentGradeDto, ApiProperty, IsArray, IsDateString, IsNotEmpty, IsNumber, IsOptional (+7 more)
+### Community 152 - "preview-institucional/InstitutionalSections.tsx"
+Cohesion: 0.12
+Nodes (10): faqItems, overviewAttentionClasses, overviewMetrics, overviewRecentMovements, overviewStages, peopleDirectoryRows, ShowcaseKind, ShowcaseSlide (+2 more)
 
 ### Community 153 - "PublicRegisterDto"
 Cohesion: 0.17
 Nodes (11): PublicRegisterDto, RequestedProfileType, ApiProperty, IsDateString, IsEmail, IsEnum, IsNotEmpty, IsOptional (+3 more)
+
+### Community 154 - "app/InstitutionalSections.tsx"
+Cohesion: 0.12
+Nodes (10): faqItems, overviewAttentionClasses, overviewMetrics, overviewRecentMovements, overviewStages, peopleDirectoryRows, ShowcaseKind, ShowcaseSlide (+2 more)
 
 ### Community 156 - "public.evaluations"
 Cohesion: 0.20
 Nodes (8): public.evaluations_set_updated_at, evaluations_set_updated_at, public.evaluations, public, public.academic_periods, public.class_subjects, public.institutions, public.users
 
 ### Community 157 - "IDEBController"
-Cohesion: 0.26
-Nodes (8): IDEBController, ApiBearerAuth, ApiBody, ApiTags, Body, Controller, Post, UseGuards
+Cohesion: 0.22
+Nodes (9): IDEBController, ApiBearerAuth, ApiBody, ApiTags, Body, Controller, Post, Put (+1 more)
 
 ### Community 158 - "BulkUserImportModal.tsx"
-Cohesion: 0.11
-Nodes (28): ALL_HEADERS, BulkUserImportModal(), COMMON_HEADERS, detectDelimiter(), friendlyImportError(), headersForMode(), IMPORT_BATCH_OPTIONS, ImportBatchSize (+20 more)
-
-### Community 160 - "events/events.service.ts"
-Cohesion: 0.16
-Nodes (10): EventLocationType, EventType, QueryEventDto, ApiPropertyOptional, IsDateString, IsOptional, IsString, IsUUID (+2 more)
+Cohesion: 0.09
+Nodes (31): ALL_HEADERS, BulkUserImportModal(), COMMON_HEADERS, detectDelimiter(), friendlyImportError(), headersForMode(), IMPORT_BATCH_OPTIONS, ImportBatchSize (+23 more)
 
 ### Community 162 - "exclude"
 Cohesion: 0.25
@@ -908,9 +914,9 @@ Nodes (3): public.can_access_institution(), public.user_institutions, public.use
 Cohesion: 0.29
 Nodes (6): collection, compilerOptions, assets, deleteOutDir, $schema, sourceRoot
 
-### Community 172 - "subjects/subjects.service.ts"
-Cohesion: 0.23
-Nodes (5): UpdateSubjectDto, getAutomaticSubjectColor(), SUBJECT_COLOR_PALETTE, SubjectsService, Injectable
+### Community 172 - "professor/page.tsx"
+Cohesion: 0.14
+Nodes (4): CARDS, LoginFormData, loginSchema, PortalProfessorLogin()
 
 ### Community 173 - "bootstrap-global-admin.ts"
 Cohesion: 0.53
@@ -921,8 +927,8 @@ Cohesion: 0.13
 Nodes (14): Aluno:, Coordenador:, Diretor:, Logado como Diretor ou Coordenador:, Ordem 01:, Ordem 02 - Logado como Diretor:, Ordem 03 - Logado como Coordenador:, Ordem 03 - Logado como Diretor: (+6 more)
 
 ### Community 175 - "EventCalendar.tsx"
-Cohesion: 0.23
-Nodes (11): EventCalendar(), EventCalendarProps, formatEventTime(), getEventsForDay(), MONTHS, readableDescription(), typeColors, typeLabels (+3 more)
+Cohesion: 0.25
+Nodes (10): EventCalendar(), EventCalendarProps, formatEventTime(), getEventsForDay(), MONTHS, readableDescription(), typeColors, typeLabels (+2 more)
 
 ### Community 180 - "20260729113000_add_support_tickets.sql"
 Cohesion: 0.33
@@ -932,21 +938,21 @@ Nodes (4): private.set_support_ticket_updated_at, public.support_tickets, set_su
 Cohesion: 0.18
 Nodes (11): AchievementsController, ApiBearerAuth, ApiOperation, ApiTags, Controller, CurrentUser, Get, Param (+3 more)
 
-### Community 186 - "AcademicPeriodsService"
-Cohesion: 0.21
-Nodes (6): AcademicPeriodsService, Injectable, ApiProperty, IsBoolean, IsOptional, UpdateAcademicPeriodDto
+### Community 184 - "app/DashboardUI.tsx"
+Cohesion: 0.14
+Nodes (10): DashboardAvatarProps, DashboardEmptyProps, DashboardPageHeader(), DashboardPageHeaderProps, DashboardSection(), DashboardSectionProps, DashboardStat(), DashboardStatProps (+2 more)
 
-### Community 187 - "app/[institution]/page.tsx"
-Cohesion: 0.60
-Nodes (4): generateMetadata(), getInstitution(), Institution, InstitutionPage()
+### Community 186 - "preview-institucional/page.tsx"
+Cohesion: 0.18
+Nodes (8): FrequentlyAskedQuestions(), InstitutionalCarousel(), dashboardShortcuts, dashboardStats, featureCards, managementItems, metadata, navigationSections
 
 ### Community 188 - "academic-years/[id]/page.tsx"
-Cohesion: 0.08
-Nodes (35): AcademicYearDetailPage(), allDayOptions, CreateAcademicPeriodFormValues, defaultPeriodFormValues, getDateParts(), normalizeSelectDatePart(), periodTypeLabels, periodTypeOptions (+27 more)
+Cohesion: 0.09
+Nodes (34): AcademicYearDetailPage(), allDayOptions, CreateAcademicPeriodFormValues, defaultPeriodFormValues, getDateParts(), normalizeSelectDatePart(), periodTypeLabels, periodTypeOptions (+26 more)
 
-### Community 192 - "Button.tsx"
-Cohesion: 0.05
-Nodes (74): StudentAttendancePage(), StudentGradesPage(), DAYS_ORDER, daysOfWeek, SubjectsPage(), SubjectStats, CoordinatorMonitoringPage(), AttendancePage() (+66 more)
+### Community 192 - "services/classes.service.ts"
+Cohesion: 0.09
+Nodes (33): NewClassPage(), buildClassName(), classSectionOptions, classSeriesByCourseLevel, classShiftOptions, CourseSeriesConfig, fundamentalGrades, fundamentalOneGrades (+25 more)
 
 ### Community 197 - "sitemap.ts"
 Cohesion: 0.67
@@ -957,56 +963,56 @@ Cohesion: 0.50
 Nodes (3): imports, @supabase/functions-js, @supabase/server
 
 ### Community 199 - "admin-sync-student-parents/index.ts"
-Cohesion: 0.29
-Nodes (3): adultOnlyRelationships, corsHeaders, SyncParentsBody
+Cohesion: 0.18
+Nodes (5): adultOnlyRelationships, corsHeaders, isNoAccessEmail(), normalizeEmail(), SyncParentsBody
 
 ### Community 204 - "InstitutionFormTabs.tsx"
-Cohesion: 0.16
-Nodes (16): NewInstitutionPage(), normalizeIsActive(), DirectorOption, emptyUnit(), formatCnpj(), formatCpf(), formatPhone(), InstitutionDirectorRow (+8 more)
-
-### Community 209 - "AchievementsService"
 Cohesion: 0.11
-Nodes (7): AchievementsService, Injectable, AttendanceActor, DAY_OF_WEEK, UpdateAttendanceDto, TeacherAttendancesService, Injectable
+Nodes (22): BrandLogoField, BrandLogoUploadCardProps, DIRECTOR_GENDER_OPTIONS, DirectorOption, EDUCATION_LEVEL_OPTIONS, emptyUnit(), formatCnpj(), formatCpf() (+14 more)
 
-### Community 210 - "services/rankings.service.ts"
-Cohesion: 0.25
-Nodes (10): enrichRankings(), fetchRankingRows(), getLatestPeriodStart(), getRankingUsersMap(), isMissingRankingProfilesRelation(), Ranking, RankingClassRow, RankingPublicProfileRow (+2 more)
-
-### Community 211 - "CalendarQueryDto"
+### Community 210 - "CreateTeacherAttendanceDto"
 Cohesion: 0.18
-Nodes (11): CalendarQueryDto, ApiProperty, ApiPropertyOptional, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID (+3 more)
+Nodes (8): CreateTeacherAttendanceDto, ApiProperty, IsDateString, IsOptional, IsString, IsUUID, TeacherAttendanceResponseDto, ApiProperty
+
+### Community 211 - "StudentCommunication.tsx"
+Cohesion: 0.33
+Nodes (10): announcementDate(), CalendarMonth(), eventDate(), EventItem(), getMonthDays(), readDate(), StudentCommunication(), Tab (+2 more)
 
 ### Community 212 - "address-utils.ts"
-Cohesion: 0.33
-Nodes (9): CepAutofillFieldMap, CepAutofillOptions, useCepAutofill(), CepLookupResult, formatCep(), isValidUf(), lookupCep(), normalizeCep() (+1 more)
+Cohesion: 0.30
+Nodes (10): RegisterPage(), CepAutofillFieldMap, CepAutofillOptions, useCepAutofill(), CepLookupResult, formatCep(), isValidUf(), lookupCep() (+2 more)
 
 ### Community 216 - "public.can_access_institution"
 Cohesion: 0.40
 Nodes (3): public.can_access_institution(), public.user_institutions, public.users
 
-### Community 217 - "calculateScheduleLoad"
-Cohesion: 0.27
-Nodes (7): calculateScheduleLoad(), ScheduleSlot, timeToMinutes(), ApiProperty, IsBoolean, IsOptional, UpdateTeacherDto
+### Community 217 - "preview-institucional/RoutineFeatureVisual.tsx"
+Cohesion: 0.18
+Nodes (9): attendanceRows, FeatureVisualType, headings, noticeRows, ptNumber, reportBars, rosterRows, RoutineFeatureVisual() (+1 more)
 
-### Community 218 - "institutions/[id]/edit/page.tsx"
-Cohesion: 0.36
-Nodes (8): EditInstitutionPage(), EditInstitutionPageProps, normalizeIsActive(), buildDirectorName(), InstitutionUnitDirectorDraft, resolveInstitutionUnitDirectors(), sanitizeDigits(), trimToUndefined()
+### Community 218 - "app/RoutineFeatureVisual.tsx"
+Cohesion: 0.18
+Nodes (9): attendanceRows, FeatureVisualType, headings, noticeRows, ptNumber, reportBars, rosterRows, RoutineFeatureVisual() (+1 more)
 
-### Community 220 - "api-url.ts"
-Cohesion: 0.43
-Nodes (6): getApiBaseUrl(), isLocalBrowserHost(), LOCAL_HOSTNAMES, normalizeApiUrl(), getImageUrl(), getImageUrls()
+### Community 220 - "getApiBaseUrl"
+Cohesion: 0.17
+Nodes (16): InstitutionUnitSearch(), InstitutionUnitSearchProps, InstitutionUnitSummary, normalize(), generateMetadata(), getInstitution(), getInstitutionUnits(), Institution (+8 more)
 
 ### Community 223 - "CreateGradeCompositionDto"
-Cohesion: 0.25
+Cohesion: 0.18
 Nodes (8): CreateGradeCompositionDto, ApiProperty, ApiPropertyOptional, IsInt, IsUUID, Max, Min, ValidateIf
 
-### Community 226 - "grade-level.validator.ts"
-Cohesion: 0.29
-Nodes (3): IsValidGradeLevelConstraint, ValidatorConstraint, VALID_GRADE_LEVELS
+### Community 224 - "QueryActivityDto"
+Cohesion: 0.22
+Nodes (8): Query, QueryActivityDto, ApiPropertyOptional, IsDateString, IsOptional, IsString, IsUUID, Type
 
-### Community 227 - "AvatarCropModal.tsx"
-Cohesion: 0.39
-Nodes (7): AvatarCropModal(), AvatarCropModalProps, clamp(), getDistance(), getOutputType(), Point, replaceFileExtension()
+### Community 226 - "validators/index.ts"
+Cohesion: 0.14
+Nodes (10): IsValidGradeLevel(), IsValidGradeLevelConstraint, ValidatorConstraint, VALID_GRADE_LEVELS, CalculateIDEBDto, ApiProperty, IsInt, IsString (+2 more)
+
+### Community 227 - "activities.module.ts"
+Cohesion: 0.24
+Nodes (5): ActivitiesModule, Module, ActivityPdfData, PdfService, Injectable
 
 ### Community 228 - "ChangePasswordDto"
 Cohesion: 0.33
@@ -1016,25 +1022,41 @@ Nodes (5): ChangePasswordDto, ApiProperty, IsNotEmpty, IsString, MinLength
 Cohesion: 0.29
 Nodes (5): public.grade_compositions, public, public.academic_periods, public.class_subjects, public.users
 
-### Community 230 - "LoginDto"
-Cohesion: 0.33
-Nodes (6): LoginDto, ApiProperty, IsEmail, IsNotEmpty, IsString, MinLength
-
-### Community 232 - "auth.module.ts"
-Cohesion: 0.12
-Nodes (10): AuthModule, Global, Module, OwnershipGuard, SKIP_OWNERSHIP_KEY, Injectable, ParentGuard, Injectable (+2 more)
+### Community 232 - "tenant-scope.guard.ts"
+Cohesion: 0.20
+Nodes (6): CachedInstitutions, CachedTenant, RequestLike, localAdmin, RequestFixture, IS_PUBLIC_KEY
 
 ### Community 233 - "communication/page.tsx"
-Cohesion: 0.25
-Nodes (8): announcementBelongsToAudience(), audienceLabels, AudienceTab, CommunicationPage(), priorityColors, priorityLabels, roleLabels, eventsService
+Cohesion: 0.07
+Nodes (28): announcementBelongsToAudience(), audienceLabels, AudienceTab, CommunicationManagementPage(), CommunicationPage(), priorityColors, priorityLabels, ResponsibleCommunicationPage() (+20 more)
 
-### Community 234 - "CalculateIDEBDto"
-Cohesion: 0.33
-Nodes (6): CalculateIDEBDto, ApiProperty, IsInt, IsString, Max, Min
+### Community 234 - "AddQuestionDto"
+Cohesion: 0.25
+Nodes (8): AddQuestionDto, ApiProperty, ApiPropertyOptional, IsNotEmpty, IsNumber, IsOptional, IsUUID, Min
+
+### Community 252 - "landing/app/page.tsx"
+Cohesion: 0.17
+Nodes (8): FrequentlyAskedQuestions(), InstitutionalCarousel(), dashboardShortcuts, dashboardStats, featureCards, managementItems, metadata, navigationSections
 
 ### Community 255 - "public.institution_invites"
 Cohesion: 0.50
 Nodes (3): public.institution_invites, public.institutions, public.users
+
+### Community 256 - "QueryQuestionDto"
+Cohesion: 0.25
+Nodes (7): QueryQuestionDto, ApiPropertyOptional, IsEnum, IsOptional, IsString, IsUUID, Type
+
+### Community 257 - "services/observations.service.ts"
+Cohesion: 0.39
+Nodes (6): CreateObservationDto, Observation, ObservationFilters, ObservationPriority, ObservationType, UpdateObservationDto
+
+### Community 258 - ".uploadImage"
+Cohesion: 0.33
+Nodes (5): ApiBody, ApiConsumes, HttpCode, UploadedFile, UseInterceptors
+
+### Community 259 - "super-admin/page.tsx"
+Cohesion: 0.40
+Nodes (3): LoginFormData, loginSchema, SuperAdminLoginPage()
 
 ### Community 409 - "PASSO A PASSO — TESTE COMPLETO DO GRAFOS"
 Cohesion: 0.05
@@ -1057,28 +1079,28 @@ Cohesion: 0.22
 Nodes (9): ApiProperty, IsArray, IsBoolean, IsEnum, IsOptional, IsString, IsUUID, Matches (+1 more)
 
 ### Community 614 - "RegisterDto"
-Cohesion: 0.09
-Nodes (16): RegisterDto, ApiProperty, IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString, MinLength (+8 more)
+Cohesion: 0.10
+Nodes (14): RegisterDto, ApiProperty, IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString, MinLength (+6 more)
 
 ## Knowledge Gaps
-- **800 isolated node(s):** `docker-entrypoint.sh script`, `$schema`, `collection`, `sourceRoot`, `deleteOutDir` (+795 more)
+- **899 isolated node(s):** `docker-entrypoint.sh script`, `$schema`, `collection`, `sourceRoot`, `deleteOutDir` (+894 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **115 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **127 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `ApiResponse` connect `ApiResponse` to `LessonPlansController`, `AssignmentsController`, `ActivitiesController`, `questions/page.tsx`, `StudentsController`, `TeachersController`, `ParentStudentsService`, `AttendancesController`, `SchedulesService`, `ClassSubjectRequestsService`, `TeacherSubjectsController`, `IDEBController`, `UsersController`, `CreateClassSubjectDto`, `ParentsController`, `EnrollmentsController`, `ReportsController`, `InstitutionsService`, `CreateAcademicYearDto`, `ObservationsService`, `CoursesController`, `QuestionsController`, `AcademicPeriodsController`, `ApiOperation`, `SubjectsController`, `GradesController`, `DashboardService`, `EventsController`, `QuestionCategoriesController`, `NotificationsController`, `LessonContentsController`, `AnnouncementsService`?**
-  _High betweenness centrality (0.367) - this node is a cross-community bridge._
-- **Why does `CurrentUserPayload` connect `CurrentUserPayload` to `UsersController`, `TenantScopeGuard`, `EvaluationsService`, `EvaluationsController`, `InstitutionsService`, `institutions.controller.ts`, `AchievementsService`, `auth.controller.ts`, `AuthService`, `NotificationsController`, `JwtStrategy`, `PrismaService`, `SkipOwnership`, `GradeCompositionsController`, `AuthController`, `GradesController`?**
-  _High betweenness centrality (0.074) - this node is a cross-community bridge._
-- **Why does `PrismaService` connect `PrismaService` to `app.module.ts`, `LessonPlansController`, `AssignmentsController`, `ActivitiesService`, `StudentsController`, `ExamsService`, `ParentStudentsService`, `SchedulesService`, `ClassSubjectRequestsService`, `CreateCourseDto`, `CreateLessonContentDto`, `TeachersService`, `questions.controller.ts`, `EnrollmentsService`, `events/events.service.ts`, `CreateClassSubjectDto`, `ReportsController`, `InstitutionsService`, `SAEBDescriptorsService`, `CreateAcademicYearDto`, `ObservationsService`, `ClassesService`, `activities.controller.ts`, `subjects/subjects.service.ts`, `JwtStrategy`, `EventsService`, `AcademicPeriodsService`, `ParentsService`, `question-categories.controller.ts`, `TenantScopeGuard`, `DashboardService`, `EvaluationsService`, `RankingsService`, `AchievementsService`, `calculateScheduleLoad`, `SkipOwnership`, `parent-students.controller.ts`, `TeacherSubjectsService`, `CurrentUserPayload`, `AnnouncementsService`, `IDEBService`?**
-  _High betweenness centrality (0.044) - this node is a cross-community bridge._
+- **Why does `ApiResponse` connect `ApiResponse` to `CreateLessonPlanDto`, `.uploadImage`, `CreateAssignmentDto`, `ActivitiesController`, `StudentsController`, `CreateTeacherDto`, `ParentStudentsService`, `SchedulesService`, `ClassSubjectRequestsService`, `CreateLessonContentDto`, `IDEBController`, `UsersController`, `CreateClassSubjectDto`, `EnrollmentsController`, `ReportsService`, `AttendancesService`, `InstitutionsController`, `CreateAcademicYearDto`, `CoursesController`, `QuestionsController`, `CreateAcademicPeriodDto`, `ApiOperation`, `ParentsController`, `SubjectsController`, `GradesController`, `DashboardService`, `ObservationsController`, `common.types.ts`, `EventsController`, `QuestionCategoriesController`, `NotificationsController`, `QueryActivityDto`, `TeacherSubjectsController`, `AnnouncementsService`?**
+  _High betweenness centrality (0.332) - this node is a cross-community bridge._
+- **Why does `CurrentUserPayload` connect `CurrentUserPayload` to `UsersController`, `TenantScopeGuard`, `tenant-scope.guard.ts`, `EvaluationsService`, `InstitutionsController`, `NotificationsController`, `auth.controller.ts`, `AuthService`, `CreateEvaluationDto`, `JwtStrategy`, `PrismaService`, `SkipOwnership`, `GradeCompositionsController`, `AuthController`, `GradesController`?**
+  _High betweenness centrality (0.076) - this node is a cross-community bridge._
+- **Why does `PrismaService` connect `PrismaService` to `app.module.ts`, `CreateLessonPlanDto`, `CreateAssignmentDto`, `events.controller.ts`, `StudentsController`, `CreateTeacherDto`, `ParentStudentsService`, `SchedulesService`, `ClassSubjectRequestsService`, `CreateAnnouncementDto`, `CreateCourseDto`, `CreateLessonContentDto`, `CreateQuestionDto`, `EnrollmentsService`, `RankingsService`, `CreateClassSubjectDto`, `ReportsService`, `SAEBDescriptorsService`, `CreateAcademicYearDto`, `ObservationsService`, `classes.controller.ts`, `activities.controller.ts`, `JwtStrategy`, `CreateAcademicPeriodDto`, `EventsService`, `ParentsController`, `question-categories.controller.ts`, `QuestionsService`, `TenantScopeGuard`, `DashboardService`, `EvaluationsService`, `AchievementsService`, `TeacherSubjectsController`, `activities.module.ts`, `TeacherAttendancesService`, `CreateSubjectDto`, `tenant-scope.guard.ts`, `AuthService`, `InstitutionsService`, `CurrentUserPayload`, `AnnouncementsService`, `IDEBService`?**
+  _High betweenness centrality (0.061) - this node is a cross-community bridge._
 - **What connects `docker-entrypoint.sh script`, `$schema`, `collection` to the rest of the system?**
-  _800 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _899 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `user.types.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.04479822288041466 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.04895104895104895 - nodes in this community are weakly interconnected._
 - **Should `app.module.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.03808470290771176 - nodes in this community are weakly interconnected._
-- **Should `LessonPlansController` be split into smaller, more focused modules?**
-  _Cohesion score 0.06487434248977206 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.03886572143452877 - nodes in this community are weakly interconnected._
+- **Should `CreateLessonPlanDto` be split into smaller, more focused modules?**
+  _Cohesion score 0.059027777777777776 - nodes in this community are weakly interconnected._

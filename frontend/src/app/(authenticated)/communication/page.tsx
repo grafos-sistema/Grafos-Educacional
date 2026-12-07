@@ -18,6 +18,9 @@ import { AnnouncementComposerModal } from '@/components/communication/Announceme
 import { EventCalendar } from '@/components/communication/EventCalendar';
 import { EventComposerModal } from '@/components/communication/EventComposerModal';
 import StudentCommunication from '../aluno/StudentCommunication';
+import { usersService } from '@/services/users.service';
+import { parentsService, type ParentStudent } from '@/services/parents.service';
+import { RESPONSIBLE_SELECTED_CHILD_KEY } from '@/components/parents/ResponsibleChildContext';
 
 const priorityLabels: Record<string, string> = {
   low: 'Baixa',
@@ -445,5 +448,31 @@ export default function CommunicationPage() {
   const { user } = useAuthStore();
   const currentRole = user?.activeProfile || user?.role;
   if (currentRole === UserRole.STUDENT) return <StudentCommunication />;
+  if (currentRole === UserRole.PARENT) return <ResponsibleCommunicationPage />;
   return <CommunicationManagementPage />;
+}
+
+function ResponsibleCommunicationPage() {
+  const { user } = useAuthStore();
+  const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
+  const { data: parentProfile } = useQuery({
+    queryKey: ['parent-profile', user?.id],
+    queryFn: () => usersService.findOne(user!.id),
+    enabled: Boolean(user?.id),
+  });
+  const { data: children = [] } = useQuery<ParentStudent[]>({
+    queryKey: ['parent-children', parentProfile?.parentProfile?.id],
+    queryFn: () => parentsService.getChildren(parentProfile!.parentProfile!.id),
+    enabled: Boolean(parentProfile?.parentProfile?.id),
+  });
+
+  useEffect(() => {
+    if (!children.length) return;
+    const storedChildId = localStorage.getItem(RESPONSIBLE_SELECTED_CHILD_KEY);
+    const selectedChild = children.find((child) => child.student.userId === storedChildId) ?? children[0];
+    setSelectedChildId(selectedChild.student.userId);
+    localStorage.setItem(RESPONSIBLE_SELECTED_CHILD_KEY, selectedChild.student.userId);
+  }, [children]);
+
+  return <StudentCommunication studentUserId={selectedChildId ?? undefined} onChildChange={setSelectedChildId} />;
 }

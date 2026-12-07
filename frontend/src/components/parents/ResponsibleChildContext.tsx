@@ -13,9 +13,10 @@ export const RESPONSIBLE_SELECTED_CHILD_KEY = 'grafos-responsible-selected-child
 
 interface ResponsibleChildContextProps {
   childId: string;
+  onChildChange?: (childId: string) => void;
 }
 
-export function ResponsibleChildContext({ childId }: ResponsibleChildContextProps) {
+export function ResponsibleChildContext({ childId, onChildChange }: ResponsibleChildContextProps) {
   const router = useRouter();
   const pathname = usePathname();
   const { user } = useAuthStore();
@@ -42,6 +43,7 @@ export function ResponsibleChildContext({ childId }: ResponsibleChildContextProp
   const changeChild = (nextChildId: string) => {
     if (!nextChildId || nextChildId === childId) return;
     localStorage.setItem(RESPONSIBLE_SELECTED_CHILD_KEY, nextChildId);
+    onChildChange?.(nextChildId);
     const currentChildRoute = pathname.match(/^\/responsaveis\/children\/[^/]+/);
     if (currentChildRoute) {
       router.replace(pathname.replace(currentChildRoute[0], `/responsaveis/children/${nextChildId}`));

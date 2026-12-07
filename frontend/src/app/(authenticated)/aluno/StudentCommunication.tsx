@@ -8,6 +8,7 @@ import { eventsService } from '@/services/events.service';
 import { Announcement, Event } from '@/types/communication.types';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { useAuthStore } from '@/stores/authStore';
+import { ResponsibleChildContext } from '@/components/parents/ResponsibleChildContext';
 import styles from './student-portal.module.css';
 
 type Tab = 'announcements' | 'events';
@@ -85,7 +86,7 @@ function CalendarMonth({
   );
 }
 
-export default function StudentCommunication() {
+export default function StudentCommunication({ studentUserId, onChildChange }: { studentUserId?: string; onChildChange?: (childId: string) => void } = {}) {
   const { user } = useAuthStore();
   const [activeTab, setActiveTab] = useState<Tab>('announcements');
   const [search, setSearch] = useState('');
@@ -148,6 +149,7 @@ export default function StudentCommunication() {
       <div className={styles.pageHeading}>
         <div><div className={styles.overline}>INFORMAÇÕES DA ESCOLA</div><h1>Comunicados</h1><p>Avisos da escola e datas importantes para acompanhar.</p></div>
       </div>
+      {studentUserId && <ResponsibleChildContext childId={studentUserId} onChildChange={onChildChange} />}
 
       <section className={styles.panel}>
         <div className={styles.communicationToolbar}>
