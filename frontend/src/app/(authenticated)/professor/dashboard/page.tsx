@@ -1,28 +1,25 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
-  AcademicCapIcon,
   ArrowRightIcon,
-  BookOpenIcon,
   CalendarDaysIcon,
   CheckCircleIcon,
+  ChevronRightIcon,
   ClipboardDocumentCheckIcon,
   ClockIcon,
-  ExclamationTriangleIcon,
-  UserGroupIcon,
+  DocumentTextIcon,
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '@/stores/authStore';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { Button } from '@/components/ui/Button';
 import { useTeacherClassSubjects } from '@/hooks/useTeacherClassSubjects';
-import { useTeacherSubjects } from '@/hooks/useTeacherSubjects';
 import { classSchedulesService } from '@/services/class-schedules.service';
-import { formatScheduleLoad } from '@/lib/schedule-load';
-import { ROLE_LABELS } from '@/constants/roles';
-import { DashboardEmpty, DashboardPageHeader, DashboardSection, DashboardStat } from '@/components/dashboard/DashboardUI';
+import { gradesService } from '@/services/grades.service';
+import { worksheetsService } from '@/services/worksheets.service';
+import { GradeStatus } from '@/types/grade.types';
+import styles from '@/components/teacher-portal/TeacherPortalOverview.module.css';
 
 const WEEKDAY_BY_NAME: Record<string, string> = {
   Monday: 'MONDAY',
@@ -54,18 +51,73 @@ function getGreeting(date: Date) {
   return 'Boa noite';
 }
 
+function getDateKey(date: Date) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Fortaleza',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function SectionHeading({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className={styles.sectionHeading}>
+      <div>
+        <h2>{title}</h2>
+        {description && <p>{description}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  helper,
+  tone,
+}: {
+  label: string;
+  value: string;
+  helper: string;
+  tone: 'green' | 'amber' | 'blue';
+}) {
+  return (
+    <article className={`${styles.statCard} ${styles[`tone_${tone}`]}`}>
+      <span>{label}</span>
+      <strong>{value}</strong>
+      <small>{helper}</small>
+    </article>
+  );
+}
+
 export default function ProfessorDashboard() {
   const router = useRouter();
   const { user } = useAuthStore();
+  const teacherId = user?.teacherProfile?.id;
   const { data: teacherAssignments = [], isLoading: isLoadingAssignments } = useTeacherClassSubjects();
-  const { data: assignedSubjects = [], isLoading: isLoadingSubjects } = useTeacherSubjects();
 
   const teacherAssignmentIds = useMemo(
     () => teacherAssignments.map((assignment) => assignment.id).sort(),
     [teacherAssignments],
   );
 
-  const { data: scheduleItems = [], isLoading: isLoadingSchedule, isError: scheduleError } = useQuery({
+  const {
+    data: scheduleItems = [],
+    isLoading: isLoadingSchedule,
+    isError: scheduleError,
+  } = useQuery({
     queryKey: ['teacher-dashboard-schedule', teacherAssignmentIds],
     queryFn: async () => {
       const schedulesByAssignment = await Promise.all(
@@ -74,6 +126,7 @@ export default function ProfessorDashboard() {
           return schedules.map((schedule) => ({
             id: schedule.id,
             classId: assignment.classId,
+            classSubjectId: assignment.id,
             dayOfWeek: schedule.dayOfWeek,
             startTime: schedule.startTime,
             endTime: schedule.endTime,
@@ -90,42 +143,61 @@ export default function ProfessorDashboard() {
 
       return schedulesByAssignment.flat().sort((a, b) => a.startTime.localeCompare(b.startTime));
     },
-    enabled: Boolean(user?.teacherProfile?.id) && !isLoadingAssignments,
+    enabled: Boolean(teacherId) && !isLoadingAssignments,
+    staleTime: 2 * 60 * 1000,
+  });
+
+  const { data: pendingGrades, isLoading: isLoadingGrades, isError: gradesError } = useQuery({
+    queryKey: ['teacher-dashboard-pending-grades', teacherId],
+    queryFn: async () => {
+      if (!teacherId) return 0;
+      const result = await gradesService.findAllFromApi({
+        teacherId,
+        status: GradeStatus.PENDING,
+        limit: 1000,
+      });
+      return result.meta.total;
+    },
+    enabled: Boolean(teacherId),
+    staleTime: 2 * 60 * 1000,
+  });
+
+  const { data: activities, isLoading: isLoadingActivities, isError: activitiesError } = useQuery({
+    queryKey: ['teacher-dashboard-activities', teacherId],
+    queryFn: async () => {
+      if (!teacherId) return [];
+      const result = await worksheetsService.findAll({
+        authorId: teacherId,
+        isTemplate: false,
+        limit: 100,
+      });
+      return result.data;
+    },
+    enabled: Boolean(teacherId),
     staleTime: 2 * 60 * 1000,
   });
 
   const classGroups = useMemo(() => {
-    const groups = new Map<string, {
-      classId: string;
-      name: string;
-      studentCount: number;
-      subjects: string[];
-    }>();
+    const groups = new Map<string, { classId: string; name: string; subjects: string[]; assignmentIds: string[] }>();
 
     teacherAssignments.forEach((assignment) => {
-      const existing = groups.get(assignment.classId);
+      const current = groups.get(assignment.classId);
       const subjectName = assignment.subject?.name || 'Disciplina não informada';
-
-      if (existing) {
-        if (!existing.subjects.includes(subjectName)) existing.subjects.push(subjectName);
+      if (current) {
+        if (!current.subjects.includes(subjectName)) current.subjects.push(subjectName);
+        current.assignmentIds.push(assignment.id);
         return;
       }
-
       groups.set(assignment.classId, {
         classId: assignment.classId,
         name: assignment.class?.name || 'Turma sem nome',
-        studentCount: assignment.class?._count?.enrollments || 0,
         subjects: [subjectName],
+        assignmentIds: [assignment.id],
       });
     });
 
     return Array.from(groups.values());
   }, [teacherAssignments]);
-
-  const scheduledMinutes = teacherAssignments.reduce((total, item) => total + (item.scheduledMinutes ?? 0), 0);
-  const scheduledClassCount = teacherAssignments.reduce((total, item) => total + (item.scheduledClassCount ?? 0), 0);
-  const totalStudents = classGroups.reduce((total, group) => total + group.studentCount, 0);
-  const totalSubjects = new Set(assignedSubjects.map((item) => item.subjectId)).size;
 
   const agenda = useMemo(() => {
     const now = new Date();
@@ -151,9 +223,9 @@ export default function ProfessorDashboard() {
 
   const todayLessons = scheduleItems.filter((item) => item.dayOfWeek === agenda.weekday);
   const classesWithoutSchedule = classGroups.filter((group) =>
-    !teacherAssignments
-      .filter((assignment) => assignment.classId === group.classId)
-      .some((assignment) => scheduleItems.some((item) => item.classId === assignment.classId)),
+    group.assignmentIds.every((assignmentId) =>
+      !scheduleItems.some((item) => item.classSubjectId === assignmentId),
+    ),
   );
   const agendaDateLabel = new Intl.DateTimeFormat('pt-BR', {
     weekday: 'long',
@@ -161,6 +233,28 @@ export default function ProfessorDashboard() {
     month: 'long',
     timeZone: 'America/Fortaleza',
   }).format(agenda.date);
+  const agendaEyebrow = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'long',
+    day: '2-digit',
+    month: 'long',
+    timeZone: 'America/Fortaleza',
+  }).format(agenda.date).toLocaleUpperCase('pt-BR');
+
+  const todayKey = getDateKey(new Date());
+  const upcomingActivities = (activities ?? [])
+    .filter((activity) => activity.activityDate && activity.activityDate.slice(0, 10) >= todayKey)
+    .sort((a, b) => (a.activityDate ?? '').localeCompare(b.activityDate ?? ''));
+  const nextActivityDate = upcomingActivities[0]?.activityDate;
+  const nextActivityLabel = nextActivityDate
+    ? new Date(`${nextActivityDate.slice(0, 10)}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')
+    : undefined;
+  const activityHelper = isLoadingActivities
+    ? 'Consultando prazos'
+    : activitiesError
+      ? 'Não foi possível consultar'
+      : nextActivityLabel
+        ? `Próximo prazo: ${nextActivityLabel}`
+        : 'Nenhum prazo futuro';
 
   if (!user) {
     return (
@@ -170,138 +264,179 @@ export default function ProfessorDashboard() {
     );
   }
 
+  const attentionItems: Array<{
+    count: string;
+    title: string;
+    detail: string;
+    tone: 'attentionCount' | 'attentionBlue' | 'attentionGray';
+    href: string;
+  }> = [];
+  if ((pendingGrades ?? 0) > 0) {
+    attentionItems.push({
+      count: String(pendingGrades),
+      title: 'Notas para lançar',
+      detail: 'Revise as notas pendentes',
+      tone: 'attentionCount',
+      href: '/professor/grades',
+    });
+  }
+  if (upcomingActivities.length > 0) {
+    attentionItems.push({
+      count: String(upcomingActivities.length),
+      title: 'Atividades abertas',
+      detail: nextActivityLabel ? `Próximo prazo · ${nextActivityLabel}` : 'Acompanhe os prazos',
+      tone: 'attentionBlue',
+      href: '/professor/worksheets',
+    });
+  }
+  classesWithoutSchedule.slice(0, 1).forEach((group) => {
+    attentionItems.push({
+      count: '1',
+      title: 'Turma sem horário',
+      detail: group.name,
+      tone: 'attentionGray',
+      href: '/professor/my-schedule',
+    });
+  });
+
   const quickActions = [
-    { title: 'Lançar notas', description: 'Atualize as avaliações dos alunos', icon: ClipboardDocumentCheckIcon, href: '/professor/grades' },
+    { title: 'Lançar notas', description: 'Atualize as avaliações', icon: ClipboardDocumentCheckIcon, href: '/professor/grades' },
     { title: 'Registrar frequência', description: 'Marque a presença da turma', icon: ClockIcon, href: '/professor/attendance' },
-    { title: 'Registrar conteúdo', description: 'Informe o que foi trabalhado', icon: BookOpenIcon, href: '/professor/lesson-contents' },
+    { title: 'Registrar conteúdo', description: 'Informe o que foi trabalhado', icon: DocumentTextIcon, href: '/professor/lesson-contents' },
   ];
 
   return (
-    <div className="space-y-5">
-      <DashboardPageHeader
-        eyebrow="Portal do professor"
-        title="Dashboard"
-        description={
-          <>
-            <span className="block font-medium text-primary-700 dark:text-primary-300">
-              {ROLE_LABELS[user.activeProfile ?? user.role] ?? 'Professor'}
-            </span>
-            <span className="mt-1 block">Acompanhe sua agenda e acesse as tarefas da rotina escolar.</span>
-          </>
-        }
-      />
-
-      <section className="rounded-[6px] border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800 sm:p-6">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-primary-700 dark:text-primary-300">
-              <CalendarDaysIcon className="h-4 w-4" aria-hidden="true" />
-              {agenda.isToday ? 'Agenda de hoje' : 'Próximo dia com aula'}
-            </div>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
-              {getGreeting(new Date())}, Prof. {user.firstName}
-            </h2>
-            <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-              {agendaDateLabel.charAt(0).toLocaleUpperCase('pt-BR') + agendaDateLabel.slice(1)}
-              {todayLessons.length > 0 ? ` · ${todayLessons.length} ${todayLessons.length === 1 ? 'aula prevista' : 'aulas previstas'}` : ''}
-            </p>
-          </div>
-          <Button onClick={() => router.push('/professor/attendance')} leftIcon={<ClockIcon className="h-4 w-4" />}>
-            Registrar frequência
-          </Button>
+    <div className={styles.designRoot}>
+      <header className={styles.pageHeading}>
+        <div>
+          <span className={styles.eyebrow}>PORTAL DO PROFESSOR</span>
+          <h1>Dashboard</h1>
+          <p>Acompanhe sua rotina e resolva primeiro o que precisa de atenção.</p>
         </div>
-      </section>
+      </header>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <DashboardStat label="Minhas turmas" value={isLoadingAssignments ? '…' : classGroups.length} helper="Turmas vinculadas" icon={UserGroupIcon} tone="blue" onClick={() => router.push('/professor/my-classes')} />
-        <DashboardStat label="Disciplinas" value={isLoadingSubjects ? '…' : totalSubjects} helper="Componentes vinculados" icon={BookOpenIcon} tone="green" onClick={() => router.push('/professor/my-subjects')} />
-        <DashboardStat label="Alunos" value={isLoadingAssignments ? '…' : totalStudents} helper="Nas suas turmas" icon={AcademicCapIcon} tone="purple" />
-        <DashboardStat label="Carga semanal" value={formatScheduleLoad(scheduledMinutes, scheduledClassCount)} helper="Calculada pela grade de horários" icon={ClockIcon} tone="amber" onClick={() => router.push('/professor/my-schedule')} />
+      <div className={styles.welcomeRow}>
+        <div>
+          <span className={styles.eyebrow}>{agendaEyebrow}</span>
+          <h2>{getGreeting(new Date())}, Prof. {user.firstName}</h2>
+          <p>
+            Você tem {todayLessons.length} {todayLessons.length === 1 ? 'aula' : 'aulas'} {agenda.isToday ? 'hoje' : `em ${agendaDateLabel.split(',')[0]}`}.
+            {' '}Veja o que vem a seguir e acesse as tarefas do dia.
+          </p>
+        </div>
+        <button type="button" className={styles.buttonPrimary} onClick={() => router.push('/professor/attendance')}>
+          <CheckCircleIcon aria-hidden="true" /> Registrar frequência
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]">
-        <DashboardSection
-          title="Próximas aulas"
-          description={agendaDateLabel.charAt(0).toLocaleUpperCase('pt-BR') + agendaDateLabel.slice(1)}
-          action={<Button variant="ghost" size="sm" onClick={() => router.push('/professor/my-schedule')} rightIcon={<ArrowRightIcon className="h-4 w-4" />}>Ver minha grade</Button>}
-        >
+      <div className={styles.statsGrid}>
+        <StatCard
+          label={agenda.isToday ? 'Aulas de hoje' : 'Próximas aulas'}
+          value={isLoadingAssignments || isLoadingSchedule ? '…' : String(todayLessons.length)}
+          helper={todayLessons.length ? `Em ${new Set(todayLessons.map((lesson) => lesson.classId)).size} ${new Set(todayLessons.map((lesson) => lesson.classId)).size === 1 ? 'turma' : 'turmas'}` : 'Sem aulas previstas'}
+          tone="green"
+        />
+        <StatCard
+          label="Notas pendentes"
+          value={isLoadingGrades ? '…' : gradesError ? '—' : String(pendingGrades ?? 0)}
+          helper={gradesError ? 'Não foi possível consultar' : 'Notas com status pendente'}
+          tone="amber"
+        />
+        <StatCard
+          label="Atividades abertas"
+          value={isLoadingActivities ? '…' : activitiesError ? '—' : String(upcomingActivities.length)}
+          helper={activityHelper}
+          tone="blue"
+        />
+      </div>
+
+      <div className={styles.dashboardColumns}>
+        <section className={styles.panel}>
+          <SectionHeading
+            title="Próximas aulas"
+            description={agenda.isToday ? 'Sua agenda para hoje.' : `Sua agenda para ${agendaDateLabel}.`}
+            action={
+              <button type="button" className={styles.linkButton} onClick={() => router.push('/professor/my-schedule')}>
+                Ver grade <ArrowRightIcon aria-hidden="true" />
+              </button>
+            }
+          />
           {isLoadingAssignments || isLoadingSchedule ? (
             <div className="flex justify-center py-8"><LoadingSpinner size="md" text="Carregando aulas..." /></div>
           ) : scheduleError ? (
-            <p className="rounded-[5px] border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-              Não foi possível carregar a agenda agora. Acesse Minha Grade para consultar seus horários.
-            </p>
+            <div className={styles.emptyState} role="status">
+              <CalendarDaysIcon aria-hidden="true" />
+              <strong>Não foi possível carregar a agenda</strong>
+              <span>Acesse Minha Grade para consultar seus horários.</span>
+            </div>
           ) : todayLessons.length === 0 ? (
-            <DashboardEmpty
-              icon={CalendarDaysIcon}
-              title="Nenhuma aula prevista para este dia"
-              description="Os horários cadastrados para suas turmas aparecerão aqui. Você pode consultar outros dias em Minha Grade."
-            />
+            <div className={styles.emptyState}>
+              <CalendarDaysIcon aria-hidden="true" />
+              <strong>Nenhuma aula prevista para este dia</strong>
+              <span>Os horários cadastrados para suas turmas aparecerão aqui.</span>
+            </div>
           ) : (
-            <div className="divide-y divide-gray-100 dark:divide-gray-700">
+            <div className={styles.lessonFeed}>
               {todayLessons.slice(0, 5).map((lesson) => (
-                <div key={lesson.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                  <div className="w-24 shrink-0">
-                    <strong className="block text-sm font-semibold text-gray-900 dark:text-white">{lesson.startTime}</strong>
-                    <span className="text-xs text-gray-500 dark:text-gray-400">até {lesson.endTime}</span>
+                <article key={lesson.id} className={styles.feedRow}>
+                  <div className={styles.timeBadge}>
+                    <strong>{lesson.startTime}</strong>
+                    <small>{lesson.endTime}</small>
                   </div>
-                  <span className="h-9 w-1 shrink-0 rounded-full bg-primary-600" aria-hidden="true" />
-                  <div className="min-w-0 flex-1">
-                    <strong className="block truncate text-sm font-semibold text-gray-900 dark:text-white">{lesson.subjectName}</strong>
-                    <span className="mt-0.5 block truncate text-xs text-gray-500 dark:text-gray-400">
-                      {lesson.className}{lesson.room ? ` · ${lesson.room}` : ''}
-                    </span>
+                  <div className={styles.feedCopy}>
+                    <strong>{lesson.subjectName}</strong>
+                    <span>{lesson.className}{lesson.room ? ` · ${lesson.room}` : ''}</span>
                   </div>
-                </div>
+                  <ChevronRightIcon className={styles.rowChevron} aria-hidden="true" />
+                </article>
               ))}
               {todayLessons.length > 5 && (
-                <button type="button" className="pt-3 text-sm font-medium text-primary-700 hover:underline dark:text-primary-300" onClick={() => router.push('/professor/my-schedule')}>
-                  Ver mais {todayLessons.length - 5} aulas na grade
+                <button type="button" className={styles.linkButton} onClick={() => router.push('/professor/my-schedule')}>
+                  Ver mais {todayLessons.length - 5} aulas
                 </button>
               )}
             </div>
           )}
-        </DashboardSection>
+        </section>
 
-        <DashboardSection title="Precisa de atenção" description="Pendências reais da sua rotina.">
-          {isLoadingAssignments || isLoadingSchedule ? (
+        <section className={styles.panel}>
+          <SectionHeading title="Precisa de atenção" description="Pendências que você pode resolver agora." />
+          {isLoadingGrades || isLoadingActivities || isLoadingAssignments || isLoadingSchedule ? (
             <div className="flex justify-center py-8"><LoadingSpinner size="md" /></div>
-          ) : classesWithoutSchedule.length > 0 ? (
-            <div className="space-y-3">
-              <div className="flex items-start gap-3 rounded-[5px] border border-amber-200 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/30">
-                <ExclamationTriangleIcon className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
-                <div><strong className="block text-sm text-gray-900 dark:text-white">{classesWithoutSchedule.length} {classesWithoutSchedule.length === 1 ? 'turma sem horário' : 'turmas sem horário'}</strong><span className="mt-1 block text-xs text-gray-600 dark:text-gray-300">Confira se a grade de horários foi cadastrada pela direção ou coordenação.</span></div>
-              </div>
-              {classesWithoutSchedule.slice(0, 3).map((group) => (
-                <button key={group.classId} type="button" onClick={() => router.push('/professor/my-schedule')} className="flex w-full items-center gap-3 rounded-[5px] border border-gray-200 p-3 text-left hover:border-primary-300 dark:border-gray-700">
-                  <span className="min-w-0 flex-1"><strong className="block truncate text-sm text-gray-900 dark:text-white">{group.name}</strong><span className="text-xs text-gray-500 dark:text-gray-400">{group.subjects.join(' · ')}</span></span>
-                  <ArrowRightIcon className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
+          ) : attentionItems.length > 0 ? (
+            <div className={styles.attentionList}>
+              {attentionItems.map((item) => (
+                <button type="button" key={`${item.title}-${item.detail}`} onClick={() => router.push(item.href)}>
+                  <span className={`${styles.attentionCount} ${item.tone === 'attentionCount' ? '' : styles[item.tone]}`}>{item.count}</span>
+                  <span><strong>{item.title}</strong><small>{item.detail}</small></span>
+                  <ChevronRightIcon aria-hidden="true" />
                 </button>
               ))}
             </div>
           ) : (
-            <div className="flex items-start gap-3 rounded-[5px] border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950/30">
-              <CheckCircleIcon className="h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-300" aria-hidden="true" />
-              <div><strong className="block text-sm text-gray-900 dark:text-white">Tudo certo com seus horários</strong><span className="mt-1 block text-xs text-gray-600 dark:text-gray-300">Suas turmas vinculadas têm horários cadastrados.</span></div>
+            <div className={styles.attentionEmpty}>
+              <CheckCircleIcon aria-hidden="true" />
+              <span>Tudo certo. Não há pendências para resolver agora.</span>
             </div>
           )}
-        </DashboardSection>
+        </section>
       </div>
 
-      <DashboardSection title="Acesso rápido" description="Atalhos para as tarefas mais usadas.">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <section className={styles.panel}>
+        <SectionHeading title="Acesso rápido" description="Atalhos para as tarefas mais usadas." />
+        <div className={styles.quickLinks}>
           {quickActions.map((action) => {
             const Icon = action.icon;
             return (
-              <button key={action.title} type="button" onClick={() => router.push(action.href)} className="group flex items-center gap-3 rounded-[5px] border border-gray-200 p-3 text-left transition hover:border-primary-300 hover:bg-primary-50/40 dark:border-gray-700 dark:hover:border-primary-700 dark:hover:bg-primary-950/20">
-                <span className="rounded-[5px] bg-gray-100 p-2.5 text-gray-700 group-hover:bg-primary-100 group-hover:text-primary-700 dark:bg-gray-700 dark:text-gray-200 dark:group-hover:bg-primary-950 dark:group-hover:text-primary-300"><Icon className="h-5 w-5" aria-hidden="true" /></span>
-                <span className="min-w-0 flex-1"><strong className="block text-sm text-gray-900 dark:text-white">{action.title}</strong><span className="mt-0.5 block truncate text-xs text-gray-500 dark:text-gray-400">{action.description}</span></span>
-                <ArrowRightIcon className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
+              <button type="button" key={action.title} onClick={() => router.push(action.href)}>
+                <Icon aria-hidden="true" />
+                <span><strong>{action.title}</strong><small>{action.description}</small></span>
+                <ArrowRightIcon aria-hidden="true" />
               </button>
             );
           })}
         </div>
-      </DashboardSection>
+      </section>
     </div>
   );
 }
