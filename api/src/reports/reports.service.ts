@@ -658,15 +658,16 @@ export class ReportsService {
 
   async getFilterOptions(currentUser: any, query: ReportScopeQueryDto = {}) {
     const isGlobalScope = this.hasGlobalScope(currentUser);
-    const institutions = isGlobalScope
-      ? await this.prisma.institution.findMany({
+    const institutionsPromise = isGlobalScope
+      ? this.prisma.institution.findMany({
           where: { isActive: true },
           select: { id: true, name: true, slug: true },
           orderBy: { name: 'asc' },
         })
-      : [];
+      : Promise.resolve([]);
 
     if (isGlobalScope && !query.institutionId) {
+      const institutions = await institutionsPromise;
       return {
         institutions,
         institutionUnits: [],
@@ -680,41 +681,36 @@ export class ReportsService {
       };
     }
 
-    if (query.institutionUnitId) {
-      const unit = await this.prisma.institutionUnit.findFirst({
-        where: {
-          id: query.institutionUnitId,
-          institutionId: isGlobalScope
-            ? query.institutionId
-            : currentUser.institutionId,
-          isActive: true,
-          ...(this.hasUnitManagementScope(currentUser)
-            ? {
-                OR: [
-                  { directorUserId: currentUser.userId },
-                  {
-                    userUnits: {
-                      some: { userId: currentUser.userId, isActive: true },
+    const selectedUnitPromise = query.institutionUnitId
+      ? this.prisma.institutionUnit.findFirst({
+          where: {
+            id: query.institutionUnitId,
+            institutionId: isGlobalScope
+              ? query.institutionId
+              : currentUser.institutionId,
+            isActive: true,
+            ...(this.hasUnitManagementScope(currentUser)
+              ? {
+                  OR: [
+                    { directorUserId: currentUser.userId },
+                    {
+                      userUnits: {
+                        some: { userId: currentUser.userId, isActive: true },
+                      },
                     },
-                  },
-                ],
-              }
-            : {}),
-        },
-        select: { id: true },
-      });
-      if (!unit) {
-        throw new BadRequestException(
-          'A escola ou anexo selecionado não pertence ao município escolhido.',
-        );
-      }
-    }
+                  ],
+                }
+              : {}),
+          },
+          select: { id: true },
+        })
+      : Promise.resolve(null);
 
     const institutionWhere = this.institutionWhere(currentUser, query);
     const unitWhere = this.hasUnitManagementScope(currentUser)
       ? this.managedUnitWhere(currentUser)
       : {};
-    const institutionUnits = await this.prisma.institutionUnit.findMany({
+    const institutionUnitsPromise = this.prisma.institutionUnit.findMany({
       where: {
         institutionId: isGlobalScope
           ? query.institutionId
@@ -744,21 +740,24 @@ export class ReportsService {
     const isUnitScoped = this.hasUnitManagementScope(currentUser);
     const academicYearWhere: Record<string, any> = {
       ...institutionWhere,
-      ...(query.institutionUnitId
-        ? { unitId: query.institutionUnitId }
-        : {}),
+      ...(query.institutionUnitId ? { unitId: query.institutionUnitId } : {}),
       ...(isUnitScoped ? { unit: unitWhere } : {}),
     };
 
     const [
+      institutions,
+      selectedUnit,
+      institutionUnits,
       classes,
       students,
       teachers,
       academicYears,
       academicPeriods,
       subjects,
-      units,
     ] = await Promise.all([
+      institutionsPromise,
+      selectedUnitPromise,
+      institutionUnitsPromise,
       this.prisma.class.findMany({
         where: classWhere,
         select: {
@@ -862,12 +861,17 @@ export class ReportsService {
         select: { id: true, name: true, code: true },
         orderBy: { name: 'asc' },
       }),
-      Promise.resolve(institutionUnits),
     ]);
+
+    if (query.institutionUnitId && !selectedUnit) {
+      throw new BadRequestException(
+        'A escola ou anexo selecionado não pertence ao município escolhido.',
+      );
+    }
 
     return {
       institutions,
-      institutionUnits: units,
+      institutionUnits,
       classes: classes.map((item) => ({
         ...item,
         educationLevel: item.course?.level ?? null,
@@ -976,6 +980,7 @@ export class ReportsService {
       gradeStats,
       attendanceStats,
       classRows,
+      teacherRows,
     ] = await Promise.all([
       this.prisma.student.count({ where: studentWhere }),
       this.prisma.teacher.count({ where: teacherWhere }),
@@ -1021,6 +1026,12 @@ export class ReportsService {
         skip: (classesPage - 1) * overviewPageSize,
         take: overviewPageSize,
       }),
+      this.getTeacherSummaryRows(
+        teacherWhere,
+        teachersPage,
+        overviewPageSize,
+        classWhere,
+      ),
     ]);
 
     const attendanceTotal = attendanceStats.reduce(
@@ -1059,12 +1070,7 @@ export class ReportsService {
         totalItems: classes,
         totalPages: Math.ceil(classes / overviewPageSize),
       },
-      teachers: await this.getTeacherSummaryRows(
-        teacherWhere,
-        teachersPage,
-        overviewPageSize,
-        classWhere,
-      ),
+      teachers: teacherRows,
       teachersPagination: {
         page: teachersPage,
         pageSize: overviewPageSize,

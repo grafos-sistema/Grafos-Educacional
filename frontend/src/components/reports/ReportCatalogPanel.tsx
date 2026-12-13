@@ -47,15 +47,10 @@ export function ReportCatalogPanel({
   const catalogQuery = useQuery({
     queryKey: ["reports-catalog"],
     queryFn: () => reportsService.listCatalog(),
+    staleTime: 60 * 60 * 1000,
+    gcTime: 60 * 60 * 1000,
   });
   const catalog = catalogQuery.data ?? [];
-
-  useEffect(() => {
-    if (!catalog.length) return;
-    if (!catalog.some((item) => item.id === reportId)) {
-      setReportId(catalog[0].id);
-    }
-  }, [catalog, reportId]);
 
   useEffect(() => {
     setPage(1);
@@ -97,6 +92,7 @@ export function ReportCatalogPanel({
   const reportQuery = useQuery({
     queryKey: ["reports-catalog-data", reportId, queryFilters],
     queryFn: () => reportsService.getCatalogReport(reportId, queryFilters),
+    staleTime: 30 * 1000,
     enabled: ready,
   });
   const result = reportQuery.data;
@@ -245,6 +241,13 @@ export function ReportCatalogPanel({
           {catalogQuery.error instanceof Error
             ? catalogQuery.error.message
             : "Não foi possível carregar a lista de relatórios."}
+        </p>
+      ) : null}
+
+      {!selectedReport && catalog.length > 0 ? (
+        <p className="mx-5 mb-4 rounded-md border border-[#e3e5e9] bg-[#fafbfc] px-3 py-2 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-300">
+          Selecione um relatório para consultar os dados. A busca começa depois
+          da escolha.
         </p>
       ) : null}
 

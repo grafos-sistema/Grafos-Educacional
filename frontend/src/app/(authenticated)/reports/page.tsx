@@ -178,6 +178,8 @@ export default function ReportsPage() {
         institutionId: institutionId || undefined,
         institutionUnitId: institutionUnitId || undefined,
       }),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
     enabled: Boolean(user && allowedRoles.includes(role as UserRole)),
   });
 
@@ -185,6 +187,8 @@ export default function ReportsPage() {
     useQuery({
       queryKey: ["reports-class-subjects", classId, isTeacher],
       queryFn: () => reportsService.getClassSubjects(classId),
+      staleTime: 5 * 60 * 1000,
+      gcTime: 15 * 60 * 1000,
       enabled: Boolean(classId),
     });
 
@@ -309,6 +313,7 @@ export default function ReportsPage() {
         teachersPage,
         pageSize: REPORT_PAGE_SIZE,
       }),
+    staleTime: 30 * 1000,
     enabled: Boolean(
       user && allowedRoles.includes(role as UserRole) && reportScopeReady,
     ),
@@ -326,9 +331,10 @@ export default function ReportsPage() {
         page: gradePage,
         pageSize: REPORT_PAGE_SIZE,
       }),
+    staleTime: 30 * 1000,
     enabled: Boolean(
       user &&
-        (tab === "grades" || isTeacher) &&
+        tab === "grades" &&
         allowedRoles.includes(role as UserRole) &&
         reportScopeReady,
     ),
@@ -346,9 +352,10 @@ export default function ReportsPage() {
         page: attendancePage,
         pageSize: REPORT_PAGE_SIZE,
       }),
+    staleTime: 30 * 1000,
     enabled: Boolean(
       user &&
-        (tab === "attendance" || isTeacher) &&
+        tab === "attendance" &&
         allowedRoles.includes(role as UserRole) &&
         reportScopeReady,
     ),

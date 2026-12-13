@@ -62,7 +62,8 @@ Atualizado em 13/12/2026
 
 ## Verificação e publicação
 
-- [x] API: build concluído; 19 testes em 5 suítes passaram.
-- [x] Frontend: build de produção e verificação TypeScript concluídos; 73 testes passaram; lint dos componentes de relatório passou.
+- [x] API: build concluído; 19 testes em 5 suítes passaram também após a otimização de carregamento.
+- [x] Frontend: verificação TypeScript concluída; 73 testes passaram; lint dos componentes de relatório passou.
+- [x] Carregamento: consultas de filtros e linhas do resumo em paralelo; relatórios do catálogo só carregam após seleção; Notas e Frequência consultam apenas a aba aberta. Filtros e resultados recentes são reutilizados em cache.
+- [ ] Aceite funcional em produção: conferir abertura, alternância entre abas e filtros usando o [roteiro de teste](./ROTEIRO-TESTE-16-RELATORIOS.md).
 - [x] Atualizar Graphify depois de fechar as mudanças.
-- [ ] Deploy/homologação em produção não faz parte desta solicitação.
