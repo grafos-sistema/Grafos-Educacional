@@ -17,13 +17,74 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { UserRole } from '@prisma/client';
+import { ReportsCatalogService } from './reports-catalog.service';
+import { ReportCatalogQueryDto } from './dto/report-catalog-query.dto';
 
 @ApiTags('Reports')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('reports')
 export class ReportsController {
-  constructor(private readonly reportsService: ReportsService) {}
+  constructor(
+    private readonly reportsService: ReportsService,
+    private readonly reportsCatalog: ReportsCatalogService,
+  ) {}
+
+  @Get('catalog')
+  @Roles(
+    UserRole.SUPER_ADMIN_GLOBAL,
+    UserRole.SUPER_ADMIN,
+    UserRole.DIRECTOR,
+    UserRole.INSTITUTION_ADMIN,
+    UserRole.COORDINATOR,
+    UserRole.TEACHER,
+  )
+  @ApiOperation({ summary: 'Listar os relatórios disponíveis para o perfil' })
+  listCatalog(@CurrentUser() user: any) {
+    return this.reportsCatalog.listReports(user);
+  }
+
+  @Get('catalog/:reportId/export')
+  @Roles(
+    UserRole.SUPER_ADMIN_GLOBAL,
+    UserRole.SUPER_ADMIN,
+    UserRole.DIRECTOR,
+    UserRole.INSTITUTION_ADMIN,
+    UserRole.COORDINATOR,
+    UserRole.TEACHER,
+  )
+  @ApiOperation({
+    summary: 'Exportar todos os registros do relatório selecionado',
+  })
+  exportCatalogReport(
+    @Param('reportId') reportId: string,
+    @Query() query: ReportCatalogQueryDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.reportsCatalog.getReport(reportId, query, user, true);
+  }
+
+  @Get('catalog/:reportId')
+  @Roles(
+    UserRole.SUPER_ADMIN_GLOBAL,
+    UserRole.SUPER_ADMIN,
+    UserRole.DIRECTOR,
+    UserRole.INSTITUTION_ADMIN,
+    UserRole.COORDINATOR,
+    UserRole.TEACHER,
+  )
+  @ApiOperation({ summary: 'Consultar um dos 16 relatórios do catálogo' })
+  @ApiParam({
+    name: 'reportId',
+    description: 'Identificador do relatório no catálogo',
+  })
+  getCatalogReport(
+    @Param('reportId') reportId: string,
+    @Query() query: ReportCatalogQueryDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.reportsCatalog.getReport(reportId, query, user);
+  }
 
   @Get('overview')
   @Roles(
@@ -91,17 +152,10 @@ export class ReportsController {
     @CurrentUser() user: any,
   ) {
     const pdfBuffer = await this.reportsService.generatePdfReport(query, user);
-    const filenameSections = {
-      students: 'alunos',
-      grades: 'notas',
-      attendance: 'frequencia',
-      all: 'completo',
-    } as const;
-    const reportSection = filenameSections[query.tab || 'grades'];
 
     return {
       data: pdfBuffer.toString('base64'),
-      filename: `relatorio-${reportSection}-${query.orientation === 'portrait' ? 'retrato' : 'paisagem'}.pdf`,
+      filename: `relatorio-${query.tab === 'attendance' ? 'frequencia' : 'notas'}-${query.orientation === 'portrait' ? 'retrato' : 'paisagem'}.pdf`,
       mimeType: 'application/pdf',
     };
   }

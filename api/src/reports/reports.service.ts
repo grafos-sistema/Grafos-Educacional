@@ -65,6 +65,23 @@ export class ReportsService {
     }
   }
 
+  private requireReportPeriod(query: ReportScopeQueryDto) {
+    if (query.periodMode === 'monthly') {
+      if (!query.month) {
+        throw new BadRequestException(
+          'Selecione o mês de referência antes de consultar o relatório.',
+        );
+      }
+      return;
+    }
+
+    if (!query.academicYearId) {
+      throw new BadRequestException(
+        'Selecione o ano letivo antes de consultar o relatório.',
+      );
+    }
+  }
+
   private teacherOnlyWhere(currentUser: any) {
     if (currentUser?.role !== UserRole.TEACHER) return {};
     if (!currentUser.teacherId) {
@@ -86,17 +103,45 @@ export class ReportsService {
     return query.teacherId;
   }
 
+  private hasUnitManagementScope(currentUser: any) {
+    return [UserRole.DIRECTOR, UserRole.COORDINATOR].includes(
+      currentUser?.role,
+    );
+  }
+
+  private managedUnitWhere(currentUser: any) {
+    return {
+      institutionId: currentUser.institutionId,
+      OR: [
+        { directorUserId: currentUser.userId },
+        {
+          userUnits: {
+            some: { userId: currentUser.userId, isActive: true },
+          },
+        },
+      ],
+    };
+  }
+
   private buildClassWhere(
     query: ReportScopeQueryDto,
     currentUser: any,
   ): Record<string, any> {
+    const academicYearWhere: Record<string, any> = {};
+    if (query.academicYearId) academicYearWhere.id = query.academicYearId;
+    if (query.institutionUnitId) {
+      academicYearWhere.unitId = query.institutionUnitId;
+    }
+    if (this.hasUnitManagementScope(currentUser)) {
+      academicYearWhere.unit = this.managedUnitWhere(currentUser);
+    }
+
     const classWhere: Record<string, any> = {
       ...this.institutionWhere(currentUser, query),
       isActive: true,
       ...(query.classId ? { id: query.classId } : {}),
-      ...(query.academicYearId ? { academicYearId: query.academicYearId } : {}),
-      ...(query.institutionUnitId
-        ? { academicYear: { unitId: query.institutionUnitId } }
+      ...(Object.keys(academicYearWhere).length
+        ? { academicYear: academicYearWhere }
         : {}),
       ...(query.educationLevel
         ? { course: { level: query.educationLevel } }
@@ -179,6 +224,438 @@ export class ReportsService {
     return { date: { gte: range.start, lte: range.end } };
   }
 
+  private averageFromWeightGroups(
+    groups: Array<{
+      weight: number;
+      _sum: { value: number | null };
+      _count: { _all: number };
+    }>,
+  ) {
+    if (!groups.length) return null;
+
+    const usesPercentageWeights = groups.some((group) => group.weight > 1);
+    const weightedSum = groups.reduce(
+      (sum, group) =>
+        sum + Number(group._sum.value ?? 0) * Number(group.weight ?? 1),
+      0,
+    );
+    const denominator = usesPercentageWeights
+      ? 100
+      : groups.reduce(
+          (sum, group) => sum + Number(group.weight ?? 1) * group._count._all,
+          0,
+        );
+
+    return denominator > 0 ? weightedSum / denominator : null;
+  }
+
+  private calculateReportAverage(grades: any[]) {
+    const byStudentSubjectPeriod = new Map<string, any[]>();
+    for (const grade of grades) {
+      const key = [
+        grade.studentId ?? grade.student?.id ?? '',
+        grade.classSubjectId ?? grade.classSubject?.id ?? '',
+        grade.academicPeriodId ?? grade.academicPeriod?.id ?? '',
+      ].join(':');
+      const group = byStudentSubjectPeriod.get(key) ?? [];
+      group.push(grade);
+      byStudentSubjectPeriod.set(key, group);
+    }
+
+    const effectiveGrades: Array<{ value: number; weight?: number }> = [];
+    for (const group of byStudentSubjectPeriod.values()) {
+      const regularGrades = group.filter(
+        (grade) => String(grade.assessmentKind ?? 'REGULAR') === 'REGULAR',
+      );
+      const secondCalls = group.filter(
+        (grade) => String(grade.assessmentKind ?? '') === 'SECOND_CALL',
+      );
+
+      for (const secondCall of secondCalls) {
+        const slot = String(secondCall.replacesSlot ?? '').toUpperCase();
+        if (!slot) continue;
+        const matchingIndex = regularGrades.findIndex(
+          (grade) =>
+            String(grade.examType ?? '')
+              .trim()
+              .toUpperCase()
+              .replace(/\s+/g, '') === slot,
+        );
+        const replacement = {
+          ...secondCall,
+          assessmentKind: 'REGULAR',
+          examType: slot,
+        };
+        if (matchingIndex >= 0) regularGrades[matchingIndex] = replacement;
+        else regularGrades.push(replacement);
+      }
+
+      effectiveGrades.push(
+        ...regularGrades.map((grade) => ({
+          value: Number(grade.value ?? grade.score),
+          weight: Number(grade.weight ?? 1),
+        })),
+      );
+    }
+
+    return calculateGradeAverage(effectiveGrades);
+  }
+
+  private async getPaginatedAttendanceReport(
+    query: AttendanceReportQueryDto,
+    currentUser: any,
+  ) {
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 50;
+    const where: Record<string, any> = {
+      ...this.buildPeriodWhere(query),
+      ...this.buildAttendanceDateWhere(query),
+      ...(query.startDate || query.endDate
+        ? {
+            date: {
+              ...(query.startDate ? { gte: new Date(query.startDate) } : {}),
+              ...(query.endDate ? { lte: new Date(query.endDate) } : {}),
+            },
+          }
+        : {}),
+      ...(query.studentId ? { studentId: query.studentId } : {}),
+      classSubject: this.buildClassSubjectWhere(query, currentUser),
+    };
+
+    const studentWhere = { attendances: { some: where } };
+    const [statusGroups, totalStudents, students] = await Promise.all([
+      this.prisma.attendance.groupBy({
+        by: ['status'],
+        where,
+        _count: { _all: true },
+      }),
+      this.prisma.student.count({ where: studentWhere }),
+      this.prisma.student.findMany({
+        where: studentWhere,
+        select: {
+          id: true,
+          user: { select: { firstName: true, lastName: true } },
+        },
+        orderBy: [
+          { user: { lastName: 'asc' } },
+          { user: { firstName: 'asc' } },
+        ],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+    ]);
+
+    const summaryCounts = {
+      PRESENT: 0,
+      ABSENT: 0,
+      EXCUSED: 0,
+      LATE: 0,
+    };
+    for (const group of statusGroups) {
+      summaryCounts[group.status] = group._count._all;
+    }
+    const totalRecords = Object.values(summaryCounts).reduce(
+      (sum, count) => sum + count,
+      0,
+    );
+    const studentIds = students.map((student) => student.id);
+    const studentStatusGroups = studentIds.length
+      ? await this.prisma.attendance.groupBy({
+          by: ['studentId', 'status'],
+          where: { ...where, studentId: { in: studentIds } },
+          _count: { _all: true },
+        })
+      : [];
+
+    const countsByStudent = new Map<string, Record<string, number>>();
+    for (const group of studentStatusGroups) {
+      const counts = countsByStudent.get(group.studentId) ?? {
+        PRESENT: 0,
+        ABSENT: 0,
+        EXCUSED: 0,
+        LATE: 0,
+      };
+      counts[group.status] = group._count._all;
+      countsByStudent.set(group.studentId, counts);
+    }
+
+    const byStudent = students.map((student) => {
+      const counts = countsByStudent.get(student.id) ?? {
+        PRESENT: 0,
+        ABSENT: 0,
+        EXCUSED: 0,
+        LATE: 0,
+      };
+      const total = Object.values(counts).reduce(
+        (sum, count) => sum + count,
+        0,
+      );
+      return {
+        studentId: student.id,
+        studentName:
+          `${student.user.firstName} ${student.user.lastName}`.trim(),
+        total,
+        present: counts.PRESENT,
+        absent: counts.ABSENT,
+        excused: counts.EXCUSED,
+        late: counts.LATE,
+        attendanceRate:
+          total > 0
+            ? this.round(((counts.PRESENT + counts.LATE) / total) * 100)
+            : 0,
+      };
+    });
+
+    return {
+      summary: {
+        totalRecords,
+        presentCount: summaryCounts.PRESENT,
+        absentCount: summaryCounts.ABSENT,
+        excusedCount: summaryCounts.EXCUSED,
+        lateCount: summaryCounts.LATE,
+        attendanceRate:
+          totalRecords > 0
+            ? this.round(
+                ((summaryCounts.PRESENT + summaryCounts.LATE) / totalRecords) *
+                  100,
+              )
+            : 0,
+      },
+      byStudent,
+      pagination: {
+        page,
+        pageSize,
+        totalItems: totalStudents,
+        totalPages: Math.ceil(totalStudents / pageSize),
+      },
+    };
+  }
+
+  private async getPaginatedGradesReport(
+    query: GradesReportQueryDto,
+    currentUser: any,
+  ) {
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 50;
+    const where: Record<string, any> = {
+      ...this.buildPeriodWhere(query),
+      ...this.buildGradeDateWhere(query),
+      ...(query.studentId ? { studentId: query.studentId } : {}),
+      classSubject: this.buildClassSubjectWhere(query, currentUser),
+    };
+    const studentWhere = { grades: { some: where } };
+
+    const [
+      summaryGroups,
+      regularStudentGroups,
+      totalStudents,
+      students,
+      subjectGroups,
+    ] = await Promise.all([
+      this.prisma.grade.groupBy({
+        by: ['weight'],
+        where,
+        _count: { _all: true },
+        _sum: { value: true },
+        _min: { value: true },
+        _max: { value: true },
+      }),
+      this.prisma.grade.groupBy({
+        by: ['studentId', 'weight'],
+        where: { ...where, assessmentKind: 'REGULAR' },
+        _count: { _all: true },
+        _sum: { value: true },
+      }),
+      this.prisma.student.count({ where: studentWhere }),
+      this.prisma.student.findMany({
+        where: studentWhere,
+        select: {
+          id: true,
+          registrationNumber: true,
+          user: {
+            select: {
+              firstName: true,
+              lastName: true,
+              avatar: true,
+            },
+          },
+        },
+        orderBy: [
+          { user: { lastName: 'asc' } },
+          { user: { firstName: 'asc' } },
+        ],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.grade.groupBy({
+        by: ['classSubjectId', 'weight'],
+        where,
+        _count: { _all: true },
+        _sum: { value: true },
+      }),
+    ]);
+
+    const studentIds = students.map((student) => student.id);
+    const pageGrades = studentIds.length
+      ? await this.prisma.grade.findMany({
+          where: { ...where, studentId: { in: studentIds } },
+          include: {
+            classSubject: {
+              include: { subject: { select: { id: true, name: true } } },
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+        })
+      : [];
+
+    const byStudent = new Map<string, any>();
+    for (const student of students) {
+      byStudent.set(student.id, {
+        studentId: student.id,
+        studentName:
+          `${student.user.firstName} ${student.user.lastName}`.trim(),
+        registrationNumber: student.registrationNumber,
+        avatar: student.user.avatar,
+        grades: [],
+        va1: null,
+        va2: null,
+        va3: null,
+        va4: null,
+        secondCall: null,
+        recovery: null,
+        final: null,
+        average: 0,
+      });
+    }
+
+    for (const grade of pageGrades) {
+      const student = byStudent.get(grade.studentId);
+      if (!student) continue;
+      const assessmentKind = String(
+        grade.assessmentKind ??
+          (grade.examType?.toUpperCase().includes('RECUP')
+            ? 'RECOVERY'
+            : grade.examType?.toUpperCase().includes('FINAL')
+              ? 'FINAL'
+              : grade.examType?.toUpperCase().includes('SUBSTIT')
+                ? 'SECOND_CALL'
+                : 'REGULAR'),
+      );
+      const replacesSlot = grade.replacesSlot ?? null;
+      student.grades.push({
+        studentId: grade.studentId,
+        classSubjectId: grade.classSubjectId,
+        academicPeriodId: grade.academicPeriodId,
+        examType: grade.examType,
+        assessmentKind,
+        replacesSlot,
+        score: grade.value,
+        weight: grade.weight,
+        subject: grade.classSubject?.subject?.name,
+        date: grade.createdAt,
+      });
+      if (assessmentKind === 'REGULAR') {
+        const slot = grade.examType?.trim().toUpperCase().replace(/\s+/g, '');
+        if (['VA1', 'VA2', 'VA3', 'VA4'].includes(slot)) {
+          student[slot.toLowerCase()] = grade.value;
+        }
+      } else if (assessmentKind === 'SECOND_CALL') {
+        student.secondCall = { score: grade.value, replacesSlot };
+      } else if (assessmentKind === 'RECOVERY') {
+        student.recovery = grade.value;
+      } else if (assessmentKind === 'FINAL') {
+        student.final = grade.value;
+      }
+    }
+
+    for (const student of byStudent.values()) {
+      student.average = (
+        this.calculateReportAverage(student.grades) ?? 0
+      ).toFixed(2);
+    }
+
+    const regularGroupsByStudent = new Map<
+      string,
+      typeof regularStudentGroups
+    >();
+    for (const group of regularStudentGroups) {
+      const groups = regularGroupsByStudent.get(group.studentId) ?? [];
+      groups.push(group);
+      regularGroupsByStudent.set(group.studentId, groups);
+    }
+    const studentsAtOrAboveMinimum = Array.from(
+      regularGroupsByStudent.values(),
+    ).filter(
+      (groups) => (this.averageFromWeightGroups(groups) ?? 0) >= 6,
+    ).length;
+
+    const classSubjectIds = Array.from(
+      new Set(subjectGroups.map((group) => group.classSubjectId)),
+    );
+    const classSubjects = classSubjectIds.length
+      ? await this.prisma.classSubject.findMany({
+          where: { id: { in: classSubjectIds } },
+          select: {
+            id: true,
+            subjectId: true,
+            subject: { select: { name: true } },
+          },
+        })
+      : [];
+    const subjectByClassSubject = new Map(
+      classSubjects.map((item) => [item.id, item]),
+    );
+    const subjectStats = new Map<string, any>();
+    for (const group of subjectGroups) {
+      const subject = subjectByClassSubject.get(group.classSubjectId);
+      if (!subject) continue;
+      const stats = subjectStats.get(subject.subjectId) ?? {
+        subjectId: subject.subjectId,
+        subjectName: subject.subject.name,
+        gradeCount: 0,
+        groups: [],
+      };
+      stats.gradeCount += group._count._all;
+      stats.groups.push(group);
+      subjectStats.set(subject.subjectId, stats);
+    }
+
+    const totalGrades = summaryGroups.reduce(
+      (sum, group) => sum + group._count._all,
+      0,
+    );
+    const scores = summaryGroups.flatMap((group) =>
+      [group._min.value, group._max.value].filter(
+        (value): value is number => value !== null,
+      ),
+    );
+
+    return {
+      summary: {
+        totalGrades,
+        averageScore: (
+          this.averageFromWeightGroups(summaryGroups) ?? 0
+        ).toFixed(2),
+        highestScore: scores.length ? Math.max(...scores) : 0,
+        lowestScore: scores.length ? Math.min(...scores) : 0,
+        studentsAtOrAboveMinimum,
+      },
+      byStudent: Array.from(byStudent.values()),
+      bySubject: Array.from(subjectStats.values(), (subject) => ({
+        subjectId: subject.subjectId,
+        subjectName: subject.subjectName,
+        gradeCount: subject.gradeCount,
+        average: (this.averageFromWeightGroups(subject.groups) ?? 0).toFixed(2),
+      })),
+      pagination: {
+        page,
+        pageSize,
+        totalItems: totalStudents,
+        totalPages: Math.ceil(totalStudents / pageSize),
+      },
+    };
+  }
+
   async getFilterOptions(currentUser: any, query: ReportScopeQueryDto = {}) {
     const isGlobalScope = this.hasGlobalScope(currentUser);
     const institutions = isGlobalScope
@@ -211,6 +688,18 @@ export class ReportsService {
             ? query.institutionId
             : currentUser.institutionId,
           isActive: true,
+          ...(this.hasUnitManagementScope(currentUser)
+            ? {
+                OR: [
+                  { directorUserId: currentUser.userId },
+                  {
+                    userUnits: {
+                      some: { userId: currentUser.userId, isActive: true },
+                    },
+                  },
+                ],
+              }
+            : {}),
         },
         select: { id: true },
       });
@@ -222,12 +711,27 @@ export class ReportsService {
     }
 
     const institutionWhere = this.institutionWhere(currentUser, query);
+    const unitWhere = this.hasUnitManagementScope(currentUser)
+      ? this.managedUnitWhere(currentUser)
+      : {};
     const institutionUnits = await this.prisma.institutionUnit.findMany({
       where: {
         institutionId: isGlobalScope
           ? query.institutionId
           : currentUser.institutionId,
         isActive: true,
+        ...(this.hasUnitManagementScope(currentUser)
+          ? {
+              OR: [
+                { directorUserId: currentUser.userId },
+                {
+                  userUnits: {
+                    some: { userId: currentUser.userId, isActive: true },
+                  },
+                },
+              ],
+            }
+          : {}),
       },
       select: { id: true, name: true, displayName: true },
       orderBy: { name: 'asc' },
@@ -236,15 +740,14 @@ export class ReportsService {
       currentUser?.role === UserRole.TEACHER
         ? this.teacherOnlyWhere(currentUser)
         : {};
-    const classWhere = {
+    const classWhere = this.buildClassWhere(query, currentUser);
+    const isUnitScoped = this.hasUnitManagementScope(currentUser);
+    const academicYearWhere: Record<string, any> = {
       ...institutionWhere,
-      isActive: true,
       ...(query.institutionUnitId
-        ? { academicYear: { unitId: query.institutionUnitId } }
+        ? { unitId: query.institutionUnitId }
         : {}),
-      ...(currentUser?.role === UserRole.TEACHER
-        ? { subjects: { some: teacherScope } }
-        : {}),
+      ...(isUnitScoped ? { unit: unitWhere } : {}),
     };
 
     const [
@@ -272,7 +775,9 @@ export class ReportsService {
         where: {
           isActive: true,
           user: institutionWhere,
-          ...(currentUser?.role === UserRole.TEACHER || query.institutionUnitId
+          ...(currentUser?.role === UserRole.TEACHER ||
+          query.institutionUnitId ||
+          isUnitScoped
             ? {
                 classEnrollments: {
                   some: { isActive: true, class: classWhere },
@@ -298,7 +803,7 @@ export class ReportsService {
           ...(currentUser?.role === UserRole.TEACHER
             ? { id: currentUser.teacherId }
             : {}),
-          ...(query.institutionUnitId
+          ...(query.institutionUnitId || isUnitScoped
             ? { classSubjects: { some: { class: classWhere } } }
             : {}),
         },
@@ -317,10 +822,7 @@ export class ReportsService {
       }),
       this.prisma.academicYear.findMany({
         where: {
-          ...institutionWhere,
-          ...(query.institutionUnitId
-            ? { unitId: query.institutionUnitId }
-            : {}),
+          ...academicYearWhere,
         },
         select: { id: true, name: true, year: true },
         orderBy: { year: 'desc' },
@@ -329,10 +831,7 @@ export class ReportsService {
         where: {
           isActive: true,
           academicYear: {
-            ...institutionWhere,
-            ...(query.institutionUnitId
-              ? { unitId: query.institutionUnitId }
-              : {}),
+            ...academicYearWhere,
             ...(currentUser?.role === UserRole.TEACHER
               ? { classes: { some: classWhere } }
               : {}),
@@ -353,7 +852,7 @@ export class ReportsService {
         where: {
           ...institutionWhere,
           isActive: true,
-          ...(query.institutionUnitId
+          ...(query.institutionUnitId || isUnitScoped
             ? { classSubjects: { some: { class: classWhere } } }
             : {}),
           ...(currentUser?.role === UserRole.TEACHER
@@ -417,6 +916,7 @@ export class ReportsService {
 
   async getOverviewReport(query: ReportOverviewQueryDto, currentUser: any) {
     this.requireMunicipalityForGlobalReport(currentUser, query);
+    this.requireReportPeriod(query);
     const institutionWhere = this.institutionWhere(currentUser, query);
     const classWhere = this.buildClassWhere(query, currentUser);
     const classSubjectWhere = this.buildClassSubjectWhere(query, currentUser);
@@ -424,6 +924,9 @@ export class ReportsService {
     const gradeDateWhere = this.buildGradeDateWhere(query);
     const attendanceDateWhere = this.buildAttendanceDateWhere(query);
     const teacherId = this.reportTeacherId(query, currentUser);
+    const overviewPageSize = query.pageSize ?? 50;
+    const classesPage = query.classesPage ?? 1;
+    const teachersPage = query.teachersPage ?? 1;
     const studentWhere: Record<string, any> = {
       isActive: true,
       user: institutionWhere,
@@ -436,7 +939,8 @@ export class ReportsService {
       query.educationLevel ||
       query.academicYearId ||
       teacherId ||
-      query.institutionUnitId
+      query.institutionUnitId ||
+      this.hasUnitManagementScope(currentUser)
     ) {
       studentWhere.classEnrollments = {
         some: { isActive: true, class: classWhere },
@@ -455,7 +959,8 @@ export class ReportsService {
       query.educationLevel ||
       query.academicYearId ||
       query.studentId ||
-      query.institutionUnitId
+      query.institutionUnitId ||
+      this.hasUnitManagementScope(currentUser)
     ) {
       teacherWhere.classSubjects = {
         some: { class: classWhere },
@@ -513,6 +1018,8 @@ export class ReportsService {
           subjects: { select: { id: true } },
         },
         orderBy: { name: 'asc' },
+        skip: (classesPage - 1) * overviewPageSize,
+        take: overviewPageSize,
       }),
     ]);
 
@@ -546,18 +1053,40 @@ export class ReportsService {
         students: item.enrollments.length,
         subjects: item.subjects.length,
       })),
-      teachers: await this.getTeacherSummaryRows(teacherWhere),
+      classesPagination: {
+        page: classesPage,
+        pageSize: overviewPageSize,
+        totalItems: classes,
+        totalPages: Math.ceil(classes / overviewPageSize),
+      },
+      teachers: await this.getTeacherSummaryRows(
+        teacherWhere,
+        teachersPage,
+        overviewPageSize,
+        classWhere,
+      ),
+      teachersPagination: {
+        page: teachersPage,
+        pageSize: overviewPageSize,
+        totalItems: teachers,
+        totalPages: Math.ceil(teachers / overviewPageSize),
+      },
     };
   }
 
-  private async getTeacherSummaryRows(teacherWhere: Record<string, any>) {
+  private async getTeacherSummaryRows(
+    teacherWhere: Record<string, any>,
+    page: number,
+    pageSize: number,
+    classWhere: Record<string, any>,
+  ) {
     const teachers = await this.prisma.teacher.findMany({
       where: teacherWhere,
       select: {
         id: true,
         user: { select: { firstName: true, lastName: true } },
         classSubjects: {
-          where: { class: { isActive: true } },
+          where: { class: classWhere },
           select: {
             subject: { select: { id: true, name: true } },
             class: { select: { id: true, name: true } },
@@ -565,6 +1094,8 @@ export class ReportsService {
         },
       },
       orderBy: { user: { firstName: 'asc' } },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
     });
 
     return teachers.map((teacher) => ({
@@ -594,7 +1125,7 @@ export class ReportsService {
 
     const classSubjectWhere: any = {
       classId,
-      class: this.institutionWhere(currentUser),
+      class: this.buildClassWhere({ classId }, currentUser),
       ...this.teacherOnlyWhere(currentUser),
     };
 
@@ -629,11 +1160,8 @@ export class ReportsService {
 
   async generatePdfReport(query: ReportExportQueryDto, currentUser: any) {
     this.requireMunicipalityForGlobalReport(currentUser, query);
-    const tab = query.tab || 'grades';
-    const isAll = tab === 'all';
-    const isStudents = tab === 'students' || isAll;
-    const isGrades = tab === 'grades' || isAll;
-    const isAttendance = tab === 'attendance' || isAll;
+    this.requireReportPeriod(query);
+    const tab = query.tab === 'attendance' ? 'attendance' : 'grades';
     const orientation =
       query.orientation === 'portrait' ? 'portrait' : 'landscape';
     const reportFilters = {
@@ -648,32 +1176,16 @@ export class ReportsService {
       educationLevel: query.educationLevel,
       periodMode: query.periodMode,
       month: query.month,
-      ...(isAttendance
+      ...(tab === 'attendance'
         ? { startDate: query.startDate, endDate: query.endDate }
         : {}),
     };
-    const [overview, grades, attendance, labels, filterOptions] = await Promise.all([
+    const [overview, grades, attendance, labels] = await Promise.all([
       this.getOverviewReport(query, currentUser),
-      this.getGradesReport(reportFilters, currentUser),
-      this.getAttendanceReport(reportFilters, currentUser),
+      this.getGradesReport(reportFilters, currentUser, true),
+      this.getAttendanceReport(reportFilters, currentUser, true),
       this.getReportFilterLabels(query, currentUser),
-      isStudents ? this.getFilterOptions(currentUser, query) : Promise.resolve(null),
     ]);
-    const reportClassIds = new Set(overview.classes.map((item) => item.id));
-    const students = (filterOptions?.students ?? [])
-      .filter((student) =>
-        (!query.studentId || student.id === query.studentId) &&
-        student.classIds.some((classId) => reportClassIds.has(classId)),
-      )
-      .map((student) => ({
-        name: student.name,
-        registrationNumber: student.registrationNumber || '—',
-        classes: student.classIds
-          .filter((classId) => reportClassIds.has(classId))
-          .map((classId) => overview.classes.find((item) => item.id === classId)?.name)
-          .filter(Boolean)
-          .join(', '),
-      }));
     const reportInstitutionId = this.hasGlobalScope(currentUser)
       ? query.institutionId
       : currentUser.institutionId;
@@ -706,13 +1218,8 @@ export class ReportsService {
 
     const template = this.loadReportTemplate();
     const html = template({
-      title: isAll
-        ? 'Relatório completo da turma'
-        : tab === 'students'
-          ? 'Relatório de alunos'
-          : tab === 'attendance'
-            ? 'Relatório de Frequência'
-            : 'Relatório de Notas',
+      title:
+        tab === 'attendance' ? 'Relatório de Frequência' : 'Relatório de Notas',
       generatedAt: new Date().toLocaleString('pt-BR'),
       tab,
       orientation,
@@ -732,10 +1239,7 @@ export class ReportsService {
       },
       classes: overview.classes,
       teachers: overview.teachers,
-      isAll,
-      isStudents: tab === 'students',
       isGrades: tab === 'grades',
-      students,
       grades: grades.byStudent.map((student: any) => ({
         ...student,
         va1: this.formatNumber(student.va1, 1),
@@ -921,8 +1425,20 @@ export class ReportsService {
     };
   }
 
-  async getAttendanceReport(query: AttendanceReportQueryDto, currentUser: any) {
+  async getAttendanceReport(
+    query: AttendanceReportQueryDto,
+    currentUser: any,
+    includeAllRows = false,
+  ) {
     this.requireMunicipalityForGlobalReport(currentUser, query);
+    this.requireReportPeriod(query);
+    if (!includeAllRows) {
+      return this.getPaginatedAttendanceReport(
+        { ...query, page: query.page ?? 1 },
+        currentUser,
+      );
+    }
+
     const where: Record<string, any> = {
       ...this.buildPeriodWhere(query),
       ...this.buildAttendanceDateWhere(query),
@@ -1029,8 +1545,20 @@ export class ReportsService {
     };
   }
 
-  async getGradesReport(query: GradesReportQueryDto, currentUser: any) {
+  async getGradesReport(
+    query: GradesReportQueryDto,
+    currentUser: any,
+    includeAllRows = false,
+  ) {
     this.requireMunicipalityForGlobalReport(currentUser, query);
+    this.requireReportPeriod(query);
+    if (!includeAllRows) {
+      return this.getPaginatedGradesReport(
+        { ...query, page: query.page ?? 1 },
+        currentUser,
+      );
+    }
+
     const where: Record<string, any> = {
       ...this.buildPeriodWhere(query),
       ...this.buildGradeDateWhere(query),
@@ -1067,7 +1595,7 @@ export class ReportsService {
 
     // Calculate statistics
     const totalGrades = grades.length;
-    const averageScore = (calculateGradeAverage(grades) ?? 0).toFixed(2);
+    const averageScore = (this.calculateReportAverage(grades) ?? 0).toFixed(2);
 
     // Group by student
     const byStudent = grades.reduce(
@@ -1107,6 +1635,9 @@ export class ReportsService {
         );
         const replacesSlot = (grade as any).replacesSlot ?? null;
         const gradeEntry = {
+          studentId: grade.studentId,
+          classSubjectId: grade.classSubjectId,
+          academicPeriodId: grade.academicPeriodId,
           examType: grade.examType,
           assessmentKind,
           replacesSlot,
@@ -1150,12 +1681,7 @@ export class ReportsService {
         (grade: any) => grade.assessmentKind === 'REGULAR',
       );
       student.average = (
-        calculateGradeAverage(
-          regularGrades.map((grade: { score: number; weight: number }) => ({
-            value: grade.score,
-            weight: grade.weight,
-          })),
-        ) ?? 0
+        this.calculateReportAverage(student.grades) ?? 0
       ).toFixed(2);
     });
 
@@ -1188,7 +1714,9 @@ export class ReportsService {
       const subjectGrades = grades.filter(
         (grade) => grade.classSubject?.subjectId === subject.subjectId,
       );
-      subject.average = (calculateGradeAverage(subjectGrades) ?? 0).toFixed(2);
+      subject.average = (
+        this.calculateReportAverage(subjectGrades) ?? 0
+      ).toFixed(2);
     });
 
     return {
@@ -1206,13 +1734,14 @@ export class ReportsService {
   }
 
   async getStudentPerformance(studentId: string, currentUser: any) {
+    const classScope = this.buildClassWhere({}, currentUser);
     // Verify student exists
     const student = await this.prisma.student.findUnique({
       where: { id: studentId },
       include: {
         user: true,
         classEnrollments: {
-          where: { isActive: true },
+          where: { isActive: true, class: classScope },
           include: {
             class: true,
           },
@@ -1230,12 +1759,23 @@ export class ReportsService {
         throw new ForbiddenException('You do not have access to this student');
       }
     }
+    if (
+      this.hasUnitManagementScope(currentUser) &&
+      student.classEnrollments.length === 0
+    ) {
+      throw new ForbiddenException(
+        'Este aluno não está vinculado a uma escola sob sua gestão.',
+      );
+    }
 
     // Get grades
     const grades = await this.prisma.grade.findMany({
       where: {
         studentId,
-        classSubject: this.teacherOnlyWhere(currentUser),
+        classSubject: {
+          ...this.teacherOnlyWhere(currentUser),
+          class: classScope,
+        },
       },
       include: {
         classSubject: {
@@ -1252,6 +1792,10 @@ export class ReportsService {
     const attendances = await this.prisma.attendance.findMany({
       where: {
         studentId,
+        class: classScope,
+        ...(currentUser.role === UserRole.TEACHER
+          ? { classSubject: { teacherId: currentUser.teacherId } }
+          : {}),
       },
       include: {
         classSubject: {
@@ -1289,7 +1833,7 @@ export class ReportsService {
 
     // Calculate statistics
     const totalGrades = grades.length;
-    const averageGrade = (calculateGradeAverage(grades) ?? 0).toFixed(2);
+    const averageGrade = (this.calculateReportAverage(grades) ?? 0).toFixed(2);
 
     const totalAttendances = attendances.length;
     const presentCount = attendances.filter(
@@ -1323,7 +1867,9 @@ export class ReportsService {
         (grade) =>
           (grade.classSubject?.subject?.name || 'N/A') === subject.subject,
       );
-      subject.average = (calculateGradeAverage(subjectGrades) ?? 0).toFixed(2);
+      subject.average = (
+        this.calculateReportAverage(subjectGrades) ?? 0
+      ).toFixed(2);
     });
 
     return {
@@ -1354,8 +1900,8 @@ export class ReportsService {
 
   async getClassPerformance(classId: string, currentUser: any) {
     // Verify class exists
-    const classEntity = await this.prisma.class.findUnique({
-      where: { id: classId },
+    const classEntity = await this.prisma.class.findFirst({
+      where: this.buildClassWhere({ classId }, currentUser),
       include: {
         enrollments: {
           where: { isActive: true },
@@ -1378,14 +1924,7 @@ export class ReportsService {
     });
 
     if (!classEntity) {
-      throw new NotFoundException('Class not found');
-    }
-
-    // Check access permissions
-    if (!this.hasGlobalScope(currentUser)) {
-      if (classEntity.institutionId !== currentUser.institutionId) {
-        throw new ForbiddenException('You do not have access to this class');
-      }
+      throw new ForbiddenException('Você não tem acesso a esta turma.');
     }
 
     if (currentUser.role === UserRole.TEACHER) {
@@ -1434,7 +1973,7 @@ export class ReportsService {
       (e) => e.isActive,
     ).length;
     const totalGrades = grades.length;
-    const averageGrade = (calculateGradeAverage(grades) ?? 0).toFixed(2);
+    const averageGrade = (this.calculateReportAverage(grades) ?? 0).toFixed(2);
 
     const totalAttendances = attendances.length;
     const presentCount = attendances.filter(
@@ -1469,7 +2008,9 @@ export class ReportsService {
         (grade) =>
           (grade.classSubject?.subject?.name || 'N/A') === subject.subject,
       );
-      subject.average = (calculateGradeAverage(subjectGrades) ?? 0).toFixed(2);
+      subject.average = (
+        this.calculateReportAverage(subjectGrades) ?? 0
+      ).toFixed(2);
     });
 
     return {
@@ -1497,12 +2038,6 @@ export class ReportsService {
       where: { id: teacherId },
       include: {
         user: true,
-        classSubjects: {
-          include: {
-            class: true,
-            subject: true,
-          },
-        },
       },
     });
 
@@ -1510,16 +2045,35 @@ export class ReportsService {
       throw new NotFoundException('Teacher not found');
     }
 
-    // Check access permissions
-    if (currentUser.role !== UserRole.SUPER_ADMIN) {
-      if (teacher.user.institutionId !== currentUser.institutionId) {
+    let classScope: Record<string, any> = {};
+    if (!this.hasGlobalScope(currentUser)) {
+      if (
+        !currentUser.institutionId ||
+        teacher.user.institutionId !== currentUser.institutionId
+      ) {
+        throw new ForbiddenException('You do not have access to this teacher');
+      }
+      classScope = { institutionId: currentUser.institutionId };
+
+      if (this.hasUnitManagementScope(currentUser)) {
+        classScope = {
+          ...classScope,
+          academicYear: { unit: this.managedUnitWhere(currentUser) },
+        };
+      } else if (currentUser.role !== UserRole.INSTITUTION_ADMIN) {
         throw new ForbiddenException('You do not have access to this teacher');
       }
     }
 
+    const classSubjects = await this.prisma.classSubject.findMany({
+      where: { teacherId, class: classScope },
+      include: { class: true, subject: true },
+    });
+
     // Get classes taught
-    const classIds = teacher.classSubjects.map((sc) => sc.classId);
+    const classIds = classSubjects.map((sc) => sc.classId);
     const uniqueClassIds = Array.from(new Set(classIds));
+    const classSubjectIds = classSubjects.map((item) => item.id);
 
     // Get total students across all classes
     const enrollments = await this.prisma.classEnrollment.findMany({
@@ -1535,6 +2089,7 @@ export class ReportsService {
     const grades = await this.prisma.grade.findMany({
       where: {
         teacherId,
+        classSubjectId: { in: classSubjectIds },
       },
     });
 
@@ -1542,6 +2097,7 @@ export class ReportsService {
     const attendances = await this.prisma.attendance.findMany({
       where: {
         teacherId,
+        classSubjectId: { in: classSubjectIds },
       },
     });
 
@@ -1549,6 +2105,7 @@ export class ReportsService {
     const lessonContents = await this.prisma.lessonContent.findMany({
       where: {
         teacherId,
+        classSubjectId: { in: classSubjectIds },
       },
     });
 
@@ -1561,7 +2118,7 @@ export class ReportsService {
       },
       teaching: {
         totalClasses: uniqueClassIds.length,
-        totalSubjects: teacher.classSubjects.length,
+        totalSubjects: classSubjects.length,
         totalStudents,
       },
       activity: {
@@ -1569,7 +2126,7 @@ export class ReportsService {
         attendancesRecorded: attendances.length,
         lessonContentsCreated: lessonContents.length,
       },
-      classes: teacher.classSubjects.map((sc) => ({
+      classes: classSubjects.map((sc) => ({
         className: sc.class.name,
         subjectName: sc.subject.name,
       })),

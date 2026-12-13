@@ -20,20 +20,72 @@ import {
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 import { MonthPicker } from "@/components/ui/MonthPicker";
 import { Select } from "@/components/ui/Select";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
+import { ReportCatalogPanel } from "@/components/reports/ReportCatalogPanel";
 import { useAuthStore } from "@/stores/authStore";
 import { UserRole } from "@/types/user.types";
 import {
   reportsService,
   type ReportFilters,
   type ReportOrientation,
+  type ReportPagination,
 } from "@/services/reports.service";
 
-type ReportTab = "students" | "grades" | "attendance" | "all";
+type ReportTab = "grades" | "attendance";
 type PeriodMode = "monthly" | "bimonthly" | "annual";
 type TeacherReportDetail = "students" | "grades" | "attendance";
+const REPORT_PAGE_SIZE = 50;
+
+function ReportPaginationControls({
+  pagination,
+  onPageChange,
+  itemLabel = "alunos",
+}: {
+  pagination?: ReportPagination;
+  onPageChange: (page: number) => void;
+  itemLabel?: string;
+}) {
+  if (!pagination || pagination.totalItems <= 0) return null;
+
+  const firstItem = (pagination.page - 1) * pagination.pageSize + 1;
+  const lastItem = Math.min(
+    pagination.page * pagination.pageSize,
+    pagination.totalItems,
+  );
+  const totalPages = Math.max(1, pagination.totalPages);
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-[#e3e5e9] px-4 py-3 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400 sm:flex-row sm:items-center sm:justify-between">
+      <span>
+        Exibindo {firstItem}–{lastItem} de {pagination.totalItems} {itemLabel}
+      </span>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => onPageChange(pagination.page - 1)}
+          disabled={pagination.page <= 1}
+          className="h-8 rounded-[5px] border border-gray-200 bg-white px-3 font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+        >
+          Anterior
+        </button>
+        <span className="min-w-[86px] text-center">
+          Página {pagination.page} de {totalPages}
+        </span>
+        <button
+          type="button"
+          onClick={() => onPageChange(pagination.page + 1)}
+          disabled={pagination.page >= totalPages}
+          className="h-8 rounded-[5px] border border-gray-200 bg-white px-3 font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+        >
+          Próxima
+        </button>
+      </div>
+    </div>
+  );
+}
 
 const allowedRoles = [
   UserRole.SUPER_ADMIN_GLOBAL,
@@ -75,9 +127,10 @@ export default function ReportsPage() {
   const isTeacher = role === UserRole.TEACHER;
   const isGlobalScope =
     role === UserRole.SUPER_ADMIN_GLOBAL || role === UserRole.SUPER_ADMIN;
+  const canFilterInstitutionUnit =
+    isGlobalScope || role === UserRole.INSTITUTION_ADMIN;
 
   const [tab, setTab] = useState<ReportTab>("grades");
-  const [teacherExportTab, setTeacherExportTab] = useState<ReportTab>("all");
   const [teacherReportDetail, setTeacherReportDetail] =
     useState<TeacherReportDetail | null>(null);
   const [institutionId, setInstitutionId] = useState("");
@@ -90,6 +143,10 @@ export default function ReportsPage() {
   const [periodMode, setPeriodMode] = useState<PeriodMode>("bimonthly");
   const [academicPeriodId, setAcademicPeriodId] = useState("");
   const [academicYearId, setAcademicYearId] = useState("");
+  const [gradePage, setGradePage] = useState(1);
+  const [attendancePage, setAttendancePage] = useState(1);
+  const [classesPage, setClassesPage] = useState(1);
+  const [teachersPage, setTeachersPage] = useState(1);
   const [month, setMonth] = useState(() =>
     new Date().toISOString().slice(0, 7),
   );
@@ -111,6 +168,7 @@ export default function ReportsPage() {
     queryKey: [
       "reports-filter-options",
       user?.institutionId,
+      role,
       isTeacher,
       institutionId,
       institutionUnitId,
@@ -160,6 +218,28 @@ export default function ReportsPage() {
     [academicPeriods],
   );
 
+  useEffect(() => {
+    if (periodMode === "monthly" || loadingFilterOptions || !filterOptions) {
+      return;
+    }
+
+    setAcademicYearId((selectedYearId) => {
+      if (
+        selectedYearId &&
+        filterOptions.academicYears.some((year) => year.id === selectedYearId)
+      ) {
+        return selectedYearId;
+      }
+
+      const currentYear = new Date().getFullYear();
+      const defaultYear =
+        filterOptions.academicYears.find((year) => year.year === currentYear) ??
+        filterOptions.academicYears[0];
+
+      return defaultYear?.id ?? "";
+    });
+  }, [academicYearId, filterOptions, loadingFilterOptions, periodMode]);
+
   const subjects = useMemo(() => {
     if (classId) {
       return classSubjects
@@ -174,7 +254,7 @@ export default function ReportsPage() {
   const filters = useMemo<ReportFilters>(
     () => ({
       institutionId: isGlobalScope ? institutionId || undefined : undefined,
-      institutionUnitId: isGlobalScope
+      institutionUnitId: canFilterInstitutionUnit
         ? institutionUnitId || undefined
         : undefined,
       classId: classId || undefined,
@@ -205,15 +285,30 @@ export default function ReportsPage() {
       teacherId,
     ],
   );
-  const reportScopeReady = !isGlobalScope || Boolean(institutionId);
+  useEffect(() => {
+    setGradePage(1);
+    setAttendancePage(1);
+    setClassesPage(1);
+    setTeachersPage(1);
+  }, [filters]);
+  const reportContextReady = !isGlobalScope || Boolean(institutionId);
+  const reportPeriodReady =
+    periodMode === "monthly" ? Boolean(month) : Boolean(academicYearId);
+  const reportScopeReady = reportContextReady && reportPeriodReady;
 
   const {
     data: overview,
     isLoading: loadingOverview,
     refetch: refetchOverview,
   } = useQuery({
-    queryKey: ["reports-overview", filters],
-    queryFn: () => reportsService.getOverview(filters),
+    queryKey: ["reports-overview", filters, classesPage, teachersPage],
+    queryFn: () =>
+      reportsService.getOverview({
+        ...filters,
+        classesPage,
+        teachersPage,
+        pageSize: REPORT_PAGE_SIZE,
+      }),
     enabled: Boolean(
       user && allowedRoles.includes(role as UserRole) && reportScopeReady,
     ),
@@ -224,8 +319,13 @@ export default function ReportsPage() {
     isLoading: loadingGrades,
     refetch: refetchGrades,
   } = useQuery({
-    queryKey: ["reports-grades", filters],
-    queryFn: () => reportsService.getGrades(filters),
+    queryKey: ["reports-grades", filters, gradePage],
+    queryFn: () =>
+      reportsService.getGrades({
+        ...filters,
+        page: gradePage,
+        pageSize: REPORT_PAGE_SIZE,
+      }),
     enabled: Boolean(
       user &&
         (tab === "grades" || isTeacher) &&
@@ -239,8 +339,13 @@ export default function ReportsPage() {
     isLoading: loadingAttendance,
     refetch: refetchAttendance,
   } = useQuery({
-    queryKey: ["reports-attendance", filters],
-    queryFn: () => reportsService.getAttendance(filters),
+    queryKey: ["reports-attendance", filters, attendancePage],
+    queryFn: () =>
+      reportsService.getAttendance({
+        ...filters,
+        page: attendancePage,
+        pageSize: REPORT_PAGE_SIZE,
+      }),
     enabled: Boolean(
       user &&
         (tab === "attendance" || isTeacher) &&
@@ -276,9 +381,8 @@ export default function ReportsPage() {
   const assessmentSlotCount = (["va1", "va2", "va3", "va4"] as const).filter(
     (slot) => gradeRows.some((student) => student[slot] !== null),
   ).length;
-  const studentsAtOrAboveMinimum = gradeRows.filter(
-    (student) => Number(student.average) >= 6,
-  ).length;
+  const studentsAtOrAboveMinimum =
+    gradesReport?.summary.studentsAtOrAboveMinimum ?? 0;
   const teacherAttendanceRate = attendanceReport?.summary.attendanceRate;
   const roundedPercentage = (value: number | string | null | undefined) =>
     value === null || value === undefined || value === ""
@@ -308,7 +412,7 @@ export default function ReportsPage() {
     try {
       const { blob, filename } = await reportsService.downloadPdf({
         ...filters,
-        tab: isTeacher ? teacherExportTab : tab,
+        tab,
         orientation,
       });
       replacePreviewUrl(URL.createObjectURL(blob));
@@ -365,7 +469,6 @@ export default function ReportsPage() {
               size="sm"
               onClick={closePreview}
               leftIcon={<ArrowLeftIcon className="h-4 w-4" />}
-              className="h-9 !min-h-9 !rounded-[5px] px-3 py-0"
             >
               Voltar ao relatório
             </Button>
@@ -381,7 +484,7 @@ export default function ReportsPage() {
 
           <div className="flex flex-wrap items-center justify-end gap-2">
             <div
-              className="flex h-9 items-center rounded-[5px] border border-[#e3e5e9] bg-gray-50 p-1 dark:border-gray-700 dark:bg-gray-800"
+              className="flex border border-[#e3e5e9] bg-gray-50 p-1 dark:border-gray-700 dark:bg-gray-800"
               role="group"
               aria-label="Orientação da folha"
             >
@@ -397,7 +500,7 @@ export default function ReportsPage() {
                   aria-pressed={previewOrientation === value}
                   onClick={() => changePreviewOrientation(value)}
                   disabled={isPreparingPreview}
-                  className={`inline-flex h-7 items-center rounded-[4px] px-3 text-sm font-medium transition-colors ${previewOrientation === value ? "bg-white text-primary-700 shadow-sm dark:bg-gray-700 dark:text-primary-300" : "text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"}`}
+                  className={`px-3 py-1.5 text-sm font-medium transition-colors ${previewOrientation === value ? "bg-white text-primary-700 shadow-sm dark:bg-gray-700 dark:text-primary-300" : "text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"}`}
                 >
                   {label}
                 </button>
@@ -409,7 +512,6 @@ export default function ReportsPage() {
               onClick={printPreview}
               disabled={!previewUrl || isPreparingPreview}
               leftIcon={<PrinterIcon className="h-4 w-4" />}
-              className="h-9 !min-h-9 !rounded-[5px] px-3 py-0"
             >
               Imprimir
             </Button>
@@ -418,7 +520,6 @@ export default function ReportsPage() {
               onClick={downloadPreview}
               disabled={!previewUrl || isPreparingPreview}
               leftIcon={<ArrowDownTrayIcon className="h-4 w-4" />}
-              className="h-9 !min-h-9 !rounded-[5px] px-3 py-0"
             >
               Baixar PDF
             </Button>
@@ -579,35 +680,19 @@ export default function ReportsPage() {
               O que você precisa consultar?
             </h2>
             <p className="text-[10px] text-gray-500 dark:text-gray-400">
-              Os dados consideram somente turmas e disciplinas vinculadas ao seu perfil. Você pode gerar cada seção ou reunir tudo em um PDF.
+              Os dados abaixo consideram somente turmas e disciplinas vinculadas ao seu perfil.
             </p>
           </div>
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-end">
-            <div className="w-full sm:w-[210px] [&>div>span:first-child]:!mb-[5px] [&>div>span:first-child]:!text-[10px] [&>div>span:first-child]:!font-semibold">
-              <Select
-                label="Conteúdo do PDF"
-                value={teacherExportTab}
-                onChange={(event) => setTeacherExportTab(event.target.value as ReportTab)}
-                className="!h-[35px] !px-[10px] [&>span:first-of-type]:!text-[11px]"
-                options={[
-                  { value: "all", label: "Todas as informações" },
-                  { value: "students", label: "Alunos e situação" },
-                  { value: "grades", label: "Notas e avaliações" },
-                  { value: "attendance", label: "Frequência" },
-                ]}
-              />
-            </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={openPreview}
-              disabled={isPreparingPreview}
-              isLoading={isPreparingPreview}
-              leftIcon={<ArrowDownTrayIcon className="h-4 w-4" />}
-            >
-              Pré-visualizar PDF
-            </Button>
-          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={openPreview}
+            disabled={isPreparingPreview}
+            isLoading={isPreparingPreview}
+            leftIcon={<ArrowDownTrayIcon className="h-4 w-4" />}
+          >
+            Pré-visualizar
+          </Button>
         </section>
 
         <div className="mb-[15px] grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -745,6 +830,7 @@ export default function ReportsPage() {
               loadingGrades ? (
                 <div className="p-8"><LoadingSpinner size="lg" text="Carregando notas..." /></div>
               ) : gradeRows.length ? (
+                <>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[820px] text-sm">
                     <thead className="bg-[#f6f7f8] text-left text-[10px] uppercase tracking-wide text-gray-500 dark:bg-gray-700/50 dark:text-gray-300">
@@ -774,12 +860,18 @@ export default function ReportsPage() {
                     </tbody>
                   </table>
                 </div>
+                <ReportPaginationControls
+                  pagination={gradesReport?.pagination}
+                  onPageChange={setGradePage}
+                />
+                </>
               ) : (
                 <div className="p-8 text-center text-sm text-gray-500">Nenhuma nota encontrada para os filtros selecionados.</div>
               )
             ) : loadingAttendance ? (
               <div className="p-8"><LoadingSpinner size="lg" text="Carregando frequência..." /></div>
             ) : attendanceReport?.byStudent.length ? (
+              <>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[700px] text-sm">
                   <thead className="bg-[#f6f7f8] text-left text-[10px] uppercase tracking-wide text-gray-500 dark:bg-gray-700/50 dark:text-gray-300">
@@ -808,6 +900,11 @@ export default function ReportsPage() {
                   </tbody>
                 </table>
               </div>
+              <ReportPaginationControls
+                pagination={attendanceReport.pagination}
+                onPageChange={setAttendancePage}
+              />
+              </>
             ) : (
               <div className="p-8 text-center text-sm text-gray-500">Nenhum registro de frequência encontrado para os filtros selecionados.</div>
             )}
@@ -905,36 +1002,38 @@ export default function ReportsPage() {
 
       <section className="rounded-lg border border-[#e3e5e9] bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {isGlobalScope ? (
+          {canFilterInstitutionUnit ? (
             <>
-              <Select
-                label="Município"
-                value={institutionId}
-                onChange={(event) => {
-                  setInstitutionId(event.target.value);
-                  setInstitutionUnitId("");
-                  setAcademicYearId("");
-                  setAcademicPeriodId("");
-                  setClassId("");
-                  setSubjectId("");
-                  setStudentId("");
-                  setTeacherId("");
-                  setEducationLevel("");
-                }}
-                disabled={loadingFilterOptions}
-                options={[
-                  {
-                    value: "",
-                    label: loadingFilterOptions
-                      ? "Carregando municípios..."
-                      : "Selecione um município",
-                  },
-                  ...(filterOptions?.institutions ?? []).map((item) => ({
-                    value: item.id,
-                    label: item.name,
-                  })),
-                ]}
-              />
+              {isGlobalScope ? (
+                <Select
+                  label="Município"
+                  value={institutionId}
+                  onChange={(event) => {
+                    setInstitutionId(event.target.value);
+                    setInstitutionUnitId("");
+                    setAcademicYearId("");
+                    setAcademicPeriodId("");
+                    setClassId("");
+                    setSubjectId("");
+                    setStudentId("");
+                    setTeacherId("");
+                    setEducationLevel("");
+                  }}
+                  disabled={loadingFilterOptions}
+                  options={[
+                    {
+                      value: "",
+                      label: loadingFilterOptions
+                        ? "Carregando municípios..."
+                        : "Selecione um município",
+                    },
+                    ...(filterOptions?.institutions ?? []).map((item) => ({
+                      value: item.id,
+                      label: item.name,
+                    })),
+                  ]}
+                />
+              ) : null}
               <Select
                 label="Escola ou anexo"
                 value={institutionUnitId}
@@ -948,9 +1047,14 @@ export default function ReportsPage() {
                   setTeacherId("");
                   setEducationLevel("");
                 }}
-                disabled={!institutionId || loadingFilterOptions}
+                disabled={(isGlobalScope && !institutionId) || loadingFilterOptions}
                 options={[
-                  { value: "", label: "Todas as escolas e anexos" },
+                  {
+                    value: "",
+                    label: isGlobalScope
+                      ? "Todas as escolas e anexos"
+                      : "Toda a rede",
+                  },
                   ...(filterOptions?.institutionUnits ?? []).map((item) => ({
                     value: item.id,
                     label: item.displayName || item.name,
@@ -967,7 +1071,7 @@ export default function ReportsPage() {
               setAcademicPeriodId("");
               setAcademicYearId("");
             }}
-            disabled={!reportScopeReady}
+            disabled={!reportContextReady}
             options={[
               { value: "monthly", label: "Mensal" },
               { value: "bimonthly", label: "Bimestral" },
@@ -986,9 +1090,9 @@ export default function ReportsPage() {
                 setStudentId("");
                 setTeacherId("");
               }}
-              disabled={loadingFilterOptions || !reportScopeReady}
+              disabled={loadingFilterOptions || !reportContextReady}
               options={[
-                { value: "", label: "Todos os anos" },
+                { value: "", label: "Selecione o ano letivo" },
                 ...(filterOptions?.academicYears ?? []).map((item) => ({
                   value: item.id,
                   label: item.name,
@@ -1000,7 +1104,7 @@ export default function ReportsPage() {
               label="Mês de referência"
               value={month}
               onChange={setMonth}
-              disabled={!reportScopeReady}
+              disabled={!reportContextReady}
             />
           )}
           {periodMode === "bimonthly" ? (
@@ -1126,6 +1230,11 @@ export default function ReportsPage() {
         </p>
       </section>
 
+      <ReportCatalogPanel
+        filters={filters}
+        requiresInstitution={isGlobalScope}
+      />
+
       <div className="flex gap-1 border-b border-[#e3e5e9]">
         {(["grades", "attendance"] as const).map((value) => (
           <button
@@ -1159,6 +1268,7 @@ export default function ReportsPage() {
                 <LoadingSpinner size="lg" text="Gerando relatório..." />
               </div>
             ) : gradesReport?.byStudent?.length ? (
+              <>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[1050px] text-sm">
                   <thead className="bg-[#f6f6f6] text-left text-xs uppercase tracking-wide text-gray-600 dark:bg-gray-700/50 dark:text-gray-300">
@@ -1219,6 +1329,11 @@ export default function ReportsPage() {
                   </tbody>
                 </table>
               </div>
+              <ReportPaginationControls
+                pagination={gradesReport.pagination}
+                onPageChange={setGradePage}
+              />
+              </>
             ) : (
               <div className="p-10 text-center text-sm text-gray-500">
                 Nenhum lançamento encontrado para os filtros selecionados.
@@ -1293,6 +1408,7 @@ export default function ReportsPage() {
               <LoadingSpinner size="lg" text="Gerando relatório..." />
             </div>
           ) : attendanceReport?.byStudent?.length ? (
+            <>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[780px] text-sm">
                 <thead className="bg-[#f6f6f6] text-left text-xs uppercase tracking-wide text-gray-600 dark:bg-gray-700/50 dark:text-gray-300">
@@ -1334,6 +1450,11 @@ export default function ReportsPage() {
                 </tbody>
               </table>
             </div>
+            <ReportPaginationControls
+              pagination={attendanceReport.pagination}
+              onPageChange={setAttendancePage}
+            />
+            </>
           ) : (
             <div className="p-10 text-center text-sm text-gray-500">
               Nenhum registro de frequência encontrado para os filtros
@@ -1376,6 +1497,11 @@ export default function ReportsPage() {
             </div>
           ))}
         </div>
+        <ReportPaginationControls
+          pagination={overview?.classesPagination}
+          onPageChange={setClassesPage}
+          itemLabel="turmas"
+        />
       </section>
 
       <section className="rounded-lg border border-[#e3e5e9] bg-white dark:border-gray-700 dark:bg-gray-800">
@@ -1418,6 +1544,11 @@ export default function ReportsPage() {
             </tbody>
           </table>
         </div>
+        <ReportPaginationControls
+          pagination={overview?.teachersPagination}
+          onPageChange={setTeachersPage}
+          itemLabel="professores"
+        />
       </section>
     </div>
   );

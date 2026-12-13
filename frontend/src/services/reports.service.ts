@@ -14,10 +14,41 @@ export interface ReportFilters {
   month?: string;
   startDate?: string;
   endDate?: string;
+  page?: number;
+  pageSize?: number;
+  classesPage?: number;
+  teachersPage?: number;
 }
 
-export type ReportTab = "students" | "grades" | "attendance" | "all";
+export interface ReportPagination {
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+export type ReportTab = "grades" | "attendance";
 export type ReportOrientation = "portrait" | "landscape";
+
+export interface ReportCatalogItem {
+  id: string;
+  number: number;
+  title: string;
+  category: string;
+  description: string;
+  observations: string[];
+}
+
+export interface ReportCatalogResult {
+  report: ReportCatalogItem;
+  summary: Record<string, unknown>;
+  rows: Array<Record<string, unknown>>;
+  observations: string[];
+  pagination: ReportPagination & {
+    exportedAll?: boolean;
+    truncated?: boolean;
+  };
+}
 
 export interface ReportClassSubject {
   id: string;
@@ -56,12 +87,14 @@ export interface ReportsOverview {
     students: number;
     subjects: number;
   }>;
+  classesPagination?: ReportPagination;
   teachers: Array<{
     id: string;
     name: string;
     subjects: string[];
     classes: string[];
   }>;
+  teachersPagination?: ReportPagination;
 }
 
 export interface ReportFilterOptions {
@@ -113,7 +146,9 @@ export interface GradesReport {
     averageScore: string | number;
     highestScore: number;
     lowestScore: number;
+    studentsAtOrAboveMinimum?: number;
   };
+  pagination?: ReportPagination;
   byStudent: Array<{
     studentId: string;
     studentName: string;
@@ -145,6 +180,7 @@ export interface AttendanceReport {
     lateCount: number;
     attendanceRate: string | number;
   };
+  pagination?: ReportPagination;
   byStudent: Array<{
     studentId: string;
     studentName: string;
@@ -158,6 +194,33 @@ export interface AttendanceReport {
 }
 
 export const reportsService = {
+  async listCatalog(): Promise<ReportCatalogItem[]> {
+    return (await api.get<ReportCatalogItem[]>(
+      "/reports/catalog",
+    )) as unknown as ReportCatalogItem[];
+  },
+
+  async getCatalogReport(
+    reportId: string,
+    filters: ReportFilters & { declarationType?: string },
+  ): Promise<ReportCatalogResult> {
+    return (await api.get<ReportCatalogResult>(`/reports/catalog/${reportId}`, {
+      params: filters,
+    })) as unknown as ReportCatalogResult;
+  },
+
+  async exportCatalogReport(
+    reportId: string,
+    filters: ReportFilters & { declarationType?: string },
+  ): Promise<ReportCatalogResult> {
+    return (await api.get<ReportCatalogResult>(
+      `/reports/catalog/${reportId}/export`,
+      {
+        params: filters,
+      },
+    )) as unknown as ReportCatalogResult;
+  },
+
   async getOverview(filters: ReportFilters = {}): Promise<ReportsOverview> {
     return (await api.get<ReportsOverview>("/reports/overview", {
       params: filters,
@@ -167,10 +230,9 @@ export const reportsService = {
   async getFilterOptions(
     filters: Pick<ReportFilters, "institutionId" | "institutionUnitId"> = {},
   ): Promise<ReportFilterOptions> {
-    return (await api.get<ReportFilterOptions>(
-      "/reports/filter-options",
-      { params: filters },
-    )) as unknown as ReportFilterOptions;
+    return (await api.get<ReportFilterOptions>("/reports/filter-options", {
+      params: filters,
+    })) as unknown as ReportFilterOptions;
   },
 
   async getGrades(filters: ReportFilters): Promise<GradesReport> {
@@ -209,18 +271,12 @@ export const reportsService = {
     const bytes = Uint8Array.from(binary, (character) =>
       character.charCodeAt(0),
     );
-    const reportName: Record<ReportTab, string> = {
-      students: "alunos",
-      grades: "notas",
-      attendance: "frequencia",
-      all: "completo",
-    };
 
     return {
       blob: new Blob([bytes], { type: response.mimeType || "application/pdf" }),
       filename:
         response.filename ||
-        `relatorio-${reportName[filters.tab]}.pdf`,
+        `relatorio-${filters.tab === "attendance" ? "frequencia" : "notas"}.pdf`,
     };
   },
 };
