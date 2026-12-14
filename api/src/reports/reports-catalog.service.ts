@@ -154,6 +154,18 @@ type Actor = {
   teacherId?: string;
 };
 
+type CatalogPdfReport = {
+  number: number;
+  title: string;
+  category: string;
+  description: string;
+  columns: Array<{ key: string; label: string }>;
+  rows: string[][];
+  summary: Array<{ label: string; value: string }>;
+  observations: string[];
+  truncated: boolean;
+};
+
 @Injectable()
 export class ReportsCatalogService {
   constructor(private readonly prisma: PrismaService) {}
@@ -250,7 +262,7 @@ export class ReportsCatalogService {
       .filter((item): item is [string, string] => Boolean(item[1]))
       .map(([label, value]) => ({ label, value }));
 
-    const reports = [];
+    const reports: CatalogPdfReport[] = [];
     for (let index = 0; index < reportIds.length; index += 4) {
       const batch = await Promise.all(
         reportIds.slice(index, index + 4).map(async (reportId) => {
