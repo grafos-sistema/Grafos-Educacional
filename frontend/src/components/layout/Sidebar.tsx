@@ -822,7 +822,7 @@ export function Sidebar({
       </div>
 
       {/* Navigation */}
-      <nav id="navigation" className="flex flex-1 flex-col gap-y-4 overflow-y-auto px-4 py-4">
+      <nav id="navigation" className="sidebar-scrollbar flex flex-1 flex-col gap-y-4 overflow-y-auto px-4 py-4">
         {navigationSections.map((section) => (
           <div key={section.title || 'menu'} className="space-y-1">
             {section.title ? (
