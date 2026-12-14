@@ -221,6 +221,34 @@ export const reportsService = {
     )) as unknown as ReportCatalogResult;
   },
 
+  async previewCatalogPdf(
+    reportIds: string[],
+    filters: ReportFilters & { declarationType?: string },
+    orientation: ReportOrientation,
+  ): Promise<{ blob: Blob; filename: string }> {
+    const response = (await api.post<ReportPdfResponse>("/reports/catalog/pdf", {
+      ...filters,
+      reportIds,
+      orientation,
+    })) as unknown as ReportPdfResponse;
+
+    if (!response?.data) {
+      throw new Error("O PDF dos relatórios não foi gerado.");
+    }
+
+    const binary = window.atob(response.data);
+    const bytes = Uint8Array.from(binary, (character) =>
+      character.charCodeAt(0),
+    );
+
+    return {
+      blob: new Blob([bytes], {
+        type: response.mimeType || "application/pdf",
+      }),
+      filename: response.filename || `relatorios-selecionados-${orientation}.pdf`,
+    };
+  },
+
   async getOverview(filters: ReportFilters = {}): Promise<ReportsOverview> {
     return (await api.get<ReportsOverview>("/reports/overview", {
       params: filters,

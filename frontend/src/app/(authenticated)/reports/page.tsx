@@ -334,6 +334,7 @@ export default function ReportsPage() {
     staleTime: 30 * 1000,
     enabled: Boolean(
       user &&
+        isTeacher &&
         tab === "grades" &&
         allowedRoles.includes(role as UserRole) &&
         reportScopeReady,
@@ -355,6 +356,7 @@ export default function ReportsPage() {
     staleTime: 30 * 1000,
     enabled: Boolean(
       user &&
+        isTeacher &&
         tab === "attendance" &&
         allowedRoles.includes(role as UserRole) &&
         reportScopeReady,
@@ -398,8 +400,10 @@ export default function ReportsPage() {
 
   const refresh = () => {
     refetchOverview();
-    if (tab === "grades") refetchGrades();
-    else refetchAttendance();
+    if (isTeacher) {
+      if (tab === "grades") refetchGrades();
+      else refetchAttendance();
+    }
   };
 
   const replacePreviewUrl = (nextUrl: string | null) => {
@@ -946,16 +950,6 @@ export default function ReportsPage() {
           >
             Atualizar
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={openPreview}
-            disabled={!reportScopeReady}
-            isLoading={isPreparingPreview}
-            leftIcon={<ArrowDownTrayIcon className="h-4 w-4" />}
-          >
-            Visualizar relatório
-          </Button>
         </div>
       </div>
 
@@ -1242,321 +1236,6 @@ export default function ReportsPage() {
         requiresInstitution={isGlobalScope}
       />
 
-      <div className="flex gap-1 border-b border-[#e3e5e9]">
-        {(["grades", "attendance"] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => setTab(value)}
-            className={`border-b-2 px-4 py-3 text-sm font-medium ${tab === value ? "border-primary-600 text-primary-700" : "border-transparent text-gray-500"}`}
-          >
-            {value === "grades" ? "Notas e boletim" : "Frequência"}
-          </button>
-        ))}
-      </div>
-
-      {tab === "grades" ? (
-        <>
-          <section className="overflow-hidden rounded-lg border border-[#e0e0e0] bg-white dark:border-gray-700 dark:bg-gray-800">
-            <div className="flex items-center justify-between border-b border-[#e0e0e0] px-5 py-4 dark:border-gray-700">
-              <div>
-                <h2 className="font-semibold text-gray-900 dark:text-white">
-                  Desempenho dos alunos
-                </h2>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  Notas, 2ª chamada, recuperação e resultado final no período
-                  escolhido.
-                </p>
-              </div>
-              <ChartBarIcon className="h-5 w-5 text-primary-600" />
-            </div>
-            {loadingGrades ? (
-              <div className="p-10">
-                <LoadingSpinner size="lg" text="Gerando relatório..." />
-              </div>
-            ) : gradesReport?.byStudent?.length ? (
-              <>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[1050px] text-sm">
-                  <thead className="bg-[#f6f6f6] text-left text-xs uppercase tracking-wide text-gray-600 dark:bg-gray-700/50 dark:text-gray-300">
-                    <tr>
-                      <th className="px-4 py-3">Aluno</th>
-                      <th className="px-4 py-3">Matrícula</th>
-                      {["VA1", "VA2", "VA3", "VA4"].map((slot) => (
-                        <th key={slot} className="px-4 py-3 text-center">
-                          {slot}
-                        </th>
-                      ))}
-                      <th className="px-4 py-3 text-center">2ª chamada</th>
-                      <th className="px-4 py-3 text-center">Recuperação</th>
-                      <th className="px-4 py-3 text-center">Final</th>
-                      <th className="px-4 py-3 text-center">Média</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {gradesReport.byStudent.map((student) => (
-                      <tr
-                        key={student.studentId}
-                        className="border-t border-[#e0e0e0] odd:bg-white even:bg-[#f6f6f6] dark:border-gray-700 dark:odd:bg-gray-800 dark:even:bg-gray-800/80"
-                      >
-                        <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">
-                          {student.studentName}
-                        </td>
-                        <td className="px-4 py-3 text-gray-600 dark:text-gray-300">
-                          {student.registrationNumber || "—"}
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          {formatScore(student.va1)}
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          {formatScore(student.va2)}
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          {formatScore(student.va3)}
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          {formatScore(student.va4)}
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          {student.secondCall
-                            ? `${formatScore(student.secondCall.score)}${student.secondCall.replacesSlot ? ` (${student.secondCall.replacesSlot})` : ""}`
-                            : "—"}
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          {formatScore(student.recovery)}
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          {formatScore(student.final)}
-                        </td>
-                        <td className="px-4 py-3 text-center font-semibold">
-                          {formatScore(student.average)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <ReportPaginationControls
-                pagination={gradesReport.pagination}
-                onPageChange={setGradePage}
-              />
-              </>
-            ) : (
-              <div className="p-10 text-center text-sm text-gray-500">
-                Nenhum lançamento encontrado para os filtros selecionados.
-              </div>
-            )}
-          </section>
-
-          {studentId ? (
-            <section className="overflow-hidden rounded-lg border border-[#e0e0e0] bg-white dark:border-gray-700 dark:bg-gray-800">
-              <div className="border-b border-[#e0e0e0] px-5 py-4 dark:border-gray-700">
-                <h2 className="font-semibold text-gray-900 dark:text-white">
-                  Boletim individual
-                </h2>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  Média por disciplina do aluno selecionado.
-                </p>
-              </div>
-              {gradesReport?.bySubject?.length ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="bg-[#f6f6f6] text-left text-xs uppercase tracking-wide text-gray-600 dark:bg-gray-700/50 dark:text-gray-300">
-                      <tr>
-                        <th className="px-4 py-3">Disciplina</th>
-                        <th className="px-4 py-3 text-center">Lançamentos</th>
-                        <th className="px-4 py-3 text-center">Média</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {gradesReport.bySubject.map((subject) => (
-                        <tr
-                          key={subject.subjectId}
-                          className="border-t border-[#e0e0e0] odd:bg-white even:bg-[#f6f6f6] dark:border-gray-700 dark:odd:bg-gray-800 dark:even:bg-gray-800/80"
-                        >
-                          <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">
-                            {subject.subjectName}
-                          </td>
-                          <td className="px-4 py-3 text-center">
-                            {subject.gradeCount}
-                          </td>
-                          <td className="px-4 py-3 text-center font-semibold">
-                            {formatScore(subject.average)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="p-8 text-center text-sm text-gray-500">
-                  Nenhuma nota encontrada para o aluno no período.
-                </div>
-              )}
-            </section>
-          ) : null}
-        </>
-      ) : (
-        <section className="overflow-hidden rounded-lg border border-[#e0e0e0] bg-white dark:border-gray-700 dark:bg-gray-800">
-          <div className="flex items-center gap-3 border-b border-[#e0e0e0] px-5 py-4 dark:border-gray-700">
-            <CalendarDaysIcon className="h-5 w-5 text-primary-600" />
-            <div>
-              <h2 className="font-semibold text-gray-900 dark:text-white">
-                Frequência por aluno
-              </h2>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                Presença, ausências, atrasos e justificativas na visão
-                selecionada.
-              </p>
-            </div>
-          </div>
-          {loadingAttendance ? (
-            <div className="p-10">
-              <LoadingSpinner size="lg" text="Gerando relatório..." />
-            </div>
-          ) : attendanceReport?.byStudent?.length ? (
-            <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[780px] text-sm">
-                <thead className="bg-[#f6f6f6] text-left text-xs uppercase tracking-wide text-gray-600 dark:bg-gray-700/50 dark:text-gray-300">
-                  <tr>
-                    <th className="px-4 py-3">Aluno</th>
-                    <th className="px-4 py-3 text-center">Aulas</th>
-                    <th className="px-4 py-3 text-center">Presentes</th>
-                    <th className="px-4 py-3 text-center">Ausentes</th>
-                    <th className="px-4 py-3 text-center">Atrasos</th>
-                    <th className="px-4 py-3 text-center">Justificadas</th>
-                    <th className="px-4 py-3 text-center">Frequência</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {attendanceReport.byStudent.map((student) => (
-                    <tr
-                      key={student.studentId}
-                      className="border-t border-[#e0e0e0] odd:bg-white even:bg-[#f6f6f6] dark:border-gray-700 dark:odd:bg-gray-800 dark:even:bg-gray-800/80"
-                    >
-                      <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">
-                        {student.studentName}
-                      </td>
-                      <td className="px-4 py-3 text-center">{student.total}</td>
-                      <td className="px-4 py-3 text-center">
-                        {student.present}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        {student.absent}
-                      </td>
-                      <td className="px-4 py-3 text-center">{student.late}</td>
-                      <td className="px-4 py-3 text-center">
-                        {student.excused}
-                      </td>
-                      <td className="px-4 py-3 text-center font-semibold">
-                        {formatPercentage(student.attendanceRate)}%
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <ReportPaginationControls
-              pagination={attendanceReport.pagination}
-              onPageChange={setAttendancePage}
-            />
-            </>
-          ) : (
-            <div className="p-10 text-center text-sm text-gray-500">
-              Nenhum registro de frequência encontrado para os filtros
-              selecionados.
-            </div>
-          )}
-        </section>
-      )}
-
-      <section className="rounded-lg border border-[#e3e5e9] bg-white dark:border-gray-700 dark:bg-gray-800">
-        <div className="border-b border-[#e0e0e0] px-5 py-4 dark:border-gray-700">
-          <h2 className="font-semibold text-gray-900 dark:text-white">
-            Alunos por turma
-          </h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Quantidade de matrículas ativas em cada turma acessível.
-          </p>
-        </div>
-        <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
-          {overview?.classes.map((item) => (
-            <div
-              key={item.id}
-              className="flex items-center justify-between rounded-md border border-[#e3e5e9] px-4 py-3 dark:border-gray-700"
-            >
-              <div className="flex items-center gap-3">
-                <BookOpenIcon className="h-5 w-5 text-gray-400" />
-                <div>
-                  <p className="font-medium text-gray-900 dark:text-white">
-                    {item.name}
-                  </p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                    {item.grade}
-                    {item.shift ? ` • ${item.shift}` : ""}
-                  </p>
-                </div>
-              </div>
-              <span className="font-semibold text-gray-900 dark:text-white">
-                {item.students}
-              </span>
-            </div>
-          ))}
-        </div>
-        <ReportPaginationControls
-          pagination={overview?.classesPagination}
-          onPageChange={setClassesPage}
-          itemLabel="turmas"
-        />
-      </section>
-
-      <section className="rounded-lg border border-[#e3e5e9] bg-white dark:border-gray-700 dark:bg-gray-800">
-        <div className="border-b border-[#e0e0e0] px-5 py-4 dark:border-gray-700">
-          <h2 className="font-semibold text-gray-900 dark:text-white">
-            Professores e disciplinas
-          </h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Professores cadastrados no escopo e as disciplinas associadas a
-            eles.
-          </p>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[700px] text-sm">
-            <thead className="bg-[#f6f6f6] text-left text-xs uppercase tracking-wide text-gray-600 dark:bg-gray-700/50 dark:text-gray-300">
-              <tr>
-                <th className="px-5 py-3">Professor</th>
-                <th className="px-5 py-3">Disciplinas</th>
-                <th className="px-5 py-3">Turmas</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(overview?.teachers ?? []).map((teacher) => (
-                <tr
-                  key={teacher.id}
-                  className="border-t border-[#e0e0e0] odd:bg-white even:bg-[#f6f6f6] dark:border-gray-700 dark:odd:bg-gray-800 dark:even:bg-gray-800/80"
-                >
-                  <td className="px-5 py-3 font-medium text-gray-900 dark:text-white">
-                    {teacher.name}
-                  </td>
-                  <td className="px-5 py-3 text-gray-600 dark:text-gray-300">
-                    {teacher.subjects.join(", ") ||
-                      "Nenhuma disciplina vinculada"}
-                  </td>
-                  <td className="px-5 py-3 text-gray-600 dark:text-gray-300">
-                    {teacher.classes.join(", ") || "Nenhuma turma vinculada"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <ReportPaginationControls
-          pagination={overview?.teachersPagination}
-          onPageChange={setTeachersPage}
-          itemLabel="professores"
-        />
-      </section>
     </div>
   );
 }

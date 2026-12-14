@@ -5,8 +5,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
+import * as fs from 'fs';
+import * as path from 'path';
+import * as Handlebars from 'handlebars';
+import * as puppeteer from 'puppeteer';
 import { PrismaService } from '../prisma/prisma.service';
 import { ReportCatalogQueryDto } from './dto/report-catalog-query.dto';
+import { ReportCatalogPdfDto } from './dto/report-catalog-pdf.dto';
 import {
   getAvailableReports,
   REPORT_CATALOG,
@@ -152,6 +157,241 @@ type Actor = {
 @Injectable()
 export class ReportsCatalogService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async generateCatalogPdf(dto: ReportCatalogPdfDto, actor: Actor) {
+    const reportIds = [...new Set(dto.reportIds)];
+    if (!reportIds.length || reportIds.length > 16) {
+      throw new BadRequestException('Selecione de 1 a 16 relatórios.');
+    }
+
+    const { institutionId } = await this.resolveScope(actor, dto);
+    const db = this.prisma as any;
+    const [institution, unit, classEntity, subject, academicYear, period, student, teacher] =
+      await Promise.all([
+        db.institution.findUnique({
+          where: { id: institutionId },
+          select: {
+            name: true,
+            logo: true,
+            semedLogo: true,
+            brandPrimaryColor: true,
+            brandSecondaryColor: true,
+          },
+        }),
+        dto.institutionUnitId
+          ? db.institutionUnit.findFirst({
+              where: { id: dto.institutionUnitId, institutionId },
+              select: { name: true, displayName: true },
+            })
+          : null,
+        dto.classId
+          ? db.class.findFirst({
+              where: { id: dto.classId, institutionId },
+              select: { name: true },
+            })
+          : null,
+        dto.subjectId
+          ? db.subject.findFirst({
+              where: { id: dto.subjectId, institutionId },
+              select: { name: true },
+            })
+          : null,
+        dto.academicYearId
+          ? db.academicYear.findFirst({
+              where: { id: dto.academicYearId, institutionId },
+              select: { name: true },
+            })
+          : null,
+        dto.academicPeriodId
+          ? db.academicPeriod.findFirst({
+              where: {
+                id: dto.academicPeriodId,
+                academicYear: { institutionId },
+              },
+              select: { name: true },
+            })
+          : null,
+        dto.studentId
+          ? db.student.findFirst({
+              where: { id: dto.studentId, user: { institutionId } },
+              select: {
+                registrationNumber: true,
+                user: { select: { name: true, socialName: true } },
+              },
+            })
+          : null,
+        dto.teacherId
+          ? db.teacher.findFirst({
+              where: { id: dto.teacherId, user: { institutionId } },
+              select: { user: { select: { name: true, socialName: true } } },
+            })
+          : null,
+      ]);
+
+    const labels = [
+      ['Município', institution?.name],
+      ['Escola/anexo', unit?.displayName || unit?.name],
+      ['Ano letivo', academicYear?.name],
+      ['Período', period?.name],
+      ['Turma', classEntity?.name],
+      ['Disciplina', subject?.name],
+      [
+        'Aluno',
+        student
+          ? `${student.user.socialName || student.user.name}${student.registrationNumber ? ` • Matrícula ${student.registrationNumber}` : ''}`
+          : undefined,
+      ],
+      ['Professor', teacher?.user.socialName || teacher?.user.name],
+      ['Nível de ensino', dto.educationLevel],
+      ['Data inicial', dto.startDate ? dateLabel(dto.startDate) : undefined],
+      ['Data final', dto.endDate ? dateLabel(dto.endDate) : undefined],
+      ['Mês de referência', dto.month],
+    ]
+      .filter((item): item is [string, string] => Boolean(item[1]))
+      .map(([label, value]) => ({ label, value }));
+
+    const reports = [];
+    for (let index = 0; index < reportIds.length; index += 4) {
+      const batch = await Promise.all(
+        reportIds.slice(index, index + 4).map(async (reportId) => {
+          const result = await this.getReport(reportId, dto, actor, true);
+          const columns = result.rows.length ? Object.keys(result.rows[0]) : [];
+          return {
+            number: result.report?.number ?? 0,
+            title: result.report?.title ?? reportId,
+            category: result.report?.category ?? '',
+            description: result.report?.description ?? '',
+            columns: columns.map((key) => ({
+              key,
+              label: this.pdfColumnLabel(key),
+            })),
+            rows: result.rows.map((row) =>
+              columns.map((key) => this.pdfValue(row[key])),
+            ),
+            summary: Object.entries(result.summary).map(([label, value]) => ({
+              label: this.pdfColumnLabel(label),
+              value: this.pdfValue(value),
+            })),
+            observations: result.observations,
+            truncated: Boolean(result.pagination.truncated),
+          };
+        }),
+      );
+      reports.push(...batch);
+    }
+
+    const orientation = dto.orientation === 'portrait' ? 'portrait' : 'landscape';
+    const primaryColor = this.pdfColor(institution?.brandPrimaryColor, '#258a4a');
+    const secondaryColor = this.pdfColor(
+      institution?.brandSecondaryColor,
+      '#176f67',
+    );
+    const html = this.loadCatalogPdfTemplate()({
+      title: 'Relatórios selecionados',
+      institutionName: institution?.name || 'Instituição de ensino',
+      logoUrl:
+        institution?.logo ||
+        'https://grafoseducacional.com.br/logo-grafos.png',
+      semedLogoUrl: institution?.semedLogo || '',
+      primaryColor,
+      secondaryColor,
+      orientation,
+      orientationLabel: orientation === 'portrait' ? 'Retrato' : 'Paisagem',
+      generatedAt: new Date().toLocaleString('pt-BR', {
+        timeZone: 'America/Fortaleza',
+      }),
+      filters: labels,
+      reports,
+    });
+
+    const browser = await puppeteer.launch({
+      headless: true,
+      args: ['--no-sandbox', '--disable-setuid-sandbox'],
+    });
+    try {
+      const page = await browser.newPage();
+      await page.setContent(html, { waitUntil: 'networkidle0' as any });
+      return Buffer.from(
+        await page.pdf({
+          format: 'A4',
+          landscape: orientation === 'landscape',
+          printBackground: true,
+          displayHeaderFooter: true,
+          headerTemplate: '<div></div>',
+          footerTemplate:
+            '<div style="width:100%;padding:0 12mm;color:#667085;font:7px Arial;text-align:center"><span class="pageNumber"></span> / <span class="totalPages"></span></div>',
+          margin: {
+            top: '12mm',
+            right: '12mm',
+            bottom: '16mm',
+            left: '12mm',
+          },
+        }),
+      );
+    } finally {
+      await browser.close();
+    }
+  }
+
+  private pdfValue(value: unknown): string {
+    if (value === null || value === undefined || value === '') return '—';
+    if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
+    if (value instanceof Date) return dateLabel(value);
+    if (typeof value === 'string') {
+      const match = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/);
+      if (match) return `${match[3]}/${match[2]}/${match[1]}`;
+    }
+    if (Array.isArray(value)) return value.map((item) => this.pdfValue(item)).join('; ');
+    if (typeof value === 'object') return JSON.stringify(value);
+    return String(value);
+  }
+
+  private pdfColumnLabel(key: string) {
+    const labels: Record<string, string> = {
+      anoLetivo: 'Ano letivo',
+      chamadasRegistradas: 'Chamadas registradas',
+      codigoInepEscola: 'Código INEP da escola',
+      codigoMatricula: 'Código da matrícula',
+      dataMatricula: 'Data da matrícula',
+      dataNascimento: 'Data de nascimento',
+      frequenciaPercentual: 'Frequência (%)',
+      ultimaChamadaRegistrada: 'Última chamada registrada',
+      statusLeiaute: 'Situação do leiaute',
+      situacaoDoVinculo: 'Situação do vínculo',
+      resultadoFinal: 'Resultado final',
+      notaFinal: 'Nota final',
+      nomeSocial: 'Nome social',
+      necessidadesEspeciais: 'Necessidades especiais',
+      transporteEscolar: 'Transporte escolar',
+      outraMatricula: 'Outra matrícula',
+      aulasRegistradas: 'Aulas registradas',
+      presencas: 'Presenças',
+      ausencias: 'Ausências',
+      justificadas: 'Justificadas',
+      nis: 'NIS',
+      perfil: 'Perfil',
+    };
+    return labels[key] || key.replace(/([A-Z])/g, ' $1').trim();
+  }
+
+  private pdfColor(value: unknown, fallback: string) {
+    return typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)
+      ? value
+      : fallback;
+  }
+
+  private loadCatalogPdfTemplate(): HandlebarsTemplateDelegate {
+    const candidates = [
+      path.join(__dirname, '..', 'templates', 'catalog-reports.hbs'),
+      path.join(__dirname, '..', '..', 'templates', 'catalog-reports.hbs'),
+      path.join(process.cwd(), 'src', 'templates', 'catalog-reports.hbs'),
+    ];
+    const templatePath = candidates.find((candidate) => fs.existsSync(candidate));
+    if (!templatePath) {
+      throw new Error('O modelo PDF do catálogo não foi incluído na compilação.');
+    }
+    return Handlebars.compile(fs.readFileSync(templatePath, 'utf-8'));
+  }
 
   listReports(actor: Actor) {
     return getAvailableReports(actor.role);

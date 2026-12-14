@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, Param, UseGuards, Post, Body } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
@@ -19,6 +19,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { UserRole } from '@prisma/client';
 import { ReportsCatalogService } from './reports-catalog.service';
 import { ReportCatalogQueryDto } from './dto/report-catalog-query.dto';
+import { ReportCatalogPdfDto } from './dto/report-catalog-pdf.dto';
 
 @ApiTags('Reports')
 @ApiBearerAuth()
@@ -42,6 +43,31 @@ export class ReportsController {
   @ApiOperation({ summary: 'Listar os relatórios disponíveis para o perfil' })
   listCatalog(@CurrentUser() user: any) {
     return this.reportsCatalog.listReports(user);
+  }
+
+  @Post('catalog/pdf')
+  @Roles(
+    UserRole.SUPER_ADMIN_GLOBAL,
+    UserRole.SUPER_ADMIN,
+    UserRole.DIRECTOR,
+    UserRole.INSTITUTION_ADMIN,
+    UserRole.COORDINATOR,
+    UserRole.TEACHER,
+  )
+  @ApiOperation({
+    summary: 'Gerar PDF institucional com um ou mais relatórios do catálogo',
+  })
+  async previewCatalogPdf(
+    @Body() dto: ReportCatalogPdfDto,
+    @CurrentUser() user: any,
+  ) {
+    const pdfBuffer = await this.reportsCatalog.generateCatalogPdf(dto, user);
+    const orientation = dto.orientation === 'portrait' ? 'retrato' : 'paisagem';
+    return {
+      data: pdfBuffer.toString('base64'),
+      filename: `relatorios-selecionados-${orientation}.pdf`,
+      mimeType: 'application/pdf',
+    };
   }
 
   @Get('catalog/:reportId/export')
