@@ -159,7 +159,7 @@ type CatalogPdfReport = {
   title: string;
   category: string;
   description: string;
-  columns: Array<{ key: string; label: string }>;
+  columns: Array<{ key: string; label: string; className: string }>;
   rows: string[][];
   summary: Array<{ label: string; value: string }>;
   observations: string[];
@@ -276,6 +276,7 @@ export class ReportsCatalogService {
             columns: columns.map((key) => ({
               key,
               label: this.pdfColumnLabel(key),
+              className: this.pdfColumnClass(key),
             })),
             rows: result.rows.map((row) =>
               columns.map((key) => this.pdfValue(row[key])),
@@ -308,7 +309,6 @@ export class ReportsCatalogService {
       primaryColor,
       secondaryColor,
       orientation,
-      orientationLabel: orientation === 'portrait' ? 'Retrato' : 'Paisagem',
       generatedAt: new Date().toLocaleString('pt-BR', {
         timeZone: 'America/Fortaleza',
       }),
@@ -384,6 +384,20 @@ export class ReportsCatalogService {
       perfil: 'Perfil',
     };
     return labels[key] || key.replace(/([A-Z])/g, ' $1').trim();
+  }
+
+  private pdfColumnClass(key: string) {
+    const normalized = key
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+    if (normalized.includes('aluno') || normalized.includes('student')) {
+      return 'student-col';
+    }
+    if (/^(?:va|av)[1-4]$/.test(normalized)) {
+      return 'assessment-col';
+    }
+    return '';
   }
 
   private pdfColor(value: unknown, fallback: string) {

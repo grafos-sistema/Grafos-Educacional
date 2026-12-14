@@ -1205,13 +1205,15 @@ export default function ReportsPage() {
               ]}
             />
           ) : (
-            <div className="flex min-h-[70px] flex-col justify-center rounded-md border border-[#e3e5e9] bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-gray-900/40">
-              <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+            <div className="w-full">
+              <span className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Nível de ensino
               </span>
-              <span className="mt-1 text-sm font-semibold text-gray-800 dark:text-gray-200">
-                {selectedClass?.educationLevel || "Definido pela turma"}
-              </span>
+              <div className="flex h-12 w-full items-center rounded-[5px] border border-[#e3e5e9] bg-gray-50 px-4 text-sm font-medium text-gray-800 shadow-sm dark:border-gray-600 dark:bg-gray-900/40 dark:text-gray-200">
+                <span className="truncate">
+                  {selectedClass?.educationLevel || "Definido pela turma"}
+                </span>
+              </div>
             </div>
           )}
         </div>

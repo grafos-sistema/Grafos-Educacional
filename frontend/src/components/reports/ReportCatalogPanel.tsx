@@ -71,7 +71,6 @@ export function ReportCatalogPanel({
     (report) => report.id === activeReportId,
   );
   const groups = useMemo(() => catalogGroups(catalog), [catalog]);
-  const allSelected = catalog.length > 0 && selectedReportIds.length === catalog.length;
   const invalidDateRange = Boolean(startDate && endDate && startDate > endDate);
   const frequencyPeriodReady = Boolean(
     filters.academicYearId ||
@@ -136,17 +135,6 @@ export function ReportCatalogPanel({
     } else if (!next.includes(activeReportId)) {
       setActiveReportId(next[0] ?? "");
     }
-  };
-
-  const toggleAllReports = () => {
-    if (allSelected) {
-      setSelectedReportIds([]);
-      setActiveReportId("");
-      return;
-    }
-    const ids = catalog.map((report) => report.id);
-    setSelectedReportIds(ids);
-    setActiveReportId(ids[0] ?? "");
   };
 
   const generatePreview = async (nextOrientation = orientation) => {
@@ -260,16 +248,6 @@ export function ReportCatalogPanel({
             ]}
           />
         ) : null}
-        <div className="flex items-end justify-end">
-          <button
-            type="button"
-            onClick={toggleAllReports}
-            disabled={catalog.length === 0}
-            className="h-10 rounded-[5px] border border-gray-200 px-3 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
-          >
-            {allSelected ? "Limpar seleção" : "Selecionar todos"}
-          </button>
-        </div>
       </div>
 
       {catalogQuery.isLoading ? (
@@ -303,7 +281,7 @@ export function ReportCatalogPanel({
                       />
                       <span className="min-w-0">
                         <span className="block text-xs font-medium leading-4 text-gray-800 dark:text-gray-100">
-                          <span className="mr-1 text-gray-400">{report.number}.</span>{report.title}
+                          {report.title}
                         </span>
                         <span className="mt-1 block line-clamp-2 text-[10px] leading-4 text-gray-500 dark:text-gray-400">
                           {report.description}
@@ -339,7 +317,7 @@ export function ReportCatalogPanel({
                 }}
                 className={`shrink-0 border-b-2 px-3 py-2.5 text-xs font-medium transition-colors ${activeReportId === report.id ? "border-[#258a4a] text-[#258a4a]" : "border-transparent text-gray-500 hover:text-gray-800 dark:hover:text-gray-200"}`}
               >
-                {report.number}. {report.title}
+                {report.title}
               </button>
             ))}
           </div>
@@ -349,7 +327,7 @@ export function ReportCatalogPanel({
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <span className="rounded bg-[#eef8f1] px-2 py-1 text-[10px] font-semibold text-[#258a4a]">{activeReport.category}</span>
-                  <h3 className="mt-2 font-semibold text-gray-900 dark:text-white">{activeReport.number}. {activeReport.title}</h3>
+                  <h3 className="mt-2 font-semibold text-gray-900 dark:text-white">{activeReport.title}</h3>
                   <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{activeReport.description}</p>
                 </div>
                 {result?.pagination ? (
