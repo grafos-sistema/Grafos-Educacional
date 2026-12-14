@@ -40,18 +40,18 @@ Escolha o perfil indicado na tabela acima, acesse o catálogo dentro da página 
 | 2 | Matrículas e alunos | Secretaria ou Diretor | Escolher ano/turma; conferir aluno, matrícula, situação, unidade e vínculo. Paginar quando houver mais de 50 linhas. |
 | 3 | Servidores e equipe | Secretaria ou Diretor | Filtrar unidade e professor; conferir perfil, atividade, formação/especialidade cadastrada, turmas, disciplinas e chamadas registradas. Chamada registrada não significa ponto ou presença funcional. |
 | 4 | Fluxo escolar | Secretaria ou Diretor | Conferir os totais de matrículas nas situações disponíveis: cursando, aprovado, reprovado, transferido e abandono. |
-| 5 | Alunos em risco e busca ativa | Coordenação ou Secretaria | Escolher período/turma; conferir alertas de média e frequência comparando com os limites acadêmicos da instituição. O alerta não altera nota ou situação. |
+| 5 | Alunos em risco e busca ativa | Coordenação ou Secretaria | Escolher período/turma/aluno; conferir alertas de média e frequência comparando com os limites acadêmicos da instituição. O alerta não altera nota ou situação. Confirmar que o relatório abre sem erro 500. |
 | 6 | Pendências do diário | Coordenação ou Secretaria | Escolher turma, disciplina e período; conferir conteúdos, chamadas, avaliações e planos encontrados. Ausência de chamada não deve ser tratada como falta funcional do professor. |
-| 7 | Diário de classe | Professor; ou Coordenação | Conferir conteúdo ministrado e chamadas por data/turma/disciplina. Como Professor, tentar selecionar outra turma e confirmar que ela não fica disponível. |
+| 7 | Diário de classe | Professor; ou Coordenação | Conferir conteúdo ministrado, planos e chamadas por data/turma/disciplina. O relatório ainda não compara aulas previstas/realizadas, cancelamentos ou fechamento/assinatura; chamada registrada não comprova presença funcional. |
 | 8 | Ficha individual do aluno | Professor; ou Secretaria | Selecionar um aluno autorizado; conferir cadastro, matrícula, notas publicadas, frequência e observações permitidas ao perfil. |
 | 9 | Ficha de matrícula | Secretaria ou Diretor | Selecionar aluno e unidade; conferir dados cadastrais e vínculo, depois usar imprimir. É uma prévia para conferência. |
-| 10 | Lista de frequência | Professor; ou Coordenação | Escolher turma, disciplina e intervalo; conferir data, aluno, situação, observação e contagens. Professor deve ver apenas seus vínculos. |
+| 10 | Lista de frequência | Professor; ou Coordenação | Escolher turma, disciplina e intervalo; conferir uma linha por aluno com aulas registradas, presenças, ausências, atrasos, justificadas e taxa. Alunos sem lançamento devem aparecer com zero; Professor deve ver apenas seus vínculos. |
 | 11 | Declarações | Secretaria ou Diretor | Selecionar aluno e testar Matrícula, Frequência e Transferência. A opção Transferência requer vínculo registrado como transferido; conferir o texto antes de imprimir. |
-| 12 | Boletim escolar | Professor; ou Secretaria | Selecionar aluno e período; comparar VAs e média ponderada com Notas. Segunda chamada, recuperação e final devem aparecer separadas conforme os registros. |
-| 13 | Ata de resultados finais | Secretaria ou Diretor | Selecionar ano/turma; comparar situação e nota final com o fechamento cadastrado para cada vínculo. |
-| 14 | Histórico escolar | Secretaria ou Diretor | Selecionar aluno; conferir matrículas e resultados disponíveis em cada ano. Registros anteriores à implantação só aparecem se foram importados. |
-| 15 | Base de conferência Educacenso | Secretaria ou Diretor | Selecionar ano letivo e exportar. Conferir campos e identificação “PRELIMINAR”; não enviar o CSV como arquivo oficial do INEP. |
-| 16 | Frequência — Sistema Presença | Secretaria ou Diretor | Selecionar ano, período ou intervalo e exportar. Conferir totais por aluno/turma e identificação “PRELIMINAR”; não usar como prestação oficial de benefícios. |
+| 12 | Boletim escolar | Professor; ou Secretaria | Selecionar aluno e período; comparar VA1–VA4 e média ponderada com Notas. Conferir segunda chamada junto da VA substituída, além de recuperação e final em campos separados. Campos sem lançamento devem aparecer vazios/“—”, não inventados. |
+| 13 | Ata de resultados finais | Secretaria ou Diretor | Selecionar ano/turma; conferir situação do vínculo e resultado final em colunas distintas. “Matriculado” deve significar fechamento pendente; aprovação/reprovação só aparecem após fechamento. |
+| 14 | Histórico escolar | Secretaria ou Diretor | Selecionar aluno; conferir matrículas e resultados publicados disponíveis em cada ano, incluindo a substituição da VA pela segunda chamada. Registros anteriores à implantação só aparecem se foram importados. |
+| 15 | Base de conferência Educacenso | Secretaria ou Diretor | Selecionar ano letivo e exportar. Campos ausentes devem estar indicados como não cadastrados e o arquivo deve estar identificado “PRELIMINAR”; não enviar o CSV como arquivo oficial do INEP. |
+| 16 | Frequência — Sistema Presença | Secretaria ou Diretor | Selecionar ano, período ou intervalo e exportar. Conferir totais por aluno/turma, indicação explícita quando NIS/vínculo de benefício não existe e identificação “PRELIMINAR”; não usar como prestação oficial de benefícios. |
 
 ## Dados necessários para um aceite completo
 

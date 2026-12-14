@@ -52,7 +52,7 @@ export const REPORT_CATALOG = [
     title: 'Fluxo escolar',
     category: 'Gestão',
     description:
-      'Matrículas por situação: cursando, aprovado, reprovado, transferido e abandono.',
+      'Distribuição dos vínculos por situação atual; não representa movimentações ao longo do tempo.',
     roles: managementRoles,
     observations: [
       'Compara situações atuais; o sistema ainda não mantém histórico de cada mudança de status.',
@@ -91,7 +91,7 @@ export const REPORT_CATALOG = [
       'Conteúdos ministrados e chamadas registradas por data, turma e disciplina.',
     roles: [...managementRoles, UserRole.TEACHER],
     observations: [
-      'A chamada comprova o registro no sistema, não presença física do professor.',
+      'O diário reúne conteúdos ministrados e chamadas registradas. Ainda não compara aulas previstas/realizadas, cancelamentos ou fechamento/assinatura; chamada registrada não comprova presença física do professor.',
     ],
   },
   {
@@ -103,7 +103,7 @@ export const REPORT_CATALOG = [
       'Resumo cadastral, matrícula, notas, frequência e observações autorizadas.',
     roles: [...managementRoles, UserRole.TEACHER],
     observations: [
-      'Observações privadas são exibidas somente a perfis pedagógicos autorizados.',
+      'Direção e Coordenação podem consultar a ficha dentro das unidades vinculadas. Observações privadas seguem as permissões do perfil e podem não aparecer para a Direção.',
     ],
   },
   {
@@ -124,7 +124,7 @@ export const REPORT_CATALOG = [
     title: 'Lista de frequência',
     category: 'Documentos escolares',
     description:
-      'Relação de alunos e registros de frequência da turma no período selecionado.',
+      'Resumo por aluno de aulas registradas, presenças, ausências, atrasos e justificativas no período.',
     roles: [...managementRoles, UserRole.TEACHER],
     observations: [],
   },
@@ -137,7 +137,7 @@ export const REPORT_CATALOG = [
       'Prévia de declaração de matrícula, frequência ou transferência para impressão.',
     roles: schoolManagementRoles,
     observations: [
-      'A emissão é uma prévia; numeração, assinatura e trilha de cancelamento ainda precisam do fluxo documental oficial.',
+      'O conteúdo é uma prévia para conferência. Numeração, assinatura e registro oficial de emissão/cancelamento dependem do fluxo documental da unidade.',
     ],
   },
   {
@@ -149,7 +149,7 @@ export const REPORT_CATALOG = [
       'Médias por disciplina e período, frequência e situação acadêmica.',
     roles: [...managementRoles, UserRole.TEACHER],
     observations: [
-      'O resultado anual segue o fechamento acadêmico cadastrado, sem criar fórmula local.',
+      'Exibe VA1–VA4, segunda chamada, recuperação, nota final e frequência conforme os registros publicados. O resultado anual segue o fechamento cadastrado, sem criar fórmula local.',
     ],
   },
   {
@@ -157,10 +157,11 @@ export const REPORT_CATALOG = [
     number: 13,
     title: 'Ata de resultados finais',
     category: 'Documentos escolares',
-    description: 'Resultado por aluno e turma com situação final registrada.',
+    description:
+      'Situação do vínculo, nota final registrada e resultado anual quando o fechamento já foi lançado.',
     roles: schoolManagementRoles,
     observations: [
-      'A ata reflete os status e notas finais cadastrados; validação/fechamento anual continua sendo responsabilidade da gestão.',
+      '“Matriculado” é a situação atual do vínculo, não um resultado final. Vínculos ainda matriculados aparecem como pendentes de fechamento; valide a ata com a gestão antes de uso oficial.',
     ],
   },
   {
@@ -171,7 +172,7 @@ export const REPORT_CATALOG = [
     description: 'Matrículas e resultados registrados por ano letivo.',
     roles: schoolManagementRoles,
     observations: [
-      'Histórico anterior à implantação precisa ser importado e conferido antes de emissão oficial.',
+      'O relatório consulta matrículas e notas já cadastradas no Grafos. Histórico anterior à implantação só aparece depois de importação e conferência.',
     ],
   },
   {
@@ -183,7 +184,7 @@ export const REPORT_CATALOG = [
       'Conferência dos dados de alunos e vínculos disponíveis para preparar a coleta.',
     roles: schoolManagementRoles,
     observations: [
-      'Exportação identificada como preliminar: leiaute vigente do INEP e dados obrigatórios precisam ser validados antes de envio oficial.',
+      'Base preliminar com os campos existentes no cadastro. Há campos não cadastrados (como NIS); o leiaute e os códigos vigentes do INEP precisam ser validados antes de qualquer envio oficial.',
     ],
   },
   {
@@ -195,7 +196,7 @@ export const REPORT_CATALOG = [
       'Consolidação de frequência dos alunos para conferência de beneficiários.',
     roles: schoolManagementRoles,
     observations: [
-      'O sistema ainda não possui NIS/vínculo de benefício. A lista não identifica beneficiários e não substitui o arquivo oficial do programa.',
+      'O Grafos não possui NIS nem vínculo de benefício. A frequência é consolidada, mas o relatório não identifica beneficiários nem substitui o arquivo oficial do programa.',
     ],
   },
 ] as const;

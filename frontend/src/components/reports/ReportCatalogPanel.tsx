@@ -6,6 +6,7 @@ import { ArrowDownTrayIcon, PrinterIcon } from "@heroicons/react/24/outline";
 import { reportsService, type ReportFilters } from "@/services/reports.service";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
+import { formatReportColumn, formatReportValue } from "./report-display";
 
 const PAGE_SIZE = 50;
 const studentReportIds = new Set([
@@ -15,16 +16,8 @@ const studentReportIds = new Set([
   "academic-history",
 ]);
 
-function displayValue(value: unknown) {
-  if (value === null || value === undefined || value === "") return "—";
-  if (typeof value === "boolean") return value ? "Sim" : "Não";
-  if (value instanceof Date) return value.toLocaleDateString("pt-BR");
-  if (typeof value === "object") return JSON.stringify(value);
-  return String(value);
-}
-
 function csvCell(value: unknown) {
-  let text = displayValue(value).replace(/\r?\n/g, " ");
+  let text = formatReportValue(value).replace(/\r?\n/g, " ");
   if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return `"${text.replace(/"/g, '""')}"`;
 }
@@ -281,7 +274,9 @@ export function ReportCatalogPanel({
 
           {needsStudent && !filters.studentId ? (
             <p className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              Selecione um aluno no filtro acima para gerar este documento.
+              {reportId === "declarations"
+                ? "Este aviso explica a situação da emissão. Para gerar o texto da declaração, selecione um aluno no filtro geral “Aluno” acima."
+                : "Selecione um aluno no filtro geral “Aluno” acima para consultar este documento."}
             </p>
           ) : needsYear && !filters.academicYearId ? (
             <p className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -304,7 +299,7 @@ export function ReportCatalogPanel({
                     {key.replace(/([A-Z])/g, " $1")}
                   </p>
                   <p className="mt-1 text-sm font-semibold text-gray-900 dark:text-white">
-                    {displayValue(value)}
+                    {formatReportValue(value)}
                   </p>
                 </div>
               ))}
@@ -341,7 +336,7 @@ export function ReportCatalogPanel({
                   <tr>
                     {columns.map((column) => (
                       <th key={column} className="whitespace-nowrap px-3 py-2">
-                        {column.replace(/([A-Z])/g, " $1")}
+                        {formatReportColumn(column)}
                       </th>
                     ))}
                   </tr>
@@ -354,7 +349,7 @@ export function ReportCatalogPanel({
                     >
                       {columns.map((column) => (
                         <td key={column} className="max-w-[420px] px-3 py-2">
-                          {displayValue(row[column])}
+                          {formatReportValue(row[column])}
                         </td>
                       ))}
                     </tr>
@@ -396,7 +391,9 @@ export function ReportCatalogPanel({
             </div>
           ) : ready && result ? (
             <div className="mt-4 rounded-md border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500 dark:border-gray-600">
-              Nenhum registro encontrado com os filtros selecionados.
+              {studentReportIds.has(reportId)
+                ? "Não há dados cadastrados para o aluno e o escopo selecionados. Confira o filtro “Aluno” e a unidade."
+                : "Nenhum registro encontrado com os filtros selecionados."}
             </div>
           ) : null}
 

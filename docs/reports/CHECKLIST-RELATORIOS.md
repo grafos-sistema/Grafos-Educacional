@@ -19,7 +19,7 @@ Atualizado em 13/12/2026
 - [x] **2. Matrículas e alunos** — lista paginada com situação, matrícula, turma, unidade e data do vínculo.
 - [x] **3. Servidores e equipe** — perfil, atividade, formação e especialidade cadastradas, unidade, turmas/disciplinas e quantidade/data da última chamada registrada para docentes.
 - [x] **4. Fluxo escolar** — quantitativos por situação de matrícula: matriculado, aprovado, reprovado, abandono ou transferido.
-- [x] **5. Alunos em risco e busca ativa** — alertas de média abaixo da média mínima configurada e frequência abaixo do mínimo; 75% a menos de 90% gera alerta preventivo, sem reprovação automática.
+- [x] **5. Alunos em risco e busca ativa** — alertas de média abaixo da média mínima configurada e frequência abaixo do mínimo; 75% a menos de 90% gera alerta preventivo, sem reprovação automática. Usa `Grade.examType` (o modelo não possui `Grade.slot`) e agrega frequência por aluno/status.
 - [x] **6. Pendências do diário** — comparação visível entre grade, conteúdos, chamadas, avaliações e planos encontrados por turma/disciplina.
 - [x] **7. Diário de classe** — conteúdos ministrados e chamadas registradas, com data, professor, turma e disciplina.
 - [x] **8. Ficha individual do aluno** — cadastro, matrículas, notas publicadas, frequência e observações dentro das permissões do perfil.
@@ -27,11 +27,11 @@ Atualizado em 13/12/2026
 ### Documentos escolares
 
 - [x] **9. Ficha de matrícula** — prévia para conferir e imprimir os dados cadastrais e vínculo escolar.
-- [x] **10. Lista de frequência** — registros por aluno, turma, disciplina, data, situação e observação; contagens por situação.
+- [x] **10. Lista de frequência** — uma linha por aluno/turma com aulas registradas, presenças, ausências, atrasos, justificativas e taxa de presença no período; inclui alunos sem lançamento com contagem zero.
 - [x] **11. Declarações** — prévias de matrícula, frequência calculada sobre os registros encontrados ou transferência quando há vínculo efetivamente transferido.
-- [x] **12. Boletim escolar** — VAs, média regular ponderada, frequência, segunda chamada, recuperação e final em campos separados.
-- [x] **13. Ata de resultados finais** — situação e nota final que estão registradas em cada vínculo.
-- [x] **14. Histórico escolar** — vínculos por ano letivo e médias das notas publicadas disponíveis.
+- [x] **12. Boletim escolar** — VA1–VA4 usando `Grade.examType`, média regular ponderada, frequência, segunda chamada identificada pela VA substituída, recuperação e final em campos separados; segunda chamada substitui a VA correspondente no cálculo.
+- [x] **13. Ata de resultados finais** — separa situação do vínculo de resultado final; `Matriculado` indica fechamento pendente, não aprovação/reprovação.
+- [x] **14. Histórico escolar** — vínculos por ano letivo e médias das notas publicadas disponíveis; usa o mesmo cálculo de substituição de VA pela segunda chamada.
 
 ### Integrações externas
 
@@ -60,10 +60,21 @@ Atualizado em 13/12/2026
 - [ ] **Escala e desempenho:** os relatórios com agregações complexas ainda precisam de teste de carga com volume real da rede e paginação/consultas agregadas no banco quando necessário. O limite de exportação é 10.000 linhas por arquivo.
 - [ ] **Aceite funcional:** confirmar com a SEMED nomes de campos, filtros e critérios de aprovação dos relatórios 7 a 14; a implementação usa o modelo e as regras atualmente existentes no sistema.
 
+## Correções desta revisão
+
+- [x] Datas devolvidas como valores ISO são exibidas no padrão brasileiro **DD/MM/AAAA** na tabela, resumo e CSV; datas sem valor continuam como “—”.
+- [x] Perfis de servidores e status de planos aparecem em português (por exemplo, `TEACHER` → `Professor` e `APPROVED` → `Aprovado`).
+- [x] Ficha de matrícula reúne dados pessoais, matrícula, unidade, turma, turno e responsáveis; campos ausentes indicam claramente que não foram cadastrados.
+- [x] A ficha individual continua disponível para Direção e Coordenação dentro das unidades vinculadas; o aviso informa que observações privadas podem depender de permissão específica.
+- [x] Declarações identificam o aviso como explicação do fluxo preliminar; o texto da declaração só é gerado após selecionar um aluno.
+- [x] Educacenso e Sistema Presença identificam campos não cadastrados, como NIS, e permanecem explicitamente preliminares.
+- [x] Causa do HTTP 500 de “Alunos em risco e busca ativa” corrigida: a consulta selecionava `Grade.slot`, campo inexistente; a nota usa `examType` no schema atual. O mesmo erro impedia Boletim e Histórico de ler as avaliações.
+
 ## Verificação e publicação
 
-- [x] API: build concluído; 19 testes em 5 suítes passaram também após a otimização de carregamento.
-- [x] Frontend: verificação TypeScript concluída; 73 testes passaram; lint dos componentes de relatório passou.
+- [x] API: build concluído; 23 testes em 5 suítes passaram.
+- [x] Frontend: verificação TypeScript concluída; 75 testes passaram; lint dos componentes de relatório passou.
 - [x] Carregamento: consultas de filtros e linhas do resumo em paralelo; relatórios do catálogo só carregam após seleção; Notas e Frequência consultam apenas a aba aberta. Filtros e resultados recentes são reutilizados em cache.
 - [ ] Aceite funcional em produção: conferir abertura, alternância entre abas e filtros usando o [roteiro de teste](./ROTEIRO-TESTE-16-RELATORIOS.md).
 - [x] Atualizar Graphify depois de fechar as mudanças.
+- [ ] Publicação em produção: ainda não realizada nesta revisão.

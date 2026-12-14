@@ -49,6 +49,99 @@ function attendanceLabel(status: string) {
   );
 }
 
+function roleLabel(role: string) {
+  return (
+    (
+      {
+        SUPER_ADMIN_GLOBAL: 'Superadministrador global',
+        SUPER_ADMIN: 'Superadministrador',
+        INSTITUTION_ADMIN: 'Administrador municipal',
+        DIRECTOR: 'Diretor',
+        COORDINATOR: 'Coordenador',
+        TEACHER: 'Professor',
+        STUDENT: 'Aluno',
+        PARENT: 'Responsável',
+      } as Record<string, string>
+    )[role] || role
+  );
+}
+
+function genderLabel(gender?: string | null) {
+  if (!gender) return 'Não informado';
+  return (
+    (
+      {
+        MALE: 'Masculino',
+        FEMALE: 'Feminino',
+        OTHER: 'Outro',
+        NOT_INFORMED: 'Não informado',
+      } as Record<string, string>
+    )[gender] || gender
+  );
+}
+
+function lessonPlanStatusLabel(status: string) {
+  return (
+    (
+      {
+        DRAFT: 'Rascunho',
+        SUBMITTED: 'Enviado para aprovação',
+        APPROVED: 'Aprovado',
+        REJECTED: 'Rejeitado',
+      } as Record<string, string>
+    )[status] || status
+  );
+}
+
+function assessmentSlot(value: unknown) {
+  const normalized = String(value ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+  return /^VA[1-4]$/.test(normalized) ? normalized : null;
+}
+
+function effectiveRegularGrades(grades: any[]) {
+  const regular = grades.filter((item) => item.assessmentKind === 'REGULAR');
+  for (const replacement of grades.filter(
+    (item) => item.assessmentKind === 'SECOND_CALL',
+  )) {
+    const slot = assessmentSlot(replacement.replacesSlot);
+    if (!slot) continue;
+    const index = regular.findIndex(
+      (item) => assessmentSlot(item.examType) === slot,
+    );
+    const replacementAsRegular = {
+      ...replacement,
+      assessmentKind: 'REGULAR',
+      examType: slot,
+    };
+    if (index >= 0) regular[index] = replacementAsRegular;
+    else regular.push(replacementAsRegular);
+  }
+  return regular;
+}
+
+function enrollmentFinalResult(status: string) {
+  return (
+    (
+      {
+        ENROLLED: 'Pendente de fechamento',
+        APPROVED: 'Aprovado',
+        FAILED: 'Reprovado',
+        DROPPED_OUT: 'Abandono',
+        TRANSFERRED: 'Transferido',
+      } as Record<string, string>
+    )[status] || 'Não informado'
+  );
+}
+
+function dateLabel(value: Date | string) {
+  const isoDate = value instanceof Date ? value.toISOString() : value;
+  const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : isoDate;
+}
+
 type Actor = {
   userId: string;
   role: UserRole;
@@ -649,7 +742,7 @@ export class ReportsCatalogService {
         );
         rows = users.map((user: any) => ({
           profissional: user.name,
-          perfil: user.role,
+          perfil: roleLabel(user.role),
           ativo: user.isActive,
           registro: user.teacherProfile?.registrationNumber || '—',
           formação: user.teacherProfile?.degree || 'Não cadastrada',
@@ -695,6 +788,7 @@ export class ReportsCatalogService {
       case 'students-at-risk': {
         const students = await db.student.findMany({
           where: {
+            ...(query.studentId ? { id: query.studentId } : {}),
             classEnrollments: { some: { class: classWhere, isActive: true } },
           },
           include: {
@@ -712,9 +806,10 @@ export class ReportsCatalogService {
         const studentIds = students.map((student: any) => student.id);
         const [attendances, grades, institution] = await Promise.all([
           studentIds.length
-            ? db.attendance.findMany({
+            ? db.attendance.groupBy({
+                by: ['studentId', 'status'],
                 where: { ...attendanceWhere, studentId: { in: studentIds } },
-                select: { studentId: true, status: true },
+                _count: { _all: true },
               })
             : [],
           studentIds.length
@@ -728,7 +823,7 @@ export class ReportsCatalogService {
                   studentId: true,
                   classSubjectId: true,
                   academicPeriodId: true,
-                  slot: true,
+                  examType: true,
                   value: true,
                   weight: true,
                   assessmentKind: true,
@@ -748,24 +843,35 @@ export class ReportsCatalogService {
             : {};
         const minimumAttendance = Number(settings.minimumAttendance ?? 75);
         const passingGrade = Number(settings.passingGrade ?? 6);
+        const attendanceByStudent = new Map<string, any[]>();
+        for (const group of attendances) {
+          const studentGroups = attendanceByStudent.get(group.studentId) || [];
+          studentGroups.push(group);
+          attendanceByStudent.set(group.studentId, studentGroups);
+        }
+        const gradesByStudent = new Map<string, any[]>();
+        for (const grade of grades) {
+          const studentGrades = gradesByStudent.get(grade.studentId) || [];
+          studentGrades.push(grade);
+          gradesByStudent.set(grade.studentId, studentGrades);
+        }
         rows = students
           .map((student: any) => {
-            const studentAttendance = attendances.filter(
-              (item: any) => item.studentId === student.id,
-            );
-            const eligible = studentAttendance.filter(
-              (item: any) => item.status !== 'EXCUSED',
-            );
-            const present = eligible.filter(
-              (item: any) =>
-                item.status === 'PRESENT' || item.status === 'LATE',
-            ).length;
-            const rate = eligible.length
-              ? (present / eligible.length) * 100
-              : null;
-            const studentGrades = grades.filter(
-              (item: any) => item.studentId === student.id,
-            );
+            const studentAttendance = attendanceByStudent.get(student.id) || [];
+            const attendanceCounts = Object.fromEntries(
+              studentAttendance.map((item: any) => [
+                item.status,
+                item._count._all,
+              ]),
+            ) as Record<string, number>;
+            const eligible =
+              (attendanceCounts.PRESENT || 0) +
+              (attendanceCounts.ABSENT || 0) +
+              (attendanceCounts.LATE || 0);
+            const present =
+              (attendanceCounts.PRESENT || 0) + (attendanceCounts.LATE || 0);
+            const rate = eligible ? (present / eligible) * 100 : null;
+            const studentGrades = gradesByStudent.get(student.id) || [];
             const groupMap = new Map<string, any[]>();
             for (const grade of studentGrades) {
               const key = `${grade.classSubjectId}:${grade.academicPeriodId}`;
@@ -774,20 +880,9 @@ export class ReportsCatalogService {
               groupMap.set(key, group);
             }
             const averages = [...groupMap.values()]
-              .map((group) => {
-                const regular = group.filter(
-                  (item) => item.assessmentKind === 'REGULAR',
-                );
-                for (const replacement of group.filter(
-                  (item) => item.assessmentKind === 'SECOND_CALL',
-                )) {
-                  const index = regular.findIndex(
-                    (item) => item.slot === replacement.replacesSlot,
-                  );
-                  if (index >= 0) regular[index] = replacement;
-                }
-                return calculateGradeAverage(regular);
-              })
+              .map((group) =>
+                calculateGradeAverage(effectiveRegularGrades(group)),
+              )
               .filter((value): value is number => value !== null);
             const avg = averages.length
               ? averages.reduce((sum, value) => sum + value, 0) /
@@ -878,8 +973,9 @@ export class ReportsCatalogService {
           chamadasRegistradas: link._count.teacherAttendances,
           avaliacoesLancadas: link._count.grades,
           planos:
-            link.lessonPlans.map((item: any) => item.status).join(', ') ||
-            'Sem plano no ano selecionado',
+            link.lessonPlans
+              .map((item: any) => lessonPlanStatusLabel(item.status))
+              .join(', ') || 'Sem plano no ano selecionado',
           situacao:
             link._count.lessonContents === 0
               ? 'Sem conteúdo lançado'
@@ -1045,7 +1141,7 @@ export class ReportsCatalogService {
           })),
           ...attendances.map((item: any) => ({
             seção: 'Frequência',
-            campo: `${item.classSubject.subject.name} • ${item.date.toISOString().slice(0, 10)}`,
+            campo: `${item.classSubject.subject.name} • ${dateLabel(item.date)}`,
             valor: attendanceLabel(item.status),
           })),
           ...observationsForStudent.map((item: any) => ({
@@ -1077,20 +1173,51 @@ export class ReportsCatalogService {
         rows = [
           {
             aluno: student.user.socialName || student.user.name,
+            nomeSocial: student.user.socialName || '—',
+            cpf: student.user.cpf || 'Não cadastrado',
             matricula: student.registrationNumber,
+            outraMatricula: student.enrollmentNumber || '—',
             dataNascimento: student.user.birthDate,
+            sexo: genderLabel(student.user.gender),
+            telefone:
+              student.user.phone || student.user.whatsapp || 'Não cadastrado',
+            email: student.user.email || 'Não cadastrado',
+            endereco:
+              [
+                [student.user.address, student.user.numero]
+                  .filter(Boolean)
+                  .join(', '),
+                student.user.complemento,
+                student.user.bairro,
+                [student.user.city, student.user.state]
+                  .filter(Boolean)
+                  .join(' - '),
+                student.user.zipCode,
+              ]
+                .filter(Boolean)
+                .join(' • ') || 'Não cadastrado',
             turma: enrollment.class.name,
             curso: enrollment.class.course.name,
             anoLetivo: enrollment.class.academicYear.name,
+            turno: enrollment.class.shift || 'Não cadastrado',
             unidade:
               enrollment.class.academicYear.unit?.displayName ||
               enrollment.class.academicYear.unit?.name ||
               'Rede',
             situação: enrollmentLabel(enrollment.status),
             dataMatricula: enrollment.enrollmentDate,
-            responsaveis: student.parents
-              .map((item: any) => item.parent.user.name)
-              .join(', '),
+            responsaveis:
+              student.parents
+                .map((item: any) =>
+                  [
+                    item.parent.user.socialName || item.parent.user.name,
+                    item.relationship,
+                    item.parent.user.phone || item.parent.user.whatsapp,
+                  ]
+                    .filter(Boolean)
+                    .join(' • '),
+                )
+                .join('; ') || 'Não cadastrado',
             documento: 'PRÉVIA PARA CONFERÊNCIA E IMPRESSÃO',
           },
         ];
@@ -1098,23 +1225,26 @@ export class ReportsCatalogService {
         break;
       }
       case 'attendance-list': {
+        const enrollmentWhere = {
+          class: classWhere,
+          ...(query.studentId ? { studentId: query.studentId } : {}),
+        };
         const attendanceWhereWithSubject = {
           ...attendanceWhere,
+          ...(query.studentId ? { studentId: query.studentId } : {}),
           ...(query.subjectId
             ? { classSubject: { subjectId: query.subjectId } }
             : {}),
         };
-        const [records, totals, total] = await Promise.all([
-          db.attendance.findMany({
-            where: attendanceWhereWithSubject,
+        const [enrollments, totals, total, totalRecords] = await Promise.all([
+          db.classEnrollment.findMany({
+            where: enrollmentWhere,
             include: {
               student: { include: { user: true } },
-              class: true,
-              classSubject: { include: { subject: true } },
-              classSchedule: true,
+              class: { select: { id: true, name: true } },
             },
             orderBy: [
-              { date: 'desc' },
+              { class: { name: 'asc' } },
               { student: { user: { lastName: 'asc' } } },
             ],
             skip: exportAll ? 0 : page.skip,
@@ -1125,23 +1255,66 @@ export class ReportsCatalogService {
             where: attendanceWhereWithSubject,
             _count: { _all: true },
           }),
+          db.classEnrollment.count({ where: enrollmentWhere }),
           db.attendance.count({ where: attendanceWhereWithSubject }),
         ]);
-        rows = records.map((item: any) => ({
-          data: item.date,
-          turma: item.class.name,
-          disciplina: item.classSubject.subject.name,
-          aluno: item.student.user.socialName || item.student.user.name,
-          matricula: item.student.registrationNumber,
-          status: attendanceLabel(item.status),
-          observacao: item.notes || '—',
-        }));
-        summary = Object.fromEntries(
-          totals.map((item: any) => [
-            attendanceLabel(item.status),
-            item._count._all,
-          ]),
-        );
+        const studentIds = enrollments.map((item: any) => item.studentId);
+        const classIds = enrollments.map((item: any) => item.classId);
+        const studentGroups =
+          studentIds.length && classIds.length
+            ? await db.attendance.groupBy({
+                by: ['studentId', 'classId', 'status'],
+                where: {
+                  ...attendanceWhereWithSubject,
+                  studentId: { in: studentIds },
+                  classId: { in: classIds },
+                },
+                _count: { _all: true },
+              })
+            : [];
+        const countsByStudentClass = new Map<string, Record<string, number>>();
+        for (const group of studentGroups) {
+          const key = `${group.studentId}:${group.classId}`;
+          const counts = countsByStudentClass.get(key) || {};
+          counts[group.status] = group._count._all;
+          countsByStudentClass.set(key, counts);
+        }
+        rows = enrollments.map((item: any) => {
+          const counts =
+            countsByStudentClass.get(`${item.studentId}:${item.classId}`) || {};
+          const presentes = counts.PRESENT || 0;
+          const ausentes = counts.ABSENT || 0;
+          const atrasados = counts.LATE || 0;
+          const justificadas = counts.EXCUSED || 0;
+          const aulasRegistradas =
+            presentes + ausentes + atrasados + justificadas;
+          return {
+            aluno: item.student.user.socialName || item.student.user.name,
+            matricula: item.student.registrationNumber,
+            turma: item.class.name,
+            aulasRegistradas,
+            presencas: presentes,
+            ausencias: ausentes,
+            atrasos: atrasados,
+            justificadas,
+            frequenciaPercentual: aulasRegistradas
+              ? Math.round(
+                  ((presentes + atrasados) / aulasRegistradas) * 10000,
+                ) / 100
+              : 'Sem registros',
+          };
+        });
+        const totalsByStatus = Object.fromEntries(
+          totals.map((item: any) => [item.status, item._count._all]),
+        ) as Record<string, number>;
+        summary = {
+          alunosListados: total,
+          registrosDeAula: totalRecords,
+          presencas: totalsByStatus.PRESENT || 0,
+          ausencias: totalsByStatus.ABSENT || 0,
+          atrasos: totalsByStatus.LATE || 0,
+          justificadas: totalsByStatus.EXCUSED || 0,
+        };
         totalItems = total;
         rowsArePage = true;
         break;
@@ -1206,7 +1379,11 @@ export class ReportsCatalogService {
       }
       case 'report-card': {
         const grades = await db.grade.findMany({
-          where: { ...gradeWhere, status: 'PUBLISHED' },
+          where: {
+            ...gradeWhere,
+            ...(query.studentId ? { studentId: query.studentId } : {}),
+            status: 'PUBLISHED',
+          },
           include: {
             student: { include: { user: true } },
             classSubject: { include: { class: true, subject: true } },
@@ -1249,18 +1426,10 @@ export class ReportsCatalogService {
         }
         rows = [...grouped.values()].map((items) => {
           const first = items[0];
-          const regular = items.filter(
-            (item) => item.assessmentKind === 'REGULAR',
-          );
           const secondCalls = items.filter(
             (item) => item.assessmentKind === 'SECOND_CALL',
           );
-          for (const replacement of secondCalls) {
-            const index = regular.findIndex(
-              (item) => item.slot === replacement.replacesSlot,
-            );
-            if (index >= 0) regular[index] = replacement;
-          }
+          const regular = effectiveRegularGrades(items);
           const average = calculateGradeAverage(regular);
           const subjectAttendances =
             attendanceByGroup.get(
@@ -1280,13 +1449,25 @@ export class ReportsCatalogService {
             turma: first.classSubject.class.name,
             disciplina: first.classSubject.subject.name,
             período: first.academicPeriod.name,
-            va1: regular.find((item) => item.slot === 'VA1')?.value ?? '—',
-            va2: regular.find((item) => item.slot === 'VA2')?.value ?? '—',
-            va3: regular.find((item) => item.slot === 'VA3')?.value ?? '—',
-            va4: regular.find((item) => item.slot === 'VA4')?.value ?? '—',
-            segundaChamada:
-              items.find((item) => item.assessmentKind === 'SECOND_CALL')
+            va1:
+              regular.find((item) => assessmentSlot(item.examType) === 'VA1')
                 ?.value ?? '—',
+            va2:
+              regular.find((item) => assessmentSlot(item.examType) === 'VA2')
+                ?.value ?? '—',
+            va3:
+              regular.find((item) => assessmentSlot(item.examType) === 'VA3')
+                ?.value ?? '—',
+            va4:
+              regular.find((item) => assessmentSlot(item.examType) === 'VA4')
+                ?.value ?? '—',
+            segundaChamada:
+              secondCalls
+                .map(
+                  (item) =>
+                    `${assessmentSlot(item.replacesSlot) || 'VA'}: ${item.value}`,
+                )
+                .join('; ') || '—',
             média: average === null ? '—' : Math.round(average * 100) / 100,
             frequênciaPercentual: total
               ? Math.round((present / total) * 10000) / 100
@@ -1303,7 +1484,7 @@ export class ReportsCatalogService {
       }
       case 'final-results': {
         const where = { class: classWhere };
-        const [enrollments, total] = await Promise.all([
+        const [enrollments, total, finalStatusGroups] = await Promise.all([
           db.classEnrollment.findMany({
             where,
             include: {
@@ -1318,6 +1499,11 @@ export class ReportsCatalogService {
             take: exportAll ? EXPORT_LIMIT : page.take,
           }),
           db.classEnrollment.count({ where }),
+          db.classEnrollment.groupBy({
+            by: ['status'],
+            where,
+            _count: { _all: true },
+          }),
         ]);
         rows = enrollments.map((item: any) => ({
           aluno: item.student.user.socialName || item.student.user.name,
@@ -1325,12 +1511,20 @@ export class ReportsCatalogService {
           turma: item.class.name,
           curso: item.class.course.name,
           anoLetivo: item.class.academicYear.name,
-          resultado: enrollmentLabel(item.status),
-          notaFinal: item.finalGrade ?? 'Não informada',
+          situacaoDoVinculo: enrollmentLabel(item.status),
+          resultadoFinal: enrollmentFinalResult(item.status),
+          notaFinal: item.finalGrade ?? 'Não lançada',
         }));
+        const finalCounts = Object.fromEntries(
+          finalStatusGroups.map((item: any) => [item.status, item._count._all]),
+        ) as Record<string, number>;
         summary = {
           registros: total,
-          observação: 'Representa a situação cadastrada no vínculo escolar.',
+          aprovados: finalCounts.APPROVED || 0,
+          reprovados: finalCounts.FAILED || 0,
+          pendentesDeFechamento: finalCounts.ENROLLED || 0,
+          transferidos: finalCounts.TRANSFERRED || 0,
+          abandonos: finalCounts.DROPPED_OUT || 0,
         };
         totalItems = total;
         rowsArePage = true;
@@ -1400,18 +1594,8 @@ export class ReportsCatalogService {
           }
           const subjectSummary = [...bySubject.entries()]
             .map(([subject, values]) => {
-              const regular = values.filter(
-                (grade: any) => grade.assessmentKind === 'REGULAR',
-              );
-              for (const replacement of values.filter(
-                (grade: any) => grade.assessmentKind === 'SECOND_CALL',
-              )) {
-                const index = regular.findIndex(
-                  (grade: any) => grade.slot === replacement.replacesSlot,
-                );
-                if (index >= 0) regular[index] = replacement;
-              }
-              const average = calculateGradeAverage(regular);
+              const effectiveRegular = effectiveRegularGrades(values);
+              const average = calculateGradeAverage(effectiveRegular);
               return `${subject}: ${average === null ? '—' : Math.round(average * 100) / 100}`;
             })
             .join('; ');
@@ -1463,25 +1647,27 @@ export class ReportsCatalogService {
         rows = enrollments.map((enrollment: any) => ({
           nome: enrollment.student.user.name,
           nomeSocial: enrollment.student.user.socialName || '',
-          cpf: enrollment.student.user.cpf || '',
-          dataNascimento: enrollment.student.user.birthDate || '',
-          sexo: enrollment.student.user.gender || '',
-          codigoInepEscola: enrollment.class.academicYear.unit?.inepCode || '',
+          cpf: enrollment.student.user.cpf || 'Não cadastrado',
+          dataNascimento: enrollment.student.user.birthDate || 'Não cadastrado',
+          sexo: genderLabel(enrollment.student.user.gender),
+          codigoInepEscola:
+            enrollment.class.academicYear.unit?.inepCode || 'Não cadastrado',
           unidade:
             enrollment.class.academicYear.unit?.displayName ||
             enrollment.class.academicYear.unit?.name ||
-            '',
+            'Não cadastrado',
           codigoMatricula: enrollment.student.registrationNumber,
           curso: enrollment.class.course.name,
           turma: enrollment.class.name,
           necessidadesEspeciais:
-            enrollment.student.healthRecord?.necessidadesEspeciais || '',
+            enrollment.student.healthRecord?.necessidadesEspeciais ||
+            'Não informado',
           transporteEscolar: enrollment.student.transportation
             ? enrollment.student.transportation.usaTransporte
               ? 'Sim'
               : 'Não'
-            : 'Não informado',
-          nis: '',
+            : 'Ficha de transporte não cadastrada',
+          nis: 'Não cadastrado no Grafos',
           statusLeiaute: 'PRELIMINAR — VALIDAR COM O LEIAUTE OFICIAL',
         }));
         summary = { vínculosAtivos: total, leiauteOficialValidado: false };
@@ -1492,6 +1678,7 @@ export class ReportsCatalogService {
       case 'sistema-presenca': {
         const where = {
           ...attendanceWhere,
+          ...(query.studentId ? { studentId: query.studentId } : {}),
           ...(query.subjectId
             ? { classSubject: { subjectId: query.subjectId } }
             : {}),
@@ -1552,7 +1739,7 @@ export class ReportsCatalogService {
               {
                 aluno: student.user.socialName || student.user.name,
                 matrícula: student.registrationNumber,
-                nis: '',
+                nis: 'Não cadastrado no Grafos',
                 turma: schoolClass.name,
                 unidade:
                   schoolClass.academicYear.unit?.displayName ||
@@ -1567,7 +1754,8 @@ export class ReportsCatalogService {
                   ? Math.round(((item.PRESENT + item.LATE) / counted) * 10000) /
                     100
                   : '—',
-                elegibilidadeBenefício: 'Não identificável no cadastro atual',
+                elegibilidadeBenefício:
+                  'Não é possível identificar: NIS/vínculo do benefício não cadastrado',
               },
             ];
           })
