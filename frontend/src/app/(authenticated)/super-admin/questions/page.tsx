@@ -75,6 +75,8 @@ export default function QuestionsPage() {
 
   const [showModal, setShowModal] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [showPublishDialog, setShowPublishDialog] = useState(false);
+  const [selectedForPublish, setSelectedForPublish] = useState<Set<string>>(new Set());
   const [showFilters, setShowFilters] = useState(false);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [selectedQuestion, setSelectedQuestion] = useState<Question | null>(null);
@@ -194,6 +196,18 @@ export default function QuestionsPage() {
       const message = error?.response?.data?.message || 'Não foi possível remover a questão';
       toast.error(message);
     },
+  });
+
+  const publishMutation = useMutation({
+    mutationFn: (ids: string[]) => questionsService.publish(ids),
+    onSuccess: (failed, ids) => {
+      setSelectedForPublish(new Set(failed));
+      queryClient.invalidateQueries({ queryKey: ['questions'] });
+      const published = ids.length - failed.length;
+      if (published) toast.success(`${published} questão(ões) publicada(s).`);
+      if (failed.length) toast.error(`${failed.length} questão(ões) não puderam ser publicadas.`);
+    },
+    onError: () => toast.error('Não foi possível publicar as questões.'),
   });
 
   const resetForm = () => {
@@ -474,9 +488,30 @@ export default function QuestionsPage() {
 
   const questions = questionsData?.data || [];
   const totalPages = questionsData?.meta?.totalPages || 1;
+  const publishableIds = questions
+    .filter((q) => !q.isPublic && q.institutionId === user?.institutionId)
+    .map((q) => q.id);
+
+  const togglePublishSelection = (ids: string[]) => {
+    setSelectedForPublish((previous) => {
+      const next = new Set(previous);
+      const allSelected = ids.every((id) => next.has(id));
+      ids.forEach((id) => allSelected ? next.delete(id) : next.add(id));
+      return next;
+    });
+  };
 
   return (
     <>
+      <ConfirmDialog
+          isOpen={showPublishDialog}
+          onClose={() => setShowPublishDialog(false)}
+          onConfirm={() => publishMutation.mutate(Array.from(selectedForPublish))}
+          title="Publicar questões"
+          message={`As ${selectedForPublish.size} questões selecionadas ficarão disponíveis no banco público para professores de outras instituições também.`}
+          confirmText="Publicar"
+          cancelText="Cancelar"
+        />
       <ConfirmDialog
           isOpen={showDeleteDialog}
           onClose={() => setShowDeleteDialog(false)}
@@ -486,7 +521,7 @@ export default function QuestionsPage() {
             }
           }}
           title="Confirmar exclusão"
-          message={`Tem certeza que deseja remover a questão "${selectedQuestion?.title}"? Atividades que a utilizam não serão afetadas.`}
+          message={`Tem certeza que deseja excluir a questão "${selectedQuestion?.title}"? Questões usadas em atividades ou avaliações não podem ser excluídas.`}
           confirmText="Sim, excluir"
           cancelText="Cancelar"
         />
@@ -641,6 +676,24 @@ export default function QuestionsPage() {
           </div>
         ) : (
           <>
+            {isDirector && (
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                <Button variant="secondary" disabled={!publishableIds.length || publishMutation.isPending}
+                  onClick={() => togglePublishSelection(publishableIds)}>
+                  {publishableIds.length > 0 && publishableIds.every((id) => selectedForPublish.has(id))
+                    ? 'Desmarcar página' : 'Selecionar privadas desta página'}
+                </Button>
+                <Button disabled={!selectedForPublish.size || publishMutation.isPending}
+                  onClick={() => setShowPublishDialog(true)}>
+                  Publicar selecionadas ({selectedForPublish.size})
+                </Button>
+                {selectedForPublish.size > 0 && (
+                  <Button variant="secondary" onClick={() => setSelectedForPublish(new Set())}>
+                    Limpar seleção
+                  </Button>
+                )}
+              </div>
+            )}
             <div className="space-y-5 mb-8">
               {questions.map((question) => (
                 <div
@@ -650,6 +703,11 @@ export default function QuestionsPage() {
                   <div className="flex items-start justify-between gap-6 mb-5">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start flex-col sm:flex-row sm:items-center gap-3 mb-3">
+                        {isDirector && !question.isPublic && question.institutionId === user?.institutionId && (
+                          <input type="checkbox" aria-label={`Selecionar ${question.title} para publicação`}
+                            checked={selectedForPublish.has(question.id)}
+                            onChange={() => togglePublishSelection([question.id])} />
+                        )}
                         <h3 className="text-xl font-bold text-gray-900 dark:text-white">
                           {question.title}
                         </h3>
@@ -730,7 +788,7 @@ export default function QuestionsPage() {
                     >
                       Editar
                     </Button>
-                    {!isDirector && <Button
+                    {(!isDirector || question.institutionId === user?.institutionId) && <Button
                       variant="danger"
                       size="md"
                       onClick={() => {
@@ -1102,7 +1160,7 @@ export default function QuestionsPage() {
                   />
                 </div>
 
-                {!isDirector && <div className="flex items-center pt-6">
+                <div className="flex items-center pt-6">
                   <label className="flex items-center cursor-pointer">
                     <input
                       type="checkbox"
@@ -1111,10 +1169,10 @@ export default function QuestionsPage() {
                       className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
                     />
                     <span className="ml-2 text-sm text-gray-700 dark:text-gray-300">
-                      Questão pública (visível para professores)
+                      Questão pública (visível também a professores de outras instituições)
                     </span>
                   </label>
-                </div>}
+                </div>
               </div>
             </div>
 

@@ -100,7 +100,7 @@ export class QuestionsService {
         explanation: createQuestionDto.explanation,
         tags: createQuestionDto.tags || [],
         points: createQuestionDto.points || 1.0,
-        isPublic: user.role === UserRole.DIRECTOR ? false : createQuestionDto.isPublic ?? false,
+        isPublic: createQuestionDto.isPublic ?? false,
         images: imageData,
         timesUsed: 0,
         options: {
@@ -254,7 +254,6 @@ export class QuestionsService {
 
     // Preparar dados para atualização
     const updateData: any = { ...restData };
-    if (user.role === UserRole.DIRECTOR) delete updateData.isPublic;
 
     // Processar imagens se fornecidas
     if (images && images.length > 0) {
@@ -302,7 +301,7 @@ export class QuestionsService {
     });
   }
 
-  async remove(id: string) {
+  async remove(id: string, user: any) {
     // Check if question exists
     const question = await this.prisma.question.findUnique({
       where: { id },
@@ -310,6 +309,7 @@ export class QuestionsService {
         _count: {
           select: {
             activityQuestions: true,
+            examQuestions: true,
           },
         },
       },
@@ -318,11 +318,15 @@ export class QuestionsService {
     if (!question) {
       throw new NotFoundException('Question not found');
     }
+    if (user.role === UserRole.DIRECTOR &&
+      (!user.institutionId || question.institutionId !== user.institutionId)) {
+      throw new ForbiddenException('A questão não pertence à instituição do diretor.');
+    }
 
     // Check if question is being used in activities
-    if (question._count.activityQuestions > 0) {
+    if (question._count.activityQuestions > 0 || question._count.examQuestions > 0) {
       throw new BadRequestException(
-        `Cannot delete question that is used in ${question._count.activityQuestions} activity(ies). Please remove it from activities first.`,
+        'Não é possível excluir uma questão utilizada em atividades ou avaliações.',
       );
     }
 

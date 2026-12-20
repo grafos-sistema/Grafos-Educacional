@@ -175,8 +175,8 @@ export class QuestionsController {
   }
 
   @Delete(':id')
-  @Roles(UserRole.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Delete a question (SUPER_ADMIN only)' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.DIRECTOR)
+  @ApiOperation({ summary: 'Delete a question' })
   @ApiParam({
     name: 'id',
     description: 'Question ID',
@@ -194,8 +194,8 @@ export class QuestionsController {
     status: 400,
     description: 'Cannot delete question that is used in activities',
   })
-  remove(@Param('id') id: string) {
-    return this.questionsService.remove(id);
+  remove(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.questionsService.remove(id, user);
   }
 
   @Post('upload-image')

@@ -319,6 +319,10 @@ export const questionsService = {
    */
   async remove(id: string): Promise<void> {
     const profile = await fetchCurrentUserProfile();
+    if (profile.role === UserRole.DIRECTOR) {
+      await api.delete(`/questions/${id}`);
+      return;
+    }
     await supabase.from('question_options').delete().eq('questionId', id);
 
     const { error } = await supabase
@@ -328,6 +332,20 @@ export const questionsService = {
       .eq('institutionId', profile.institutionId);
 
     if (error) throw error;
+  },
+
+  async publish(ids: string[]): Promise<string[]> {
+    const failed: string[] = [];
+    for (let index = 0; index < ids.length; index += 5) {
+      const batch = ids.slice(index, index + 5);
+      const results = await Promise.allSettled(
+        batch.map((id) => api.patch(`/questions/${id}`, { isPublic: true })),
+      );
+      results.forEach((result, position) => {
+        if (result.status === 'rejected') failed.push(batch[position]);
+      });
+    }
+    return failed;
   },
 
   /**
