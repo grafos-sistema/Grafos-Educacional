@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" fill="none">
+  <rect width="1200" height="700" rx="24" fill="#F4F8F5"/>
+  <rect width="1200" height="66" rx="24" fill="#FFFFFF"/>
+  <path d="M0 66H1200" stroke="#E4ECE7"/>
+  <text x="30" y="42" fill="#31814B" font-family="Arial, sans-serif" font-size="25" font-weight="700">Grafos</text>
+  <text x="1020" y="40" fill="#52635A" font-family="Arial, sans-serif" font-size="15" font-weight="600">Diretor  ·  DR</text>
+  <rect y="66" width="205" height="634" fill="#FFFFFF"/>
+  <path d="M205 66V700" stroke="#E4ECE7"/>
+  <rect x="18" y="282" width="169" height="38" rx="9" fill="#EDF7EF"/>
+  <text x="37" y="306" fill="#2E7845" font-family="Arial, sans-serif" font-size="15" font-weight="700">Turmas</text>
+  <text x="35" y="115" fill="#85948B" font-family="Arial, sans-serif" font-size="12" font-weight="700">VISÃO GERAL</text>
+  <text x="35" y="148" fill="#5D6E65" font-family="Arial, sans-serif" font-size="15">Dashboard</text>
+  <text x="35" y="204" fill="#85948B" font-family="Arial, sans-serif" font-size="12" font-weight="700">ESTRUTURA ACADÊMICA</text>
+  <text x="35" y="237" fill="#5D6E65" font-family="Arial, sans-serif" font-size="15">Anos letivos</text>
+  <text x="35" y="343" fill="#5D6E65" font-family="Arial, sans-serif" font-size="15">Cursos</text>
+  <text x="35" y="375" fill="#5D6E65" font-family="Arial, sans-serif" font-size="15">Disciplinas</text>
+  <text x="245" y="115" fill="#388252" font-family="Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="2">ESTRUTURA ACADÊMICA</text>
+  <text x="245" y="154" fill="#1E342B" font-family="Arial, sans-serif" font-size="29" font-weight="700">Turmas</text>
+  <text x="245" y="181" fill="#7A8981" font-family="Arial, sans-serif" font-size="15">Organize a estrutura acadêmica da instituição</text>
+  <rect x="947" y="111" width="183" height="43" rx="10" fill="#2F9850"/>
+  <text x="1038" y="138" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="14" font-weight="700" text-anchor="middle">Nova turma</text>
+  <rect x="245" y="207" width="275" height="105" rx="13" fill="#FFFFFF" stroke="#E1EAE4"/>
+  <text x="268" y="242" fill="#75857C" font-family="Arial, sans-serif" font-size="14">Turmas ativas</text>
+  <text x="268" y="284" fill="#1F352B" font-family="Arial, sans-serif" font-size="31" font-weight="700">48</text>
+  <rect x="535" y="207" width="275" height="105" rx="13" fill="#FFFFFF" stroke="#E1EAE4"/>
+  <text x="558" y="242" fill="#75857C" font-family="Arial, sans-serif" font-size="14">Cursos oferecidos</text>
+  <text x="558" y="284" fill="#1F352B" font-family="Arial, sans-serif" font-size="31" font-weight="700">12</text>
+  <rect x="825" y="207" width="305" height="105" rx="13" fill="#FFFFFF" stroke="#E1EAE4"/>
+  <text x="848" y="242" fill="#75857C" font-family="Arial, sans-serif" font-size="14">Alunos matriculados</text>
+  <text x="848" y="284" fill="#1F352B" font-family="Arial, sans-serif" font-size="31" font-weight="700">1.284</text>
+  <rect x="245" y="337" width="885" height="316" rx="15" fill="#FFFFFF" stroke="#E1EAE4"/>
+  <text x="270" y="375" fill="#31473B" font-family="Arial, sans-serif" font-size="17" font-weight="700">Lista de turmas</text>
+  <text x="270" y="416" fill="#92A098" font-family="Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1">TURMA</text>
+  <text x="585" y="416" fill="#92A098" font-family="Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1">ETAPA</text>
+  <text x="810" y="416" fill="#92A098" font-family="Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1">ALUNOS</text>
+  <text x="1015" y="416" fill="#92A098" font-family="Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1">STATUS</text>
+  <path d="M270 434H1105M270 504H1105M270 574H1105" stroke="#E9EFEB"/>
+  <text x="270" y="477" fill="#354B3E" font-family="Arial, sans-serif" font-size="15" font-weight="700">6º Ano A</text>
+  <text x="585" y="477" fill="#687970" font-family="Arial, sans-serif" font-size="14">Ensino Fundamental II</text>
+  <text x="810" y="477" fill="#52665B" font-family="Arial, sans-serif" font-size="14">32</text>
+  <rect x="1015" y="453" width="70" height="26" rx="13" fill="#EDF7EF"/>
+  <text x="1050" y="471" fill="#388252" font-family="Arial, sans-serif" font-size="12" font-weight="700" text-anchor="middle">Ativa</text>
+  <text x="270" y="547" fill="#354B3E" font-family="Arial, sans-serif" font-size="15" font-weight="700">7º Ano B</text>
+  <text x="585" y="547" fill="#687970" font-family="Arial, sans-serif" font-size="14">Ensino Fundamental II</text>
+  <text x="810" y="547" fill="#52665B" font-family="Arial, sans-serif" font-size="14">29</text>
+  <rect x="1015" y="523" width="70" height="26" rx="13" fill="#EDF7EF"/>
+  <text x="1050" y="541" fill="#388252" font-family="Arial, sans-serif" font-size="12" font-weight="700" text-anchor="middle">Ativa</text>
+  <text x="270" y="617" fill="#354B3E" font-family="Arial, sans-serif" font-size="15" font-weight="700">8º Ano C</text>
+  <text x="585" y="617" fill="#687970" font-family="Arial, sans-serif" font-size="14">Ensino Fundamental II</text>
+  <text x="810" y="617" fill="#52665B" font-family="Arial, sans-serif" font-size="14">31</text>
+  <rect x="1015" y="593" width="70" height="26" rx="13" fill="#EDF7EF"/>
+  <text x="1050" y="611" fill="#388252" font-family="Arial, sans-serif" font-size="12" font-weight="700" text-anchor="middle">Ativa</text>
+</svg>

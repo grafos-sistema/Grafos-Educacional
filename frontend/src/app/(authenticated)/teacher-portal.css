@@ -1,0 +1,74 @@
+/* Visual baseline for the live teacher portal. Data and page actions remain owned by each route. */
+main[data-portal-role='TEACHER'] {
+  --teacher-ink: #172436;
+  --teacher-muted: #697688;
+  --teacher-line: #dce2e8;
+  --teacher-line-soft: #edf0f3;
+  --teacher-green: #248c4c;
+  color: var(--teacher-ink);
+}
+
+main[data-portal-role='TEACHER'] h1 {
+  color: #172436;
+  font-size: 1.55rem;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+
+main[data-portal-role='TEACHER'] h2 {
+  letter-spacing: -0.01em;
+}
+
+main[data-portal-role='TEACHER'] :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea) {
+  border-color: var(--teacher-line);
+  border-radius: 5px;
+}
+
+main[data-portal-role='TEACHER'] :is(input, select, textarea):focus {
+  border-color: #299653;
+  outline-color: rgb(41 150 83 / 18%);
+}
+
+main[data-portal-role='TEACHER'] :is(.rounded-lg, .rounded-xl, .rounded-2xl) {
+  border-radius: 6px;
+}
+
+main[data-portal-role='TEACHER'] :is(.shadow, .shadow-sm, .shadow-md, .shadow-lg) {
+  box-shadow: 0 1px 2px rgb(23 36 54 / 4%);
+}
+
+main[data-portal-role='TEACHER'] [class*='bg-white'][class*='shadow'] {
+  border: 1px solid var(--teacher-line);
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgb(23 36 54 / 4%);
+}
+
+main[data-portal-role='TEACHER'] :is(.bg-white, .dark\:bg-gray-800)[class*='border'] {
+  border-color: var(--teacher-line);
+}
+
+main[data-portal-role='TEACHER'] table thead {
+  background: #f7f8fa;
+  color: #697688;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+}
+
+main[data-portal-role='TEACHER'] table tbody tr {
+  border-color: var(--teacher-line-soft);
+}
+
+main[data-portal-role='TEACHER'] :is(button, a)[class*='rounded-lg'][class*='border'] {
+  border-radius: 5px;
+}
+
+main[data-portal-role='TEACHER'] :is(button, a)[class*='shadow'] {
+  box-shadow: 0 1px 2px rgb(23 36 54 / 5%);
+}
+
+@media (max-width: 640px) {
+  main[data-portal-role='TEACHER'] h1 {
+    font-size: 1.35rem;
+  }
+}
