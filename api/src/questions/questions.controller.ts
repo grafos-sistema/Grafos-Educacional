@@ -34,17 +34,21 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { UserRole } from '@prisma/client';
 import { questionImageMulterConfig } from '../common/config/question-image-multer.config';
+import { QuestionImageStorageService } from './question-image-storage.service';
 
 @ApiTags('Questions')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('questions')
 export class QuestionsController {
-  constructor(private readonly questionsService: QuestionsService) {}
+  constructor(
+    private readonly questionsService: QuestionsService,
+    private readonly imageStorage: QuestionImageStorageService,
+  ) {}
 
   @Post()
-  @Roles(UserRole.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Create a new question (SUPER_ADMIN only)' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.DIRECTOR)
+  @ApiOperation({ summary: 'Create a new question' })
   @ApiResponse({
     status: 201,
     description: 'Question created successfully',
@@ -143,8 +147,8 @@ export class QuestionsController {
   }
 
   @Patch(':id')
-  @Roles(UserRole.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Update a question (SUPER_ADMIN only)' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.DIRECTOR)
+  @ApiOperation({ summary: 'Update a question' })
   @ApiParam({
     name: 'id',
     description: 'Question ID',
@@ -165,8 +169,9 @@ export class QuestionsController {
   update(
     @Param('id') id: string,
     @Body() updateQuestionDto: UpdateQuestionDto,
+    @CurrentUser() user: any,
   ) {
-    return this.questionsService.update(id, updateQuestionDto);
+    return this.questionsService.update(id, updateQuestionDto, user);
   }
 
   @Delete(':id')
@@ -194,12 +199,12 @@ export class QuestionsController {
   }
 
   @Post('upload-image')
-  @Roles(UserRole.SUPER_ADMIN)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.DIRECTOR)
   @UseInterceptors(FileInterceptor('image', questionImageMulterConfig))
   @HttpCode(HttpStatus.OK)
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
-    summary: 'Upload de imagem para questão (SUPER_ADMIN only)',
+    summary: 'Upload de imagem para questão',
     description:
       'Faz upload de uma imagem ilustrativa para usar em questões. Formatos aceitos: JPEG, PNG, WEBP, GIF. Tamanho máximo: 10MB.',
   })
@@ -236,7 +241,6 @@ export class QuestionsController {
     if (!file) {
       throw new BadRequestException('Nenhum arquivo foi enviado');
     }
-    // Retorna a URL com o prefixo public para servir os arquivos estáticos
-    return { imageUrl: `/public/question-images/${file.filename}` };
+    return this.imageStorage.upload(file);
   }
 }

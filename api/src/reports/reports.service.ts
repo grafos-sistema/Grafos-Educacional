@@ -15,7 +15,7 @@ import { ReportExportQueryDto } from './dto/report-export-query.dto';
 import { ReportScopeQueryDto } from './dto/report-scope-query.dto';
 import { ReportOverviewQueryDto } from './dto/report-overview-query.dto';
 import { UserRole } from '@prisma/client';
-import { calculateGradeAverage } from '../grades/grade-average.util';
+import { calculateReportAverage, calculateReportStudentAverages } from './report-average.util';
 
 @Injectable()
 export class ReportsService {
@@ -224,81 +224,8 @@ export class ReportsService {
     return { date: { gte: range.start, lte: range.end } };
   }
 
-  private averageFromWeightGroups(
-    groups: Array<{
-      weight: number;
-      _sum: { value: number | null };
-      _count: { _all: number };
-    }>,
-  ) {
-    if (!groups.length) return null;
-
-    const usesPercentageWeights = groups.some((group) => group.weight > 1);
-    const weightedSum = groups.reduce(
-      (sum, group) =>
-        sum + Number(group._sum.value ?? 0) * Number(group.weight ?? 1),
-      0,
-    );
-    const denominator = usesPercentageWeights
-      ? 100
-      : groups.reduce(
-          (sum, group) => sum + Number(group.weight ?? 1) * group._count._all,
-          0,
-        );
-
-    return denominator > 0 ? weightedSum / denominator : null;
-  }
-
-  private calculateReportAverage(grades: any[]) {
-    const byStudentSubjectPeriod = new Map<string, any[]>();
-    for (const grade of grades) {
-      const key = [
-        grade.studentId ?? grade.student?.id ?? '',
-        grade.classSubjectId ?? grade.classSubject?.id ?? '',
-        grade.academicPeriodId ?? grade.academicPeriod?.id ?? '',
-      ].join(':');
-      const group = byStudentSubjectPeriod.get(key) ?? [];
-      group.push(grade);
-      byStudentSubjectPeriod.set(key, group);
-    }
-
-    const effectiveGrades: Array<{ value: number; weight?: number }> = [];
-    for (const group of byStudentSubjectPeriod.values()) {
-      const regularGrades = group.filter(
-        (grade) => String(grade.assessmentKind ?? 'REGULAR') === 'REGULAR',
-      );
-      const secondCalls = group.filter(
-        (grade) => String(grade.assessmentKind ?? '') === 'SECOND_CALL',
-      );
-
-      for (const secondCall of secondCalls) {
-        const slot = String(secondCall.replacesSlot ?? '').toUpperCase();
-        if (!slot) continue;
-        const matchingIndex = regularGrades.findIndex(
-          (grade) =>
-            String(grade.examType ?? '')
-              .trim()
-              .toUpperCase()
-              .replace(/\s+/g, '') === slot,
-        );
-        const replacement = {
-          ...secondCall,
-          assessmentKind: 'REGULAR',
-          examType: slot,
-        };
-        if (matchingIndex >= 0) regularGrades[matchingIndex] = replacement;
-        else regularGrades.push(replacement);
-      }
-
-      effectiveGrades.push(
-        ...regularGrades.map((grade) => ({
-          value: Number(grade.value ?? grade.score),
-          weight: Number(grade.weight ?? 1),
-        })),
-      );
-    }
-
-    return calculateGradeAverage(effectiveGrades);
+  private calculateReportAverage(grades: Parameters<typeof calculateReportAverage>[0]) {
+    return calculateReportAverage(grades);
   }
 
   private async getPaginatedAttendanceReport(
@@ -444,215 +371,78 @@ export class ReportsService {
       classSubject: this.buildClassSubjectWhere(query, currentUser),
     };
     const studentWhere = { grades: { some: where } };
-
-    const [
-      summaryGroups,
-      regularStudentGroups,
-      totalStudents,
-      students,
-      subjectGroups,
-    ] = await Promise.all([
-      this.prisma.grade.groupBy({
-        by: ['weight'],
+    const [grades, totalStudents, students] = await Promise.all([
+      this.prisma.grade.findMany({
         where,
-        _count: { _all: true },
-        _sum: { value: true },
-        _min: { value: true },
-        _max: { value: true },
-      }),
-      this.prisma.grade.groupBy({
-        by: ['studentId', 'weight'],
-        where: { ...where, assessmentKind: 'REGULAR' },
-        _count: { _all: true },
-        _sum: { value: true },
+        select: {
+          studentId: true, classSubjectId: true, academicPeriodId: true,
+          examType: true, assessmentKind: true, replacesSlot: true,
+          value: true, weight: true, createdAt: true,
+          classSubject: { select: { subjectId: true, subject: { select: { name: true } } } },
+        },
+        orderBy: { createdAt: 'desc' },
       }),
       this.prisma.student.count({ where: studentWhere }),
       this.prisma.student.findMany({
         where: studentWhere,
         select: {
-          id: true,
-          registrationNumber: true,
-          user: {
-            select: {
-              firstName: true,
-              lastName: true,
-              avatar: true,
-            },
-          },
+          id: true, registrationNumber: true,
+          user: { select: { firstName: true, lastName: true, avatar: true } },
         },
-        orderBy: [
-          { user: { lastName: 'asc' } },
-          { user: { firstName: 'asc' } },
-        ],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      this.prisma.grade.groupBy({
-        by: ['classSubjectId', 'weight'],
-        where,
-        _count: { _all: true },
-        _sum: { value: true },
+        orderBy: [{ user: { lastName: 'asc' } }, { user: { firstName: 'asc' } }],
+        skip: (page - 1) * pageSize, take: pageSize,
       }),
     ]);
-
-    const studentIds = students.map((student) => student.id);
-    const pageGrades = studentIds.length
-      ? await this.prisma.grade.findMany({
-          where: { ...where, studentId: { in: studentIds } },
-          include: {
-            classSubject: {
-              include: { subject: { select: { id: true, name: true } } },
-            },
-          },
-          orderBy: { createdAt: 'desc' },
-        })
-      : [];
-
-    const byStudent = new Map<string, any>();
-    for (const student of students) {
-      byStudent.set(student.id, {
-        studentId: student.id,
-        studentName:
-          `${student.user.firstName} ${student.user.lastName}`.trim(),
-        registrationNumber: student.registrationNumber,
-        avatar: student.user.avatar,
-        grades: [],
-        va1: null,
-        va2: null,
-        va3: null,
-        va4: null,
-        secondCall: null,
-        recovery: null,
-        final: null,
-        average: 0,
-      });
-    }
-
-    for (const grade of pageGrades) {
+    const averages = calculateReportStudentAverages(grades);
+    const byStudent = new Map(students.map((student) => [student.id, {
+      studentId: student.id,
+      studentName: [student.user.firstName, student.user.lastName].join(' ').trim(),
+      registrationNumber: student.registrationNumber, avatar: student.user.avatar,
+      grades: [] as any[], va1: null as number | null, va2: null as number | null,
+      va3: null as number | null, va4: null as number | null,
+      secondCall: null as any, recovery: null as number | null, final: null as number | null,
+      average: (averages.get(student.id) ?? 0).toFixed(2),
+    }]));
+    const subjects = new Map<string, { name: string; grades: typeof grades }>();
+    for (const grade of grades) {
+      const subjectId = grade.classSubject.subjectId;
+      const subject = subjects.get(subjectId) ?? { name: grade.classSubject.subject.name, grades: [] };
+      subject.grades.push(grade);
+      subjects.set(subjectId, subject);
       const student = byStudent.get(grade.studentId);
       if (!student) continue;
-      const assessmentKind = String(
-        grade.assessmentKind ??
-          (grade.examType?.toUpperCase().includes('RECUP')
-            ? 'RECOVERY'
-            : grade.examType?.toUpperCase().includes('FINAL')
-              ? 'FINAL'
-              : grade.examType?.toUpperCase().includes('SUBSTIT')
-                ? 'SECOND_CALL'
-                : 'REGULAR'),
-      );
-      const replacesSlot = grade.replacesSlot ?? null;
       student.grades.push({
-        studentId: grade.studentId,
-        classSubjectId: grade.classSubjectId,
-        academicPeriodId: grade.academicPeriodId,
-        examType: grade.examType,
-        assessmentKind,
-        replacesSlot,
-        score: grade.value,
-        weight: grade.weight,
-        subject: grade.classSubject?.subject?.name,
+        studentId: grade.studentId, classSubjectId: grade.classSubjectId,
+        academicPeriodId: grade.academicPeriodId, examType: grade.examType,
+        assessmentKind: grade.assessmentKind, replacesSlot: grade.replacesSlot,
+        score: grade.value, weight: grade.weight, subject: grade.classSubject.subject.name,
         date: grade.createdAt,
       });
-      if (assessmentKind === 'REGULAR') {
-        const slot = grade.examType?.trim().toUpperCase().replace(/\s+/g, '');
-        if (['VA1', 'VA2', 'VA3', 'VA4'].includes(slot)) {
-          student[slot.toLowerCase()] = grade.value;
-        }
-      } else if (assessmentKind === 'SECOND_CALL') {
-        student.secondCall = { score: grade.value, replacesSlot };
-      } else if (assessmentKind === 'RECOVERY') {
-        student.recovery = grade.value;
-      } else if (assessmentKind === 'FINAL') {
-        student.final = grade.value;
-      }
+      const slot = grade.examType?.trim().toUpperCase().replace(/\s+/g, '');
+      if (grade.assessmentKind === 'REGULAR' && slot === 'VA1') student.va1 = grade.value;
+      if (grade.assessmentKind === 'REGULAR' && slot === 'VA2') student.va2 = grade.value;
+      if (grade.assessmentKind === 'REGULAR' && slot === 'VA3') student.va3 = grade.value;
+      if (grade.assessmentKind === 'REGULAR' && slot === 'VA4') student.va4 = grade.value;
+      if (grade.assessmentKind === 'SECOND_CALL') student.secondCall = { score: grade.value, replacesSlot: grade.replacesSlot };
+      if (grade.assessmentKind === 'RECOVERY') student.recovery = grade.value;
+      if (grade.assessmentKind === 'FINAL') student.final = grade.value;
     }
-
-    for (const student of byStudent.values()) {
-      student.average = (
-        this.calculateReportAverage(student.grades) ?? 0
-      ).toFixed(2);
-    }
-
-    const regularGroupsByStudent = new Map<
-      string,
-      typeof regularStudentGroups
-    >();
-    for (const group of regularStudentGroups) {
-      const groups = regularGroupsByStudent.get(group.studentId) ?? [];
-      groups.push(group);
-      regularGroupsByStudent.set(group.studentId, groups);
-    }
-    const studentsAtOrAboveMinimum = Array.from(
-      regularGroupsByStudent.values(),
-    ).filter(
-      (groups) => (this.averageFromWeightGroups(groups) ?? 0) >= 6,
-    ).length;
-
-    const classSubjectIds = Array.from(
-      new Set(subjectGroups.map((group) => group.classSubjectId)),
-    );
-    const classSubjects = classSubjectIds.length
-      ? await this.prisma.classSubject.findMany({
-          where: { id: { in: classSubjectIds } },
-          select: {
-            id: true,
-            subjectId: true,
-            subject: { select: { name: true } },
-          },
-        })
-      : [];
-    const subjectByClassSubject = new Map(
-      classSubjects.map((item) => [item.id, item]),
-    );
-    const subjectStats = new Map<string, any>();
-    for (const group of subjectGroups) {
-      const subject = subjectByClassSubject.get(group.classSubjectId);
-      if (!subject) continue;
-      const stats = subjectStats.get(subject.subjectId) ?? {
-        subjectId: subject.subjectId,
-        subjectName: subject.subject.name,
-        gradeCount: 0,
-        groups: [],
-      };
-      stats.gradeCount += group._count._all;
-      stats.groups.push(group);
-      subjectStats.set(subject.subjectId, stats);
-    }
-
-    const totalGrades = summaryGroups.reduce(
-      (sum, group) => sum + group._count._all,
-      0,
-    );
-    const scores = summaryGroups.flatMap((group) =>
-      [group._min.value, group._max.value].filter(
-        (value): value is number => value !== null,
-      ),
-    );
-
+    const values = Array.from(averages.values());
+    const scores = grades.map((grade) => grade.value);
     return {
       summary: {
-        totalGrades,
-        averageScore: (
-          this.averageFromWeightGroups(summaryGroups) ?? 0
-        ).toFixed(2),
-        highestScore: scores.length ? Math.max(...scores) : 0,
-        lowestScore: scores.length ? Math.min(...scores) : 0,
-        studentsAtOrAboveMinimum,
+        totalGrades: grades.length,
+        averageScore: (calculateReportAverage(grades) ?? 0).toFixed(2),
+        highestScore: scores.length ? scores.reduce((a, b) => Math.max(a, b)) : 0,
+        lowestScore: scores.length ? scores.reduce((a, b) => Math.min(a, b)) : 0,
+        studentsAtOrAboveMinimum: values.filter((value) => value >= 6).length,
       },
       byStudent: Array.from(byStudent.values()),
-      bySubject: Array.from(subjectStats.values(), (subject) => ({
-        subjectId: subject.subjectId,
-        subjectName: subject.subjectName,
-        gradeCount: subject.gradeCount,
-        average: (this.averageFromWeightGroups(subject.groups) ?? 0).toFixed(2),
+      bySubject: Array.from(subjects, ([subjectId, subject]) => ({
+        subjectId, subjectName: subject.name, gradeCount: subject.grades.length,
+        average: (calculateReportAverage(subject.grades) ?? 0).toFixed(2),
       })),
-      pagination: {
-        page,
-        pageSize,
-        totalItems: totalStudents,
-        totalPages: Math.ceil(totalStudents / pageSize),
-      },
+      pagination: { page, pageSize, totalItems: totalStudents, totalPages: Math.ceil(totalStudents / pageSize) },
     };
   }
 

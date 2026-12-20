@@ -7,6 +7,8 @@ import {
   QuestionFilters,
 } from '@/types/question-bank.types';
 import { PaginatedResponse } from '@/types/common.types';
+import api from '@/lib/api';
+import { UserRole } from '@/types/user.types';
 
 type DbQuestion = {
   id: string;
@@ -41,7 +43,7 @@ type DbQuestionOption = {
   questionId: string;
 };
 
-function mapQuestion(row: DbQuestion, options: DbQuestionOption[] = [], defaultInstitutionId?: string): Question {
+function mapQuestion(row: DbQuestion, options: DbQuestionOption[] = [], _defaultInstitutionId?: string): Question {
   return {
     id: row.id,
     title: row.title,
@@ -54,7 +56,8 @@ function mapQuestion(row: DbQuestion, options: DbQuestionOption[] = [], defaultI
     categoryId: row.categoryId ?? undefined,
     subjectId: row.subjectId ?? undefined,
     authorId: row.createdById,
-    institutionId: row.institutionId ?? defaultInstitutionId ?? '',
+    institutionId: row.institutionId ?? '',
+    images: parseQuestionImages(row.images),
     isPublic: row.isPublic,
     options: options.length
       ? options
@@ -68,6 +71,23 @@ function mapQuestion(row: DbQuestion, options: DbQuestionOption[] = [], defaultI
     correctAnswer: row.correctAnswer ?? undefined,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+  };
+}
+
+function parseQuestionImages(images?: string | null): string[] {
+  if (!images) return [];
+  try {
+    const parsed: unknown = JSON.parse(images);
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function questionApiPayload(data: UpdateQuestionDto) {
+  return {
+    ...data,
+    options: data.options?.map(({ text, isCorrect }) => ({ text, isCorrect })),
   };
 }
 
@@ -170,6 +190,10 @@ export const questionsService = {
    */
   async create(data: CreateQuestionDto): Promise<Question> {
     const profile = await fetchCurrentUserProfile();
+    if (profile.role === UserRole.DIRECTOR) {
+      const created = await api.post<{ id: string }>('/questions', questionApiPayload(data)) as unknown as { id: string };
+      return this.findOne(created.id);
+    }
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
 
@@ -190,6 +214,7 @@ export const questionsService = {
       isActive: true,
       timesUsed: 0,
       correctAnswer: data.correctAnswer ?? null,
+      images: data.images?.length ? JSON.stringify(data.images) : null,
       createdAt: now,
       updatedAt: now,
     };
@@ -227,6 +252,19 @@ export const questionsService = {
    */
   async update(id: string, data: UpdateQuestionDto): Promise<Question> {
     const profile = await fetchCurrentUserProfile();
+    if (profile.role === UserRole.DIRECTOR) {
+      const current = await this.findOne(id);
+      if (current.institutionId !== profile.institutionId) {
+        // Preserve shared questions and save an editable copy for this institution.
+        if (!current.isPublic || !data.title || !data.statement || !data.type ||
+          !data.difficulty || data.points === undefined) {
+          throw new Error('A questão não pertence à sua instituição.');
+        }
+        return this.create(data as CreateQuestionDto);
+      }
+      await api.patch(`/questions/${id}`, questionApiPayload(data));
+      return this.findOne(id);
+    }
 
     const payload = {
       title: data.title,
@@ -240,6 +278,7 @@ export const questionsService = {
       subjectId: data.subjectId,
       isPublic: data.isPublic,
       correctAnswer: data.correctAnswer,
+      images: data.images === undefined ? undefined : data.images.length ? JSON.stringify(data.images) : null,
       updatedAt: new Date().toISOString(),
     };
 

@@ -17,6 +17,7 @@ import {
   PhotoIcon,
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '@/stores/authStore';
+import { UserRole } from '@/types/user.types';
 import { questionsService } from '@/services/questions.service';
 import { questionImageUploadService } from '@/services/question-image-upload.service';
 import { questionCategoriesService } from '@/services/question-categories.service';
@@ -69,6 +70,7 @@ const TYPE_LABELS: Record<QuestionType, string> = {
 export default function QuestionsPage() {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
+  const isDirector = user?.role === UserRole.DIRECTOR;
   const toast = useToast();
 
   const [showModal, setShowModal] = useState(false);
@@ -728,7 +730,7 @@ export default function QuestionsPage() {
                     >
                       Editar
                     </Button>
-                    <Button
+                    {!isDirector && <Button
                       variant="danger"
                       size="md"
                       onClick={() => {
@@ -739,7 +741,7 @@ export default function QuestionsPage() {
                       className="flex-1"
                     >
                       Excluir
-                    </Button>
+                    </Button>}
                   </div>
                 </div>
               ))}
@@ -782,6 +784,11 @@ export default function QuestionsPage() {
           size="4xl"
         >
           <form onSubmit={handleSubmit} className="space-y-6 max-h-[70vh] overflow-y-auto px-2">
+            {isDirector && selectedQuestion && selectedQuestion.institutionId !== user?.institutionId && (
+              <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800">
+                Ao salvar, uma cópia desta questão será criada para sua instituição.
+              </p>
+            )}
             {/* Informações Básicas */}
             <div className="space-y-4">
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white border-b border-gray-200 dark:border-gray-700 pb-2">
@@ -1095,7 +1102,7 @@ export default function QuestionsPage() {
                   />
                 </div>
 
-                <div className="flex items-center pt-6">
+                {!isDirector && <div className="flex items-center pt-6">
                   <label className="flex items-center cursor-pointer">
                     <input
                       type="checkbox"
@@ -1107,7 +1114,7 @@ export default function QuestionsPage() {
                       Questão pública (visível para professores)
                     </span>
                   </label>
-                </div>
+                </div>}
               </div>
             </div>
 
@@ -1203,7 +1210,7 @@ export default function QuestionsPage() {
                   setSelectedQuestion(null);
                   resetForm();
                 }}
-                disabled={createMutation.isPending || updateMutation.isPending}
+                disabled={uploadingImage || createMutation.isPending || updateMutation.isPending}
               >
                 Cancelar
               </Button>

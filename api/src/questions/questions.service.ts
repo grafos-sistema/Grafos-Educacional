@@ -2,17 +2,22 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateQuestionDto, QuestionType } from './dto/create-question.dto';
 import { UpdateQuestionDto } from './dto/update-question.dto';
 import { QueryQuestionDto } from './dto/query-question.dto';
+import { UserRole } from '@prisma/client';
 
 @Injectable()
 export class QuestionsService {
   constructor(private prisma: PrismaService) {}
 
   async create(createQuestionDto: CreateQuestionDto, user: any) {
+    if (user.role === UserRole.DIRECTOR && !user.institutionId) {
+      throw new ForbiddenException('Diretor sem instituição vinculada.');
+    }
     // Verify category exists (if provided)
     if (createQuestionDto.categoryId) {
       const category = await this.prisma.questionCategory.findUnique({
@@ -95,7 +100,7 @@ export class QuestionsService {
         explanation: createQuestionDto.explanation,
         tags: createQuestionDto.tags || [],
         points: createQuestionDto.points || 1.0,
-        isPublic: createQuestionDto.isPublic ?? false,
+        isPublic: user.role === UserRole.DIRECTOR ? false : createQuestionDto.isPublic ?? false,
         images: imageData,
         timesUsed: 0,
         options: {
@@ -196,7 +201,7 @@ export class QuestionsService {
     return question;
   }
 
-  async update(id: string, updateQuestionDto: UpdateQuestionDto) {
+  async update(id: string, updateQuestionDto: UpdateQuestionDto, user: any) {
     // Check if question exists
     const question = await this.prisma.question.findUnique({
       where: { id },
@@ -204,6 +209,10 @@ export class QuestionsService {
 
     if (!question) {
       throw new NotFoundException('Question not found');
+    }
+    if (user.role === UserRole.DIRECTOR &&
+      (!user.institutionId || question.institutionId !== user.institutionId)) {
+      throw new ForbiddenException('A questão não pertence à instituição do diretor.');
     }
 
     // If category is being updated, verify it exists
@@ -245,6 +254,7 @@ export class QuestionsService {
 
     // Preparar dados para atualização
     const updateData: any = { ...restData };
+    if (user.role === UserRole.DIRECTOR) delete updateData.isPublic;
 
     // Processar imagens se fornecidas
     if (images && images.length > 0) {
@@ -266,8 +276,20 @@ export class QuestionsService {
       updateData.subjectId = subjectId;
     }
 
-    // TODO: Handle options update separately if needed
-    // For now, updating options requires deleting and recreating them
+    if (options) {
+      const correctIndex = options.findIndex((option) => option.isCorrect);
+      if (correctIndex >= 0) {
+        updateData.correctAnswer = String.fromCharCode(65 + correctIndex);
+      }
+      updateData.options = {
+        deleteMany: {},
+        create: options.map((option, index) => ({
+          optionLetter: String.fromCharCode(65 + index),
+          text: option.text,
+          orderNumber: index + 1,
+        })),
+      };
+    }
 
     return this.prisma.question.update({
       where: { id },
